@@ -14,6 +14,7 @@
     "check": "eslint && prettier --check ."
   },
   "dependencies": {
+    "@calcom/embed-react": "^1.5.3",
     "@gsap/react": "^2.1.2",
     "@remixicon/react": "^4.9.0",
     "gsap": "^3.15.1",
@@ -21,8 +22,10 @@
     "next": "16.4.5",
     "next-view-transitions": "^0.3.5",
     "nodemailer": "^10.3.1",
+    "postprocessing": "^6.39.6",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.4",

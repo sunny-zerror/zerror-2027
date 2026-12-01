@@ -6,7 +6,7 @@
  *   2. Families      --font-primary (headings) · --font-secondary (body, UI)
  *   3. Root size     the html font-size every rem on the site scales from
  *   4. Headings      h1–h6 sizes, mobile then desktop — also .h1–.h6 and text-h1 … text-h6
- *   5. Text styles   text-body-lg · text-body · text-caption · text-eyebrow · text-cta
+ *   5. Text styles   text-body-lg · text-body · text-caption · text-eyebrow · text-label · text-cta
  *
  * Breakpoint: 48rem (768px), Tailwind's md — the same one globals.css uses.
  */
@@ -181,6 +181,14 @@
   font-size: 0.75rem;
   line-height: 1.4;
   letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+/* Small uppercase caption under a figure, e.g. the stats in Selected work */
+@utility text-label {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 

@@ -4,7 +4,7 @@
  *
  *   1. Tokens   colours, spacing rhythm, container, easing — each one is also a Tailwind utility
  *   2. Base     page defaults
- *   3. Layout   container · section · padding · center · cover · no-scrollbar
+ *   3. Layout   container · section · padding · center · cover · no-scrollbar · bg-night-haze
  *   4. Motion   marquee, scroll-animation pre-hide, reduced motion
  */
 @import "tailwindcss";
@@ -24,18 +24,35 @@
   --color-surface: #f5f5f3; /* tinted sections, cards, image placeholders */
   --color-accent: #b08d57; /* brand highlight */
   --color-error: #b42318; /* form errors */
+  --color-electric: #002bba; /* Zerror's blue: the small square markers on light sections */
+
+  /* Night: dark heroes, e.g. /expertise/software-and-tools (bg-night-haze) */
+  --color-night: #07090e; /* background */
+  --color-night-glow: #3a5a91; /* the blue haze rising from the bottom */
+  --color-mist: #8d94a1; /* secondary text on night */
+
+  /* Particle shapes (components/ui/ParticleVolume.jsx) — the Igloo footer's colours; hex only, WebGL reads them */
+  --color-particle: #bdc6d4; /* faces toward the light */
+  --color-particle-shade: #222b42; /* faces away from it */
+  --color-particle-spark: #d7ebfa; /* particles the pointer pushes */
+  --color-particle-glow: #b5d5ff; /* the glow they first appear in */
 
   /* Spacing rhythm — phones; desktop values below */
   --spacing-gutter: 1rem; /* page side padding → px-gutter (.container, .padding) */
   --spacing-section: 4rem; /* a section's top + bottom padding → py-section (.section) */
   --spacing-stack: 2.5rem; /* between blocks inside a section → mt-stack, gap-stack */
   --spacing-grid: 1rem; /* between cards and columns → gap-grid */
-  --spacing-header: 4rem; /* fixed header height → h-header, top-header */
+  /* The floating header bar: its gap from the top and its height → pt-header-gap, h-header-bar */
+  --spacing-header-gap: 1.25rem;
+  --spacing-header-bar: 3.5rem;
+  /* Where the fixed header ends → h-header, top-header */
+  --spacing-header: calc(var(--spacing-header-gap) + var(--spacing-header-bar));
   /* A page's first section, clear of the fixed header → pt-page */
   --spacing-page: calc(var(--spacing-header) + var(--spacing-section));
 
   /* Layout */
   --container-site: 120rem; /* max content width → .container, max-w-site */
+  --container-menu: 30rem; /* the header menu from md up → md:w-menu */
 
   /* Motion */
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1); /* → ease-out-expo */
@@ -48,7 +65,6 @@
     --spacing-section: 6rem;
     --spacing-stack: 3.5rem;
     --spacing-grid: 1.25rem;
-    --spacing-header: 5rem;
   }
 }
 
@@ -135,6 +151,25 @@
   }
 }
 
+/*
+ * Dark hero backdrop: night, with a blue haze rising from the bottom edge. Behind ParticleVolume
+ * it's the stand-in until WebGL draws its moving version.
+ */
+@utility bg-night-haze {
+  background-color: var(--color-night);
+  background-image:
+    radial-gradient(
+      ellipse 75% 45% at 50% 96%,
+      color-mix(in oklab, var(--color-night-glow) 75%, transparent),
+      transparent
+    ),
+    linear-gradient(
+      to bottom,
+      var(--color-night) 40%,
+      color-mix(in oklab, var(--color-night-glow) 20%, var(--color-night))
+    );
+}
+
 /* ---------- 4. Motion ----------------------------------------------------------------- */
 @theme {
   /* On a track that holds its content twice: an endless loop */
@@ -144,6 +179,33 @@
     to {
       transform: translateX(-50%);
     }
+  }
+
+  /* PixelIcon: each of its frames shows for a quarter of the loop, one after another */
+  --animate-pixel-frame: pixel-frame 0.4s steps(1, end) infinite;
+
+  @keyframes pixel-frame {
+    0% {
+      opacity: 1;
+    }
+    25%,
+    100% {
+      opacity: 0;
+    }
+  }
+}
+
+/* The header bar drops in a moment after the page opens (Header.jsx): until then it waits above the screen */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  [data-header-intro]:not([data-animated]) {
+    translate: 0 -6rem;
+    animation: header-fallback 0s 3s forwards;
+  }
+}
+
+@keyframes header-fallback {
+  to {
+    translate: 0 0;
   }
 }
 

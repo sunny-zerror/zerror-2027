@@ -21,13 +21,16 @@ export default function Footer() {
         <nav aria-label="Footer" className="md:col-span-3">
           <p className="text-eyebrow text-muted">Explore</p>
           <ul className="mt-4 flex flex-col gap-2">
-            {navigation.main.map((item) => (
-              <li key={item.href}>
-                <NavLink href={item.href} className="text-body hover:opacity-60">
-                  {item.label}
-                </NavLink>
-              </li>
-            ))}
+            {/* Groups ("What we do") list their pages here */}
+            {navigation.main
+              .flatMap((item) => item.children ?? [item])
+              .map((item) => (
+                <li key={item.href}>
+                  <NavLink href={item.href} className="text-body hover:opacity-60">
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
           </ul>
         </nav>
 

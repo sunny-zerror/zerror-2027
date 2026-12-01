@@ -24,6 +24,11 @@ export function isExternal(href = "") {
   return /^(https?:|mailto:|tel:)/.test(href);
 }
 
+/** A file in public/ ("/pdf/deck.pdf") rather than a page: linked as-is, not routed */
+export function isFile(href = "") {
+  return href.startsWith("/") && /\.[a-z\d]+$/i.test(href.split(/[?#]/)[0]);
+}
+
 /** Whether a menu link points at the current page (or a page under it) */
 export function isActivePath(pathname, href) {
   if (href === "/") return pathname === "/";

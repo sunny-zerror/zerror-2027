@@ -39,8 +39,10 @@ export const siteConfig = {
   language: "en-IN", // <html lang> and schema inLanguage
 
   // ---------- Assets --------------------------------------------------------------
-  /** Header, footer and the logo Google shows in the brand's knowledge panel */
+  /** Footer and the logo Google shows in the brand's knowledge panel */
   logo: "/logo.svg",
+  /** White version, for dark backgrounds: the header menu */
+  logoLight: "/logo-white.svg",
   /** 1200×630 social card. "/og" is drawn from this file (src/app/og/route.js); a designed one: public/og.jpg → "/og.jpg" */
   ogImage: "/og",
   /** For the generated favicon, apple icon and social card, and the browser bar — match globals.css */
@@ -117,6 +119,15 @@ export const siteConfig = {
     pinterest: "",
     github: "",
   },
+
+  // ---------- Header menu ---------------------------------------------------------
+  /** The buttons under the menu links ("Start a project" is always there); empty hides a button */
+  menuActions: {
+    /** "Pitch deck": a page, or a file in public/ (opens in a new tab) */
+    pitchDeck: "/pdf/zerror-studios-business-deck.pdf",
+    /** "Schedule a call": a Cal.com booking, "username/event-type", opened in Cal's popup */
+    calLink: "zerror-studios-0hosjx/schedule-a-call",
+  },
 };
 
 /**
@@ -125,7 +136,8 @@ export const siteConfig = {
  *
  * Add a page: add it here, then create src/app/<path>/page.js and src/components/sections/<page>/.
  *   schemaType  WebPage type for structured data: "AboutPage", "ContactPage", "CollectionPage"…
- *   nav         listed in the header, mobile menu and footer
+ *   nav         true: listed in the header menu and the footer, in this order
+ *               "Group": listed under that group instead, which opens in the header menu
  *   legal       listed in the footer's bottom bar (privacy, terms)
  *   noIndex     kept out of search results and the sitemap
  */
@@ -137,6 +149,7 @@ export const siteRoutes = [
     description: siteConfig.description,
     priority: 1,
     changeFrequency: "weekly",
+    nav: true,
   },
   {
     path: "/about",
@@ -147,6 +160,15 @@ export const siteRoutes = [
     changeFrequency: "monthly",
     schemaType: "AboutPage",
     nav: true,
+  },
+  {
+    path: "/expertise/software-and-tools",
+    label: "Software and tools",
+    title: "Software and Tools",
+    description: `The software and tools ${siteConfig.name} builds — shaped around how you work.`,
+    priority: 0.7,
+    changeFrequency: "monthly",
+    nav: "What we do",
   },
   {
     path: "/contact",
@@ -165,12 +187,27 @@ export const privatePaths = ["/api/"];
 
 const toLink = ({ label, path }) => ({ label, href: path });
 
+/** Routes with `nav: true` as links; those with `nav: "Group"` gathered under that group, where it first appears */
+function menu(routes) {
+  const items = [];
+  for (const route of routes) {
+    if (route.nav === true) items.push(toLink(route));
+    if (typeof route.nav !== "string") continue;
+
+    const group = items.find((item) => item.children && item.label === route.nav);
+    if (group) group.children.push(toLink(route));
+    else items.push({ label: route.nav, children: [toLink(route)] });
+  }
+  return items;
+}
+
 export const navigation = {
   /**
-   * Header, mobile menu and footer. For a one-page site, list section anchors instead:
+   * Header menu and footer: links ({ label, href }) and groups ({ label, children }). For a
+   * one-page site, list section anchors instead:
    * [{ label: "Work", href: "/#work" }, { label: "Contact", href: "/#contact" }]
    */
-  main: siteRoutes.filter((route) => route.nav).map(toLink),
+  main: menu(siteRoutes),
   /** Footer bottom bar */
   legal: siteRoutes.filter((route) => route.legal).map(toLink),
 };
