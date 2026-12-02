@@ -15,11 +15,7 @@ export default function SectionHeading({ eyebrow, title, text, as: Heading = "h2
       <Heading className="max-w-4xl" data-heading-effect>
         {title}
       </Heading>
-      {text && (
-        <p className="max-w-2xl text-body-lg text-muted" data-para-effect>
-          {text}
-        </p>
-      )}
+      {text && <p className="max-w-2xl text-body-lg text-muted">{text}</p>}
     </div>
   );
 }

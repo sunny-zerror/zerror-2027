@@ -10,6 +10,12 @@
 @import "tailwindcss";
 @import "./fonts.css";
 
+/*
+ * on-backdrop:… applies on a page that keeps the hero's backdrop fixed behind everything (a
+ * ParticleStage, data-stage) — e.g. the footer drops its own background there and shows it
+ */
+@custom-variant on-backdrop (body:has([data-stage]) &);
+
 /* ---------- 1. Tokens ------------------------------------------------------------------ */
 /*
  * --color-ink → text-ink, bg-ink, border-ink …   --spacing-section → py-section, mt-section …
@@ -22,9 +28,16 @@
   --color-muted: #6b6b6b; /* secondary text */
   --color-line: #e6e6e6; /* borders, rules */
   --color-surface: #f5f5f3; /* tinted sections, cards, image placeholders */
-  --color-accent: #b08d57; /* brand highlight */
+  /* Zerror's blue, the brand colour — every blue on the site: markers, highlights, hover fills,
+     buttons → bg-brand, text-brand … (siteConfig.colors.brand: the social card, Cal's popup) */
+  --color-brand: #0011d0;
   --color-error: #b42318; /* form errors */
-  --color-electric: #002bba; /* Zerror's blue: the small square markers on light sections */
+  --color-caution: #b54708; /* warnings, e.g. the sample dashboard's "to verify" flags */
+
+  /* The sample dashboard's window buttons (software-and-tools: SoftwareAndToolsInAction) */
+  --color-window-close: #ff5f57;
+  --color-window-minimise: #febc2e;
+  --color-window-zoom: #28c840;
 
   /* Night: dark heroes, e.g. /expertise/software-and-tools (bg-night-haze) */
   --color-night: #07090e; /* background */
@@ -49,10 +62,24 @@
   --spacing-header: calc(var(--spacing-header-gap) + var(--spacing-header-bar));
   /* A page's first section, clear of the fixed header → pt-page */
   --spacing-page: calc(var(--spacing-header) + var(--spacing-section));
+  /* A client logo's height in What clients say (the band its mark sits in) → h-logo */
+  --spacing-logo: 2.5rem;
+  /* One step of a list read by scrolling, one item at a time (Six things) → h-step, py-step */
+  --spacing-step: 40svh;
+  /* Selected work (WebsitesWork): a card's width → w-work-card; and the room kept under the cards
+     for the front project's name, place and figures, set in it out of the flow → h-work-info —
+     enough for a two-line name over the place and figures (phones), or beside them */
+  --spacing-work-card: 16rem;
+  --spacing-work-info: 13rem;
 
   /* Layout */
   --container-site: 120rem; /* max content width → .container, max-w-site */
   --container-menu: 30rem; /* the header menu from md up → md:w-menu */
+  --container-demo: 64rem; /* the sample dashboard's window from md up → md:max-w-demo */
+  --container-demo-phone: 24rem; /* …and its phone screen below md → max-w-demo-phone */
+
+  /* 3D: how far away Selected work's curve of cards is seen from — its radius too (src/lib/webgl/work-carousel.js) */
+  --perspective-work: 75rem;
 
   /* Motion */
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1); /* → ease-out-expo */
@@ -65,6 +92,10 @@
     --spacing-section: 6rem;
     --spacing-stack: 3.5rem;
     --spacing-grid: 1.25rem;
+    --spacing-logo: 3.5rem;
+    --spacing-step: 33svh;
+    --spacing-work-card: 21rem;
+    --spacing-work-info: 5rem;
   }
 }
 
@@ -193,6 +224,60 @@
       opacity: 0;
     }
   }
+
+  /*
+   * The footer's blink (as on zerrorstudios.com): two quick dips, then steady — alternate, so it
+   * blinks again on the way back. Each piece offsets it with its own animation-delay.
+   */
+  --animate-flicker: flicker 2s infinite alternate;
+
+  @keyframes flicker {
+    0%,
+    10% {
+      opacity: 0.2;
+    }
+    5%,
+    15%,
+    100% {
+      opacity: 1;
+    }
+  }
+
+  /*
+   * The sample dashboard (SoftwareAndToolsInAction): what a screen shows rises in as it opens —
+   * stagger the pieces with an inline animation-delay; its dialog pops, its backdrop fades, the
+   * bars that show it's listening rise and fall. Transforms, so they never fight translate-* / scale-*.
+   */
+  --animate-rise: rise 0.6s var(--ease-out-expo) both;
+  --animate-pop: pop 0.45s var(--ease-out-expo) both;
+  --animate-fade: fade 0.3s ease-out both;
+  --animate-listen: listen 0.8s ease-in-out infinite alternate;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(1rem) scale(0.97);
+    }
+  }
+
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes listen {
+    from {
+      transform: scaleY(0.25);
+    }
+  }
 }
 
 /* The header bar drops in a moment after the page opens (Header.jsx): until then it waits above the screen */
@@ -214,7 +299,7 @@
  * animation is ready, so nothing flashes before it starts — and show anyway after 3s.
  */
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  :is([data-heading-effect], [data-para-effect], [data-img-effect], [data-reveal]):not([data-animated]) {
+  :is([data-heading-effect], [data-img-effect], [data-reveal]):not([data-animated]) {
     visibility: hidden;
     animation: reveal-fallback 0s 3s forwards;
   }

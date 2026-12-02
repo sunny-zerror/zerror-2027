@@ -8,8 +8,7 @@ import { gsap, ScrollTrigger, SplitText } from "@/lib/gsap";
  * Site-wide scroll animations, switched on with data attributes — so sections stay Server
  * Components and never need their own animation code. Mounted once in Providers.
  *
- *   <h2 data-heading-effect>…</h2>      its lines rise out of a mask
- *   <p data-para-effect>…</p>           the same for paragraphs, quicker and tighter
+ *   <h2 data-heading-effect>…</h2>      its lines rise out of a mask — headings only, never paragraphs
  *   <div data-img-effect><img /></div>  the frame opens upward while the image settles from a zoom
  *   <div data-reveal>…</div>            rises and fades in
  *        data-reveal="stagger"           its children do, one after another (lists, grids)
@@ -31,8 +30,8 @@ const onScroll = (trigger) => ({ trigger, start: "top 88%", toggleActions: "play
 
 const ready = (el) => el.setAttribute("data-animated", "");
 
-/** Lines rising out of their own overflow masks; re-split (keeping progress) on resize */
-function riseLines(el, timing, { duration, stagger }) {
+/** A heading's lines rising out of their own overflow masks; re-split (keeping progress) on resize */
+function riseLines(el, timing) {
   SplitText.create(el, {
     type: "lines",
     mask: "lines",
@@ -41,16 +40,14 @@ function riseLines(el, timing, { duration, stagger }) {
       // A little bleed so descenders (g, y, p) aren't cropped by the masks
       self.masks.forEach((mask) => Object.assign(mask.style, { paddingBottom: "0.1em", marginBottom: "-0.1em" }));
       ready(el);
-      return gsap.from(self.lines, { yPercent: 110, duration, stagger, ease: EASE, ...timing });
+      return gsap.from(self.lines, { yPercent: 110, duration: 1.2, stagger: 0.1, ease: EASE, ...timing });
     },
   });
 }
 
 /** Entrance effects — `timing` is either a delay (on screen at load) or a scrollTrigger */
 const REVEALS = {
-  "[data-heading-effect]": (el, timing) => riseLines(el, timing, { duration: 1.2, stagger: 0.1 }),
-
-  "[data-para-effect]": (el, timing) => riseLines(el, timing, { duration: 1, stagger: 0.06 }),
+  "[data-heading-effect]": riseLines,
 
   "[data-img-effect]": (el, timing) => {
     const media = el.querySelector("img, video, canvas, picture");

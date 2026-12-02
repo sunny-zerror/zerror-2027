@@ -19,7 +19,9 @@ export function createVoxelVolume({ rows, depth }, { resolution = 64, fill = 0.8
   const extent = Math.max(width, height) / fill; // the cube's side, in voxels
   const at = (i) => ((i + 0.5) / n - 0.5) * extent; // texel → voxels from the centre
 
-  // Every cell a texel can be nearest to: the drawing plus a margin of empty cells
+  // Every cell a texel can be nearest to: the drawing plus a margin of empty cells. Columns run
+  // right to left in x: the camera looks from the shape's −z side, where world −x is screen right,
+  // so a drawing reads on screen as it's drawn
   const margin = Math.ceil((extent - Math.min(width, height)) / 2) + 1;
   const charAt = (row, col) => rows[row]?.[col] ?? ".";
   const cells = [];
@@ -30,7 +32,7 @@ export function createVoxelVolume({ rows, depth }, { resolution = 64, fill = 0.8
       for (let dr = -1; dr <= 1 && !edge; dr++) {
         for (let dc = -1; dc <= 1 && !edge; dc++) edge = charAt(row + dr, col + dc) !== charAt(row, col);
       }
-      if (edge) cells.push({ x: col + 0.5 - width / 2, y: height / 2 - row - 0.5, char: charAt(row, col) });
+      if (edge) cells.push({ x: width / 2 - col - 0.5, y: height / 2 - row - 0.5, char: charAt(row, col) });
     }
   }
 
@@ -52,7 +54,7 @@ export function createVoxelVolume({ rows, depth }, { resolution = 64, fill = 0.8
       for (let i = 0; i < n; i++) {
         const x = at(i);
         const y = at(j);
-        const inside = charAt(Math.floor(height / 2 - y), Math.floor(x + width / 2)) === char;
+        const inside = charAt(Math.floor(height / 2 - y), Math.floor(width / 2 - x)) === char;
         let distance = Infinity;
         for (const cell of inside ? empty : solid) distance = Math.min(distance, toCell(x, y, cell));
         field[i + j * n] = inside ? -distance : distance;

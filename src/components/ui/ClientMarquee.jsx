@@ -28,7 +28,7 @@ function ClientLogos({ hidden = false }) {
  * Client logos in an endless row (as on zerrorstudios.com): it drifts left, runs faster the
  * faster the page scrolls, and turns round while scrolling up.
  */
-export default function SoftwareAndToolsClients() {
+export default function ClientMarquee() {
   const sectionRef = useRef(null);
   const trackRef = useRef(null);
 

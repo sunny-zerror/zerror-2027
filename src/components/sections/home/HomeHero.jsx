@@ -27,14 +27,10 @@ export default function HomeHero() {
         <h1 className="mt-6 max-w-5xl" data-heading-effect>
           {siteConfig.tagline}
         </h1>
-        <p className="mt-stack max-w-xl text-body-lg text-muted" data-para-effect>
-          {siteConfig.description}
-        </p>
+        <p className="mt-stack max-w-xl text-body-lg text-muted">{siteConfig.description}</p>
         <div className="mt-stack flex flex-wrap gap-3" data-reveal="stagger">
           <Button href="/contact">Get in touch</Button>
-          <Button href="/about" variant="outline">
-            About {siteConfig.name}
-          </Button>
+          <Button href="/about">About {siteConfig.name}</Button>
         </div>
       </div>
     </section>

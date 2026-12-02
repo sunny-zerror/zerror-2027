@@ -23,7 +23,7 @@ export function GET() {
         color: colors.background,
       }}
     >
-      <div style={{ display: "flex", width: 96, height: 8, background: colors.accent }} />
+      <div style={{ display: "flex", width: 96, height: 8, background: colors.brand }} />
       <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
         <div style={{ display: "flex", fontSize: 112, lineHeight: 1, letterSpacing: -3 }}>{name}</div>
         <div style={{ display: "flex", fontSize: 40, lineHeight: 1.3, opacity: 0.75, maxWidth: 960 }}>{tagline}</div>

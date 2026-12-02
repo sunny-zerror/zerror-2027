@@ -6,9 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import ProjectForm from "@/components/layout/ProjectForm";
 import { useMenu } from "@/components/providers/MenuProvider";
 import NavLink from "@/components/ui/NavLink";
-import PixelButton from "@/components/ui/PixelButton";
+import Button from "@/components/ui/Button";
 import PixelIcon from "@/components/ui/PixelIcon";
 import { navigation, siteConfig } from "@/config/site";
+import { loadCal, openCal as openCalPopup } from "@/lib/cal";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { cn } from "@/utils/cn";
 import { prefersReducedMotion } from "@/utils/motion";
@@ -16,10 +17,6 @@ import { isActivePath } from "@/utils/url";
 
 /** Menu links wait this long (ms) for the menu to fold away before the page changes */
 const CLOSE_DELAY = 500;
-
-/** "Schedule a call" opens Cal.com's popup, whose script loads the first time the menu opens */
-const CAL_NAMESPACE = "call";
-const CAL_CONFIG = { layout: "month_view", useSlotsViewOnSmallScreen: "true", theme: "auto" };
 
 /** The pixel icon that slides in beside a link on hover, and stays beside the current page's */
 const LINK_ICON =
@@ -247,23 +244,13 @@ export default function Header() {
     closeMenu();
   }, [pathname, closeMenu]);
 
-  // Cal.com's script loads the first time the menu opens
+  // "Schedule a call" opens Cal.com's popup (src/lib/cal.js), whose script loads the first time the menu opens
   useEffect(() => {
     if (!open || !calLink || calRef.current) return;
     let cancelled = false;
-    import("@calcom/embed-react")
-      .then(({ getCalApi }) => getCalApi({ namespace: CAL_NAMESPACE }))
+    loadCal()
       .then((cal) => {
-        if (cancelled) return;
-        cal("ui", {
-          cssVarsPerTheme: {
-            light: { "cal-brand": siteConfig.colors.accent },
-            dark: { "cal-brand": siteConfig.colors.background },
-          },
-          hideEventTypeDetails: false,
-          layout: "month_view",
-        });
-        calRef.current = cal;
+        if (!cancelled) calRef.current = cal;
       })
       // Blocked or offline: the button stays a plain link to the booking page
       .catch(() => {});
@@ -275,7 +262,7 @@ export default function Header() {
   const openCal = (event) => {
     if (!calRef.current) return; // not loaded yet: the link opens the booking page in a new tab
     event.preventDefault();
-    calRef.current("modal", { calLink, config: CAL_CONFIG });
+    openCalPopup(calRef.current);
   };
 
   return (
@@ -388,17 +375,17 @@ export default function Header() {
 
               <div className="flex flex-col gap-2 px-6 pt-2 pb-6">
                 {pitchDeck && (
-                  <PixelButton href={pitchDeck} variant="outline" delay={CLOSE_DELAY} onClick={closeMenu}>
+                  <Button href={pitchDeck} delay={CLOSE_DELAY} onClick={closeMenu}>
                     Pitch deck
-                  </PixelButton>
+                  </Button>
                 )}
                 <div className="flex gap-1 *:flex-1">
                   {calLink && (
-                    <PixelButton href={`https://cal.com/${calLink}`} onClick={openCal}>
+                    <Button href={`https://cal.com/${calLink}`} onClick={openCal}>
                       Schedule a call
-                    </PixelButton>
+                    </Button>
                   )}
-                  <PixelButton onClick={() => switchPanel("project")}>Start a project</PixelButton>
+                  <Button onClick={() => switchPanel("project")}>Start a project</Button>
                 </div>
               </div>
             </div>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import NavLink from "@/components/ui/NavLink";
-import PixelButton from "@/components/ui/PixelButton";
+import Button from "@/components/ui/Button";
 import { navigation, siteConfig } from "@/config/site";
 import { projectKinds } from "@/data/projectKinds";
 import { cn } from "@/utils/cn";
@@ -98,9 +98,9 @@ export default function ProjectForm({ onCancel, onDone }) {
       <div role="status" className="flex flex-col gap-4 p-6">
         <p className="text-body-lg">Thank you. It’s with us.</p>
         <p className="text-paper/80">We read every message ourselves and will be in touch soon.</p>
-        <PixelButton variant="outline" onClick={onDone} className="mt-2">
+        <Button onClick={onDone} className="mt-2">
           Close
-        </PixelButton>
+        </Button>
       </div>
     );
   }
@@ -183,10 +183,10 @@ export default function ProjectForm({ onCancel, onDone }) {
       )}
 
       <div className="mt-2 flex gap-3 *:flex-1">
-        <PixelButton onClick={onCancel}>Cancel</PixelButton>
-        <PixelButton type="submit" disabled={status === "sending"} aria-busy={status === "sending"}>
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button type="submit" disabled={status === "sending"} aria-busy={status === "sending"}>
           {status === "sending" ? "Sending…" : "Send"}
-        </PixelButton>
+        </Button>
       </div>
 
       {privacy && (

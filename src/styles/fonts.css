@@ -14,34 +14,44 @@
 /* ---------- 1. Brand fonts ---------------------------------------------------------- */
 /*
  * Put .woff2 files in public/fonts/<family>/ (convert TTF/OTF at transfonter.org), declare
- * every weight under ONE family name, then name that family first in section 2:
- *
- * @font-face {
- *   font-family: "Primary";
- *   src: url("../../public/fonts/primary/Primary-Regular.woff2") format("woff2");
- *   font-weight: 400;
- *   font-style: normal;
- *   font-display: swap;
- * }
- *
- * @font-face {
- *   font-family: "Primary";
- *   src: url("../../public/fonts/primary/Primary-Medium.woff2") format("woff2");
- *   font-weight: 500;
- *   font-style: normal;
- *   font-display: swap;
- * }
- *
+ * every weight under ONE family name, then name that family first in section 2.
  * A variable font needs one block, with a range: font-weight: 100 900;
  */
+
+/* Rinter (Thunder Type) — display sans, one weight. Headings. */
+@font-face {
+  font-family: "Rinter";
+  src: url("../../public/fonts/Rinter/Rinter-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Noto Sans — variable weight 100–900, Latin subset, width fixed at 100. Body and UI. */
+@font-face {
+  font-family: "Noto Sans";
+  src: url("../../public/fonts/Noto-Sans/NotoSans-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Sans";
+  src: url("../../public/fonts/Noto-Sans/NotoSans-Italic-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
 
 /* ---------- 2. Families --------------------------------------------------------------- */
 @theme static {
   /* Headings, display → font-primary */
-  --font-primary: "Primary", Georgia, "Times New Roman", serif;
+  --font-primary:
+    "Rinter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   /* Body, UI → font-secondary */
   --font-secondary:
-    "Secondary", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    "Noto Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 /* The same as classes */
@@ -157,6 +167,23 @@
 
   p {
     text-wrap: pretty;
+  }
+}
+
+/* The sample dashboard (SoftwareAndToolsInAction) — app-sized text → text-ui, text-ui-sm */
+@theme static {
+  /* Phones */
+  --text-ui: 0.875rem;
+  --text-ui--line-height: 1.4;
+  --text-ui-sm: 0.75rem;
+  --text-ui-sm--line-height: 1.4;
+}
+
+@media (width >= 48rem) {
+  :root {
+    /* Desktop */
+    --text-ui: 0.8125rem;
+    --text-ui-sm: 0.6875rem;
   }
 }
 

@@ -1,0 +1,247 @@
+"use client";
+
+import Image from "next/image";
+import { useRef, useState } from "react";
+import { testimonials } from "@/data/testimonials";
+import { gsap, SplitText, useGSAP } from "@/lib/gsap";
+import { cn } from "@/utils/cn";
+import { prefersReducedMotion } from "@/utils/motion";
+
+/** The client logos are 288-unit squares with the mark in a band 60 tall, 114 down: h-logo shows that band */
+const LOGO = { square: 288, top: 114, band: 60 };
+
+/**
+ * Prev / Next: blue under the pointer, with an underline that draws in from the left and, on the
+ * way out, slides off to the right
+ */
+const STEP_BUTTON =
+  "relative uppercase transition-colors duration-300 hover:text-brand focus-visible:text-brand after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-right after:scale-x-0 after:bg-current after:transition-transform after:duration-500 after:ease-out-expo hover:after:origin-left hover:after:scale-x-100 focus-visible:after:origin-left focus-visible:after:scale-x-100";
+
+/** "Aisha Patel" → "AP" */
+const initials = (name) =>
+  name
+    .split(" ")
+    .map((word) => word[0])
+    .join("");
+
+/** "+85%" → "+", 85, "%" — so the number can count up between them */
+function splitStat(value) {
+  const [, prefix, number, suffix] = value.match(/^(\D*)([\d.]+)(.*)$/);
+  return { prefix, suffix, number: Number(number), decimals: number.split(".")[1]?.length ?? 0 };
+}
+
+/** The client's logo in black, its band h-logo tall and its mark flush left — or the company's name without one */
+function ClientLogo({ testimonial }) {
+  const { logo, company } = testimonial;
+  if (!logo) return <p className="h6 uppercase">{company}</p>;
+
+  // A length in the logo's own units, at the scale that makes its band h-logo tall
+  const units = (value) => `calc(var(--spacing-logo) * ${value / LOGO.band})`;
+  return (
+    <span className="relative block h-logo overflow-hidden" style={{ width: units(logo.width) }}>
+      <Image
+        src={logo.src}
+        alt={company}
+        width={LOGO.square}
+        height={LOGO.square}
+        unoptimized
+        className="absolute max-w-none brightness-0"
+        style={{ width: units(LOGO.square), height: "auto", left: units(-logo.x), top: units(-LOGO.top) }}
+      />
+    </span>
+  );
+}
+
+/**
+ * What clients say: a white section with one testimonial at a time (src/data/testimonials.js) —
+ * the pixel quote mark and what the work brought on the left, the client's logo under them; the
+ * quote on the right, over who said it and Prev | Next. Stepping on, the current one lifts away and
+ * the next one's lines rise in (from above going back), its figure counts up and the quote mark
+ * types itself in, a column of pixels at a time. Every quote sits in the same spot, so the section
+ * keeps the height of the longest. It rises in with the page's other reveals as it scrolls into
+ * view (data-reveal); with reduced motion, testimonials simply swap. The same on every expertise
+ * page.
+ */
+export default function Testimonials() {
+  const scopeRef = useRef(null);
+  const countRef = useRef(null);
+  // The last step taken: 1 on, -1 back; 0 before any, when the page's reveal brings the first one in
+  const step = useRef(0);
+  const leaving = useRef(false);
+  const [index, setIndex] = useState(0);
+  const current = testimonials[index];
+
+  // The new testimonial comes in
+  const { contextSafe } = useGSAP(
+    () => {
+      const from = step.current;
+      if (!from) return;
+
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        SplitText.create("[data-quote-current]", {
+          type: "lines",
+          mask: "lines",
+          autoSplit: true,
+          onSplit: (self) =>
+            gsap.from(self.lines, { yPercent: 105 * from, duration: 1, stagger: 0.07, ease: "expo.out" }),
+        });
+        gsap.from("[data-swap]", {
+          autoAlpha: 0,
+          y: `${0.75 * from}rem`,
+          duration: 0.8,
+          stagger: 0.05,
+          delay: 0.1,
+          ease: "expo.out",
+        });
+        gsap.fromTo(
+          "[data-quote-mark]",
+          { clipPath: "inset(0% 100% 0% 0%)" },
+          { clipPath: "inset(0% 0% 0% 0%)", duration: 0.5, ease: "steps(9)" },
+        );
+
+        // Written into the text node React keeps, so its next render still lands
+        const stat = splitStat(current.stat.value);
+        const text = countRef.current.firstChild;
+        const counter = { value: 0 };
+        gsap.to(counter, {
+          value: stat.number,
+          duration: 1.2,
+          ease: "power3.out",
+          onUpdate: () => {
+            text.nodeValue = `${stat.prefix}${counter.value.toFixed(stat.decimals)}${stat.suffix}`;
+          },
+        });
+      });
+    },
+    { scope: scopeRef, dependencies: [index], revertOnUpdate: true },
+  );
+
+  // The current one lifts away (down, going back) before the next comes in
+  const go = (move) => {
+    if (leaving.current) return;
+    const next = (index + move + testimonials.length) % testimonials.length;
+    step.current = move;
+
+    if (prefersReducedMotion()) {
+      setIndex(next);
+      return;
+    }
+    leaving.current = true;
+    // In the hook's context, so the next testimonial's entrance reverts it
+    contextSafe(() => {
+      gsap.to(scopeRef.current.querySelectorAll("[data-quote-current], [data-swap], [data-quote-mark]"), {
+        autoAlpha: 0,
+        y: `${-0.75 * move}rem`,
+        duration: 0.35,
+        stagger: 0.02,
+        ease: "power2.in",
+        onComplete: () => {
+          leaving.current = false;
+          setIndex(next);
+        },
+      });
+    })();
+  };
+
+  return (
+    <section className="bg-paper py-section text-ink md:pt-stack">
+      <div className="container">
+        <h2 className="flex items-center gap-3 secondary-font text-caption" data-reveal="fade">
+          <span aria-hidden="true" className="size-2 shrink-0 bg-brand" />
+          What clients say
+        </h2>
+
+        {/*
+         * Phones: the quote mark, the quote, who said it, then the figure and the logo side by side.
+         * From md up: two halves — the mark, the figure and the logo down the left; the quote and
+         * who said it down the right, the logo level with them.
+         */}
+        <div
+          ref={scopeRef}
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Testimonials"
+          data-reveal="stagger"
+          className="mt-stack grid grid-cols-2 gap-x-grid gap-y-stack md:mt-section md:gap-x-0"
+        >
+          <div className="col-span-2 md:col-span-1 md:col-start-1 md:row-start-1">
+            <Image
+              data-quote-mark
+              src="/icons/quote_mark_pixel.svg"
+              alt=""
+              width={63}
+              height={42}
+              unoptimized
+              className="h-auto w-12 md:w-16"
+            />
+          </div>
+
+          {/*
+           * Every quote in the same spot, only the current one shown: the cell keeps the longest's
+           * height. From md up, capped at max-w-xl — the measure the design's lines break at.
+           */}
+          <div aria-live="polite" className="col-span-2 grid md:col-span-1 md:col-start-2 md:row-span-2 md:row-start-1">
+            {testimonials.map((testimonial, i) => (
+              <blockquote
+                key={testimonial.name}
+                aria-hidden={i !== index || undefined}
+                className={cn(
+                  "h5 col-start-1 row-start-1 leading-tight md:max-w-xl md:text-h4",
+                  i !== index && "invisible",
+                )}
+              >
+                <p data-quote-current={i === index ? "" : undefined}>{testimonial.quote}</p>
+              </blockquote>
+            ))}
+          </div>
+
+          {/* Who said it, under a rule, and the way to the others */}
+          <div className="col-span-2 flex gap-4 border-t border-ink/30 pt-5 md:col-span-1 md:col-start-2 md:row-start-3 md:mt-grid md:gap-6 md:pt-6">
+            <span
+              data-swap
+              aria-hidden="true"
+              className="center size-16 shrink-0 rounded-full border border-ink/30 text-body md:size-22 md:text-body-lg"
+            >
+              {initials(current.name)}
+            </span>
+            <div data-swap className="flex min-w-0 flex-col justify-between py-1">
+              <p className="text-label">{current.name}</p>
+              <p className="mt-2 text-caption text-ink/75">
+                {current.role}
+                <br />
+                at {current.company}
+              </p>
+            </div>
+            {/* Buttons don't inherit text-transform: each takes uppercase itself */}
+            <div className="ml-auto flex items-center gap-2 self-start pt-1 text-label">
+              <button type="button" onClick={() => go(-1)} className={STEP_BUTTON}>
+                Prev<span className="sr-only"> testimonial</span>
+              </button>
+              <span aria-hidden="true">|</span>
+              <button type="button" onClick={() => go(1)} className={STEP_BUTTON}>
+                Next<span className="sr-only"> testimonial</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="md:col-start-1 md:row-start-2">
+            <div data-swap>
+              <p className="h5">
+                <span ref={countRef}>{current.stat.value}</span>
+              </p>
+              <p className="mt-1.5 text-label">{current.stat.label}</p>
+            </div>
+          </div>
+
+          {/* The logo, level with who said it */}
+          <div className="flex items-center justify-end md:col-start-1 md:row-start-3 md:h-22 md:justify-start md:self-end">
+            <div data-swap>
+              <ClientLogo testimonial={current} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

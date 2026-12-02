@@ -16,9 +16,9 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || (vercelUrl ? `https://${verc
 
 export const siteConfig = {
   // ---------- Brand ---------------------------------------------------------------
-  name: "Zerror 2027",
+  name: "Zerror Studios",
   /** Registered company name, when it differs from the brand name */
-  legalName: "Zerror 2027",
+  legalName: "Zerror Studios",
   /** Other names people search for — short forms, old names, "Brand Studio" — so Google ties them to this site */
   alternateNames: [],
   tagline: "A short line on what Zerror 2027 does",
@@ -49,7 +49,7 @@ export const siteConfig = {
   colors: {
     background: "#ffffff", // --color-paper
     foreground: "#111111", // --color-ink
-    accent: "#b08d57", // --color-accent
+    brand: "#0011d0", // --color-brand
   },
 
   // ---------- SEO -----------------------------------------------------------------
@@ -109,8 +109,8 @@ export const siteConfig = {
   mapUrl: "",
 
   socials: {
-    instagram: "",
-    linkedin: "",
+    instagram: "https://www.instagram.com/wearezerrorians/",
+    linkedin: "https://in.linkedin.com/company/zerror-studios-mumbai",
     facebook: "",
     x: "",
     youtube: "",
@@ -166,6 +166,16 @@ export const siteRoutes = [
     label: "Software and tools",
     title: "Software and Tools",
     description: `The software and tools ${siteConfig.name} builds — shaped around how you work.`,
+    priority: 0.7,
+    changeFrequency: "monthly",
+    nav: "What we do",
+  },
+  {
+    path: "/expertise/websites",
+    label: "Websites",
+    title: "Websites",
+    description:
+      "Custom websites designed and built by one team. GSAP and scroll-led motion, Next.js, and SEO and AI search built in.",
     priority: 0.7,
     changeFrequency: "monthly",
     nav: "What we do",

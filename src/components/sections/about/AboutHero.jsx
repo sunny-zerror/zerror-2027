@@ -10,9 +10,7 @@ export default function AboutHero() {
         <h1 className="mt-6 max-w-4xl" data-heading-effect>
           About {siteConfig.name}
         </h1>
-        <p className="mt-stack max-w-2xl text-body-lg text-muted" data-para-effect>
-          {siteConfig.description}
-        </p>
+        <p className="mt-stack max-w-2xl text-body-lg text-muted">{siteConfig.description}</p>
       </div>
     </section>
   );

@@ -80,7 +80,7 @@ const IGLOO = {
 const FRAME = { heightShare: 0.66, widthShare: 0.92 };
 
 /** The background's drift: how fast its noise field and its lights move (it follows nothing but time) */
-const DRIFT_SPEED = 0.15;
+const DRIFT_SPEED = 0.19;
 
 /** The curl noise that keeps the settled particles wandering over the shape: half the footer's 0.0002, for a calmer surface */
 const SHIMMER = 0.0001;
@@ -247,6 +247,7 @@ const particleFragmentShader = /* glsl */ `
   uniform float uVisible;
   uniform float uAlpha;
   uniform float uInitialGlow;
+  uniform float uPresence;
 
   varying float vShadow;
   varying float vVel;
@@ -278,15 +279,23 @@ const particleFragmentShader = /* glsl */ `
     vec3 fadeInColor = mix(vec3(1.0), uColorInitial, linearstep(0.0, 1.0, uAlpha));
     color = mix(color, fadeInColor, uInitialGlow);
 
-    gl_FragColor = vec4(clamp(color, 0.0, 1.0), alpha * uAlpha);
+    // fading away (view.presence): this blending adds colour × alpha to the background × colour, so
+    // the colour goes toward white (the background left as it is) while alpha keeps the colour's
+    // own share of light — the two crossfade evenly, never brighter on the way; unchanged at 1
+    color = clamp(color, 0.0, 1.0);
+    vec3 faded = mix(vec3(1.0), color, uPresence);
+    float light = uPresence * dot(color, vec3(1.0)) / max(dot(faded, vec3(1.0)), 0.001);
+
+    gl_FragColor = vec4(faded, alpha * uAlpha * light);
   }
 `;
 
 /**
  * The hero's background, drawn here so the particles blend over it as the footer's did over its
- * room: night above, a blue haze rising from the bottom whose upper edge rolls in long, slow waves,
- * and two soft lights wandering through it. Driven by time alone; the colours (--color-night and
- * --color-night-glow) mix in Oklab, so the gradient stays smooth and even.
+ * room: night above, a blue haze rising from the bottom whose upper edge rolls in layered waves
+ * with a soft ribbon of light riding the crest, and two lights wandering through it — the whole
+ * field folded twice through noise, so it flows like silk. Driven by time alone; the colours
+ * (--color-night and --color-night-glow) mix in Oklab, so the gradient stays smooth and even.
  */
 const backgroundFragmentShader = /* glsl */ `
   uniform vec3 uNightLab;
@@ -317,12 +326,20 @@ const backgroundFragmentShader = /* glsl */ `
     // Square units, centred: x across −aspect/2…aspect/2, y from 0 (bottom) to 1 (top)
     vec2 p = vec2((vUv.x - 0.5) * uAspect, vUv.y);
 
-    // The whole field drifts and folds
-    vec2 q = p + 0.22 * vec2(snoise(vec3(p * 0.7, t)), snoise(vec3(p * 0.7 + 7.3, t + 2.1)));
+    // The whole field drifts and folds — twice, the second fold riding the first, so it flows like silk
+    vec2 w = p + 0.22 * vec2(snoise(vec3(p * 0.7, t)), snoise(vec3(p * 0.7 + 7.3, t + 2.1)));
+    vec2 q = p + 0.18 * vec2(snoise(vec3(w * 1.1 + 3.1, t * 1.15)), snoise(vec3(w * 1.1 + 9.7, t * 1.15 + 4.3)));
 
-    // The haze rising from the bottom, its upper edge rolling
-    float horizon = 0.5 + 0.14 * snoise(vec3(q.x * 0.9, 1.7, t * 1.2));
+    // The haze rising from the bottom, its upper edge rolling in long waves over shorter ones
+    float horizon = 0.5
+      + 0.08 * sin(q.x * 2.1 + t * 2.2)
+      + 0.04 * sin(q.x * 4.3 - t * 1.7)
+      + 0.1 * snoise(vec3(q.x * 0.9, 1.7, t * 1.2));
     float haze = smoothstep(horizon, -0.1, q.y);
+
+    // A soft ribbon of light riding just under the crest
+    float crest = (q.y - horizon + 0.06) * 6.0;
+    float ribbon = 0.16 * exp(-crest * crest);
 
     // Two soft lights wandering through it
     vec2 a = vec2(0.32 * uAspect * sin(t * 0.83), 0.12 + 0.08 * sin(t * 1.27));
@@ -331,7 +348,7 @@ const backgroundFragmentShader = /* glsl */ `
     vec2 db = (q - b) * vec2(1.4, 3.2);
     float lights = 0.55 * exp(-dot(da, da)) + 0.35 * exp(-dot(db, db));
 
-    float amount = clamp(haze * 0.5 + lights, 0.0, 1.0);
+    float amount = clamp(haze * 0.5 + ribbon + lights, 0.0, 1.0);
     gl_FragColor = vec4(max(oklabToLinear(mix(uNightLab, uGlowLab, amount)), 0.0), 1.0);
   }
 `;
@@ -382,6 +399,9 @@ class ParticleVolume {
   distance = 1.5;
   visible = true;
   still = false;
+  /** Been on screen yet — and whether the entrance is waiting for that */
+  seen = false;
+  introPending = false;
 
   constructor(host, { shape = "gear", surface, view } = {}) {
     this.host = host;
@@ -495,6 +515,7 @@ class ParticleVolume {
         uVisible: { value: 0 },
         uAlpha: { value: 0 },
         uInitialGlow: { value: 1 },
+        uPresence: { value: 1 },
       },
       vertexShader: particleVertexShader,
       fragmentShader: particleFragmentShader,
@@ -519,6 +540,42 @@ class ParticleVolume {
     this.background = this.createBackground();
     this.scene.add(this.background);
 
+    // With the shape away (view.presence 0), the background alone: soft all over, so it's drawn at
+    // half the resolution and stretched over the canvas — a quarter of the work, and none of the
+    // post-processing — then encoded to sRGB and dithered as the last pass does
+    this.backgroundTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
+    this.backgroundCopy = new Mesh(
+      createFullscreenTriangle(),
+      new ShaderMaterial({
+        uniforms: { tBackground: { value: this.backgroundTarget.texture } },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position.xy, 0.0, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          #include <common>
+          #include <dithering_pars_fragment>
+          uniform sampler2D tBackground;
+          varying vec2 vUv;
+          void main() {
+            gl_FragColor = texture2D(tBackground, vUv);
+            #include <colorspace_fragment>
+            #include <dithering_fragment>
+          }
+        `,
+        depthTest: false,
+        depthWrite: false,
+        dithering: true,
+      }),
+    );
+    this.backgroundCopy.frustumCulled = false;
+    // In a scene of its own, its shader built now rather than on the first frame without the shape
+    this.backgroundCopyScene = new Scene().add(this.backgroundCopy);
+    this.renderer.compile(this.backgroundCopyScene, this.camera);
+
     // The footer's post-processing: its bloom, then SMAA, encoded to sRGB at the end — dithered, as
     // 8-bit colour would band in a gradient this dark
     this.bloomSource = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
@@ -537,15 +594,21 @@ class ParticleVolume {
     this.tick = this.tick.bind(this);
     this.listen();
 
-    // Motion on, the footer as it plays; motion reduced, one settled still frame
+    // Motion on, the footer as it plays — its entrance the first time the shape is on screen, as a
+    // page may build it ahead of time (the hero's is on screen at once); motion reduced, one settled
+    // still frame
     this.motion = gsap.matchMedia();
     this.motion.add(
       { animate: "(prefers-reduced-motion: no-preference)", reduce: "(prefers-reduced-motion: reduce)" },
       ({ conditions }) => {
         if (conditions.reduce) return this.showStill();
-        this.playIntro();
+        if (this.seen) this.playIntro();
+        else this.introPending = true;
         gsap.ticker.add(this.tick);
-        return () => gsap.ticker.remove(this.tick);
+        return () => {
+          this.introPending = false;
+          gsap.ticker.remove(this.tick);
+        };
       },
     );
   }
@@ -597,9 +660,16 @@ class ParticleVolume {
     });
     this.resizeObserver.observe(this.host);
 
-    // Off screen, nothing is simulated or drawn
-    this.intersectionObserver = new IntersectionObserver(([entry]) => {
-      this.visible = entry.isIntersecting;
+    // Off screen, nothing is simulated or drawn; the first time on screen, the entrance plays. A busy
+    // moment can bring several changes at once, oldest first: the last is where it is now
+    this.intersectionObserver = new IntersectionObserver((entries) => {
+      this.visible = entries.at(-1).isIntersecting;
+      if (!this.visible) return;
+      this.seen = true;
+      if (this.introPending) {
+        this.introPending = false;
+        this.playIntro();
+      }
     });
     this.intersectionObserver.observe(this.host);
   }
@@ -616,6 +686,10 @@ class ParticleVolume {
     // Sizes the canvas (CSS too: a canvas doesn't stretch between left / right like a box would)
     this.composer.setSize(width, canvasHeight);
     this.bloomSource.setSize(Math.round(width * pixelRatio), Math.round(canvasHeight * pixelRatio));
+    this.backgroundTarget.setSize(
+      Math.max(1, Math.round((width * pixelRatio) / 2)),
+      Math.max(1, Math.round((canvasHeight * pixelRatio) / 2)),
+    );
     this.aspect = width / canvasHeight;
 
     // The canvas is the top of a taller view, centred on the box, the part below unseen
@@ -637,12 +711,17 @@ class ParticleVolume {
    * Fits the shape into its part of the box — `view.left` across `view.width` (shares of the box's
    * width), `view.scale` times its usual size where that part leaves room — centres the view on it,
    * and turns it `view.turn` radians about its upright axis (+ faces it to the screen's right). Only
-   * the particles move: the background fills the canvas wherever the shape is.
+   * the particles move: the background fills the canvas wherever the shape is. As `view.presence`
+   * falls from 1 the particles fade; at 0 they aren't drawn at all — the background alone — and
+   * hold still till they're back.
    */
   updateView() {
     if (!this.box) return;
     const { width, height, fullHeight, canvasHeight } = this.box;
-    const { left = 0, width: share = 1, scale = 1, turn = 0 } = this.view;
+    const { left = 0, width: share = 1, scale = 1, turn = 0, presence = 1 } = this.view;
+
+    this.points.visible = presence > 0;
+    this.material.uniforms.uPresence.value = MathUtils.clamp(presence, 0, 1);
 
     // Turned whole, particles and all, so it stays crisp; the simulation reads the turn from matrixWorld
     this.points.rotation.y = turn;
@@ -695,12 +774,12 @@ class ParticleVolume {
     // of the simulation relights it for its new turn
     let drawn = "";
     const redrawMoved = () => {
-      const { left, width, scale, turn } = this.view;
-      const place = `${left} ${width} ${scale} ${turn}`;
+      const { left, width, scale, turn, presence } = this.view;
+      const place = `${left} ${width} ${scale} ${turn} ${presence}`;
       if (place === drawn) return;
       drawn = place;
       this.updateCamera();
-      this.simulate(1);
+      if (this.points.visible) this.simulate(1);
       this.render();
     };
     gsap.ticker.add(redrawMoved);
@@ -727,8 +806,11 @@ class ParticleVolume {
     const ratio = Math.min(deltaTime / (1000 / 60), 5);
     this.time += deltaTime / 1000;
     this.updateCamera();
-    this.fluid.step(this.time, ratio, this.aspect);
-    this.simulate(ratio);
+    // Particles away (view.presence 0): the background drifts on alone, nothing else is simulated
+    if (this.points.visible) {
+      this.fluid.step(this.time, ratio, this.aspect);
+      this.simulate(ratio);
+    }
     this.render(deltaTime / 1000);
   }
 
@@ -775,6 +857,15 @@ class ParticleVolume {
     const { renderer, camera } = this;
     this.background.material.uniforms.uTime.value = this.time * DRIFT_SPEED;
 
+    // No particles drawn (view.presence 0): the background alone, at half the resolution (see backgroundTarget)
+    if (!this.points.visible) {
+      renderer.setRenderTarget(this.backgroundTarget);
+      renderer.render(this.background, camera);
+      renderer.setRenderTarget(null);
+      renderer.render(this.backgroundCopyScene, camera);
+      return;
+    }
+
     // The particles alone, for the bloom to glow from
     camera.layers.set(BLOOM_LAYER);
     renderer.setRenderTarget(this.bloomSource);
@@ -796,11 +887,12 @@ class ParticleVolume {
 
     this.composer.dispose();
     this.bloomSource.dispose();
+    this.backgroundTarget.dispose();
     this.fluid.dispose();
     this.pass.dispose();
     this.targets.forEach((target) => target.dispose());
     [this.initial?.position, this.initial?.velocity, this.origin, this.volume].forEach((texture) => texture?.dispose());
-    [this.points, this.background].forEach(({ geometry, material }) => {
+    [this.points, this.background, this.backgroundCopy].forEach(({ geometry, material }) => {
       geometry.dispose();
       material.dispose();
     });

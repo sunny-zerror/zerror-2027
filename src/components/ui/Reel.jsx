@@ -1,24 +1,27 @@
 "use client";
 
+import { RiPlayFill } from "@remixicon/react";
 import { useEffect, useRef, useState } from "react";
-import PixelButton from "@/components/ui/PixelButton";
+import Button from "@/components/ui/Button";
 
 /** How much of the reel must stay on screen for it to keep playing */
 const IN_VIEW = 0.25;
 
 /**
- * The studio reel, the width of the container. It waits behind a play button; playing it turns
- * the sound on. Scrolled (mostly) out of view, it pauses and mutes until played again.
+ * A reel (`src`: a video in public/videos/<page>/), the width of the container. It waits behind a
+ * play button; playing it turns the sound on. Scrolled (mostly) out of view, it pauses and mutes
+ * until played again.
  */
-export default function SoftwareAndToolsReel() {
+export default function Reel({ src }) {
   const videoRef = useRef(null);
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) return;
+      // Several changes can come at once, oldest first: the last is where it is now
+      (entries) => {
+        if (entries.at(-1).isIntersecting) return;
         video.pause();
         video.muted = true;
       },
@@ -41,7 +44,7 @@ export default function SoftwareAndToolsReel() {
         <div className="relative aspect-video overflow-hidden rounded-sm">
           <video
             ref={videoRef}
-            src="/videos/software-and-tools/reel.mp4#t=0.1"
+            src={`${src}#t=0.1`}
             preload="metadata"
             playsInline
             onPlay={() => setPlaying(true)}
@@ -52,9 +55,9 @@ export default function SoftwareAndToolsReel() {
 
           {!playing && (
             <div className="absolute inset-0 center bg-night/40">
-              <PixelButton onClick={play} className="px-6">
+              <Button onClick={play} icon={RiPlayFill}>
                 Play reel
-              </PixelButton>
+              </Button>
             </div>
           )}
         </div>

@@ -26,9 +26,7 @@ export default function AboutStory() {
           <h2 className="h3" data-heading-effect>
             Our story
           </h2>
-          <p className="mt-6 text-body-lg" data-para-effect>
-            {siteConfig.summary}
-          </p>
+          <p className="mt-6 text-body-lg">{siteConfig.summary}</p>
         </div>
 
         <div className="md:col-span-4 md:col-start-9">

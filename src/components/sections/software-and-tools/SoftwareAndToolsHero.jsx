@@ -1,6 +1,6 @@
 export default function SoftwareAndToolsHero() {
   return (
-    // See-through: the gear and its moving background are the page's stage behind (SoftwareAndToolsStage)
+    // See-through: the gear and its moving background are the page's stage behind (ParticleStage)
     <section data-shape="center" className="relative min-h-svh">
       {/* The page's heading for screen readers and search — on screen, the hero is only the gear */}
       <h1 className="sr-only">Software and tools</h1>

@@ -1,0 +1,15 @@
+export default function WebsitesHero() {
+  return (
+    // See-through: the browser and its moving background are the page's stage behind (ParticleStage)
+    <section data-shape="center" className="relative min-h-svh">
+      {/* The page's heading for screen readers and search — on screen, the hero is only the browser */}
+      <h1 className="sr-only">Websites</h1>
+
+      {/* The blue haze fades out to night at the bottom, so the clients and reel below carry on from it */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-b from-transparent to-night"
+      />
+    </section>
+  );
+}

@@ -9,13 +9,9 @@ export default function HomeIntro() {
         <SectionHeading eyebrow="About" title="Who we are" className="md:col-span-5" />
 
         <div className="md:col-span-6 md:col-start-7">
-          <p className="h5" data-para-effect>
-            {siteConfig.summary}
-          </p>
+          <p className="h5">{siteConfig.summary}</p>
           <div className="mt-stack" data-reveal>
-            <Button href="/about" variant="outline">
-              More about us
-            </Button>
+            <Button href="/about">More about us</Button>
           </div>
         </div>
       </div>

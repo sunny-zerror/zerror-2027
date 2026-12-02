@@ -10,7 +10,7 @@ export default function ContactHero() {
         <h1 className="mt-6 max-w-4xl" data-heading-effect>
           Let&apos;s talk
         </h1>
-        <p className="mt-stack max-w-xl text-body-lg text-muted" data-para-effect>
+        <p className="mt-stack max-w-xl text-body-lg text-muted">
           Tell us about your project or question and the {siteConfig.name} team will get back to you.
         </p>
       </div>

@@ -85,9 +85,11 @@ export default function SoftwareAndToolsWork() {
         <div ref={trackRef} className="flex flex-col gap-stack md:h-full md:w-max md:flex-row md:gap-0 md:pr-gutter">
           {/* Intro: the heading up top, the line about it down at the bottom */}
           <div className="flex flex-col gap-grid padding md:w-[30vw] md:shrink-0 md:justify-between">
-            <h2 className="h4 w-min secondary-font">Selected work</h2>
+            <h2 className="h4 w-min secondary-font" data-heading-effect>
+              Selected work
+            </h2>
             <p className="flex max-w-xs gap-4 text-caption text-muted">
-              <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 bg-electric" />
+              <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 bg-brand" />
               Off-the-shelf tools are fine, until your business stops being off-the-shelf.
             </p>
           </div>
