@@ -4,10 +4,12 @@
  * bright and edged in white; the rest take on the brand blue as they go, each with its glow and its
  * reflection on the floor — one shader, drawn only while something moves.
  *
- * It turns on a spring. Dragged, it trails the pointer by a hair, and when let go carries on with
- * the pointer's speed and settles on a card. A click brings a card round, and the arrow keys step.
- * It steps on by itself every few seconds while nobody's driving it — not under the pointer, being
- * dragged or with keyboard focus — and not at all with reduced motion, when every move is a jump.
+ * It drifts round on its own, like the client logos (ClientMarquee): faster the faster the page
+ * scrolls, round the other way while scrolling up — and on that way once the page stops (DRIFT). It
+ * turns on a spring: dragged, it trails the pointer by a hair, and when let go carries on with the
+ * pointer's speed before drifting on. A click brings a card round, and the arrow keys step — the
+ * drift holds while it's dragged or has keyboard focus. With reduced motion it doesn't drift, and
+ * every move is a jump.
  */
 import {
   DoubleSide,
@@ -26,7 +28,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { gsap } from "@/lib/gsap";
+import { gsap, ScrollTrigger } from "@/lib/gsap";
 
 /** A card's height to its width */
 const CARD_RATIO = 10 / 16;
@@ -61,8 +63,11 @@ const SPRING_STEP = 1 / 240;
 /** Let go: seconds of the pointer's speed it carries on for, and the most cards that can throw it */
 const THROW = { time: 0.22, cards: 3 };
 
-/** Seconds the front card holds before it steps on by itself */
-const HOLD = 3.5;
+/**
+ * The drift: `speed` cards a second while the page is still; scrolling adds one more speed for every
+ * `boost` px/s, as the client logos' marquee does
+ */
+const DRIFT = { speed: 0.35, boost: 200 };
 
 /** Its place from the front, the short way round the loop of `count`: −count/2 … count/2 */
 const around = (offset, count) => ((((offset + count / 2) % count) + count) % count) - count / 2;
@@ -197,10 +202,9 @@ class WorkCarousel {
   target = 0;
   velocity = 0;
   front = 0;
-  /** Seconds the front card has held, toward stepping on */
-  hold = 0;
+  /** The drift's speed and way round, the scroll's doing: 1 at rest, −1 after scrolling up, more while scrolling */
+  drift = { scale: 1 };
   visible = false;
-  hovered = false;
   focused = false;
   drag = null;
   dirty = true;
@@ -289,7 +293,6 @@ class WorkCarousel {
     this.onDown = (event) => {
       if (event.button !== 0 || this.drag) return;
       this.drag = { id: event.pointerId, x: event.clientX, target: this.target, moved: false, samples: [] };
-      this.hold = 0;
     };
     this.onMove = (event) => {
       const { drag } = this;
@@ -309,7 +312,6 @@ class WorkCarousel {
       const { drag } = this;
       if (!drag || event.pointerId !== drag.id) return;
       this.drag = null;
-      this.hold = 0;
       if (drag.moved) {
         // Carries on with the pointer's speed (none if it rested before letting go), onto a card
         const first = drag.samples[0];
@@ -330,38 +332,50 @@ class WorkCarousel {
       event.preventDefault();
       this.goBy(event.key === "ArrowRight" ? 1 : -1);
     };
-    // Under a mouse, or focused from the keyboard, it holds still
-    this.onEnter = (event) => {
-      if (event.pointerType === "mouse") this.hovered = true;
-    };
-    this.onLeave = (event) => {
-      if (event.pointerType !== "mouse") return;
-      this.hovered = false;
-      this.hold = 0;
-    };
+    // Focused from the keyboard, it holds still for the arrow keys
     this.onFocus = () => {
       this.focused = track.matches(":focus-visible");
     };
     this.onBlur = () => {
       this.focused = false;
-      this.hold = 0;
     };
 
     track.addEventListener("pointerdown", this.onDown);
     track.addEventListener("pointermove", this.onMove);
     track.addEventListener("pointerup", this.onUp);
     track.addEventListener("pointercancel", this.onUp);
-    track.addEventListener("pointerenter", this.onEnter);
-    track.addEventListener("pointerleave", this.onLeave);
     track.addEventListener("keydown", this.onKey);
     track.addEventListener("focus", this.onFocus);
     track.addEventListener("blur", this.onBlur);
+
+    // The scroll drives the drift as it does the client logos': faster with its speed, round its
+    // way — easing back to the plain speed, still that way round, once it stops
+    let direction = 1;
+    this.scroll = ScrollTrigger.create({
+      trigger: document.documentElement,
+      start: 0,
+      end: "max",
+      onUpdate: (self) => {
+        direction = self.direction === 1 ? 1 : -1;
+        const speed = Math.abs(self.getVelocity());
+        gsap.to(this.drift, {
+          scale: direction * (1 + speed / DRIFT.boost),
+          duration: 0.25,
+          ease: "power2.out",
+          overwrite: true,
+        });
+        window.clearTimeout(this.settle);
+        this.settle = window.setTimeout(() => {
+          gsap.to(this.drift, { scale: direction, duration: 0.7, ease: "power2.out", overwrite: true });
+        }, 50);
+      },
+    });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.host);
     this.resizeObserver.observe(track);
 
-    // Drawn and stepping only while on screen. A busy moment can bring several changes at once,
+    // Drawn and drifting only while on screen. A busy moment can bring several changes at once,
     // oldest first: the last is where it is now
     this.visibility = new IntersectionObserver((entries) => {
       this.visible = entries.at(-1).isIntersecting;
@@ -504,12 +518,10 @@ class WorkCarousel {
   goTo(index) {
     const from = Math.round(this.target);
     this.target = from + around(index - from, this.count);
-    this.hold = 0;
   }
 
   goBy(steps) {
     this.target = Math.round(this.target) + steps;
-    this.hold = 0;
   }
 
   /** Moves along the spring for `seconds`; whether it moved */
@@ -574,11 +586,9 @@ class WorkCarousel {
     const seconds = Math.min(deltaTime / 1000, 0.1);
     this.upload();
 
-    // Steps on by itself while nobody's driving it and it's come to rest
-    const resting = !this.drag && this.position === this.target;
-    if (resting && !this.hovered && !this.focused && !this.reducedMotion.matches) {
-      this.hold += seconds;
-      if (this.hold >= HOLD) this.goBy(1);
+    // Drifts on while nobody's driving it — not dragged, nor stepped from the keyboard
+    if (!this.drag && !this.focused && !this.reducedMotion.matches) {
+      this.target += DRIFT.speed * this.drift.scale * seconds;
     }
 
     const moved = this.advance(seconds);
@@ -601,11 +611,12 @@ class WorkCarousel {
     track.removeEventListener("pointermove", this.onMove);
     track.removeEventListener("pointerup", this.onUp);
     track.removeEventListener("pointercancel", this.onUp);
-    track.removeEventListener("pointerenter", this.onEnter);
-    track.removeEventListener("pointerleave", this.onLeave);
     track.removeEventListener("keydown", this.onKey);
     track.removeEventListener("focus", this.onFocus);
     track.removeEventListener("blur", this.onBlur);
+    this.scroll.kill();
+    window.clearTimeout(this.settle);
+    gsap.killTweensOf(this.drift);
     this.resizeObserver.disconnect();
     this.visibility.disconnect();
     this.nearby.disconnect();

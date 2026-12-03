@@ -181,6 +181,26 @@ export const siteRoutes = [
     nav: "What we do",
   },
   {
+    path: "/expertise/ecommerce",
+    label: "eCommerce",
+    title: "eCommerce",
+    description:
+      "Stores built to sell, and to look like you, on Zcom: our AI commerce platform, built by the team behind 250+ websites.",
+    priority: 0.7,
+    changeFrequency: "monthly",
+    nav: "What we do",
+  },
+  {
+    path: "/expertise/branding-marketing-and-seo",
+    label: "Branding, marketing and SEO",
+    title: "Branding, Marketing and SEO",
+    description:
+      "Brand identity, social media, campaigns, and SEO and AI search, run month to month by the studio that builds your website.",
+    priority: 0.7,
+    changeFrequency: "monthly",
+    nav: "What we do",
+  },
+  {
     path: "/contact",
     label: "Contact",
     title: "Contact",

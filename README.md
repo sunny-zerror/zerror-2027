@@ -30,6 +30,7 @@ public/
   icons/                   SVG icons that aren't in Remix Icon
   images/<page>/           images per page (home/, about/, contact/); common/ for shared ones
   videos/<page>/           background films (.mp4, H.264, muted)
+  models/<page>/           3D meshes the WebGL draws, e.g. the eCommerce platform's ice bricks
   pdf/                     downloads, e.g. the pitch deck the header menu links to
   logo.svg                 the brand logo: footer and Google's knowledge panel
   logo-white.svg           the white logo in the header menu

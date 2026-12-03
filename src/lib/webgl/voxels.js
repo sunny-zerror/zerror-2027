@@ -6,6 +6,63 @@ import { ClampToEdgeWrapping, Data3DTexture, LinearFilter, RGBAFormat, UnsignedB
  */
 export const DISTANCE_RANGE = 2;
 
+/** "No texel of that kind on this line yet": far, but finite, so the sums below never turn NaN */
+const FAR = 1e20;
+
+/**
+ * Exact distances (in texels) from every texel of an n × n grid to the nearest one whose value is
+ * `feature` — Felzenszwalb & Huttenlocher's transform, down the columns then along the rows, a
+ * handful of steps a texel however far the nearest one is
+ */
+function distanceTransform(grid, n, feature) {
+  const squared = new Float64Array(n * n);
+  for (let index = 0; index < n * n; index++) squared[index] = grid[index] === feature ? 0 : FAR;
+  const line = new Float64Array(n);
+  const result = new Float64Array(n);
+  const sites = new Int32Array(n);
+  const bounds = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) line[j] = squared[i + j * n];
+    transformLine(line, n, result, sites, bounds);
+    for (let j = 0; j < n; j++) squared[i + j * n] = result[j];
+  }
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) line[i] = squared[i + j * n];
+    transformLine(line, n, result, sites, bounds);
+    for (let i = 0; i < n; i++) squared[i + j * n] = result[i];
+  }
+  const distances = new Float32Array(n * n);
+  for (let index = 0; index < n * n; index++) distances[index] = Math.sqrt(squared[index]);
+  return distances;
+}
+
+/** One line of it: result[q] = the least (q − p)² + f[p] over every p — the lower envelope of parabolas */
+function transformLine(f, n, result, sites, bounds) {
+  let k = 0;
+  sites[0] = 0;
+  bounds[0] = -Infinity;
+  bounds[1] = Infinity;
+  for (let q = 1; q < n; q++) {
+    let s;
+    for (;;) {
+      const p = sites[k];
+      s = (f[q] + q * q - (f[p] + p * p)) / (2 * q - 2 * p);
+      if (s > bounds[k]) break;
+      k--;
+    }
+    k++;
+    sites[k] = q;
+    bounds[k] = s;
+    bounds[k + 1] = Infinity;
+  }
+  k = 0;
+  for (let q = 0; q < n; q++) {
+    while (bounds[k + 1] < q) k++;
+    const p = sites[k];
+    result[q] = (q - p) * (q - p) + f[p];
+  }
+}
+
 /**
  * Bakes a pixel-art voxel shape (see shapes.js) into the 3D texture the particles settle onto, in
  * the format of the Igloo footer's volume textures: rgb is the outward surface normal (the
@@ -19,81 +76,72 @@ export function createVoxelVolume({ rows, depth }, { resolution = 64, fill = 0.8
   const extent = Math.max(width, height) / fill; // the cube's side, in voxels
   const at = (i) => ((i + 0.5) / n - 0.5) * extent; // texel → voxels from the centre
 
-  // Every cell a texel can be nearest to: the drawing plus a margin of empty cells. Columns run
+  // Each character is a layer: a 2D signed distance field, extruded to its depth below. Columns run
   // right to left in x: the camera looks from the shape's −z side, where world −x is screen right,
   // so a drawing reads on screen as it's drawn
-  const margin = Math.ceil((extent - Math.min(width, height)) / 2) + 1;
   const charAt = (row, col) => rows[row]?.[col] ?? ".";
-  const cells = [];
-  for (let row = -margin; row < height + margin; row++) {
-    for (let col = -margin; col < width + margin; col++) {
-      // Only cells on an edge of the drawing can be the nearest one
-      let edge = false;
-      for (let dr = -1; dr <= 1 && !edge; dr++) {
-        for (let dc = -1; dc <= 1 && !edge; dc++) edge = charAt(row + dr, col + dc) !== charAt(row, col);
-      }
-      if (edge) cells.push({ x: width / 2 - col - 0.5, y: height / 2 - row - 0.5, char: charAt(row, col) });
-    }
-  }
-
-  // Distance from a point to a unit cell — exact outside it
-  const toCell = (x, y, cell) => {
-    const dx = Math.abs(x - cell.x) - 0.5;
-    const dy = Math.abs(y - cell.y) - 0.5;
-    const ox = Math.max(dx, 0);
-    const oy = Math.max(dy, 0);
-    return Math.sqrt(ox * ox + oy * oy) + Math.min(Math.max(dx, dy), 0);
-  };
-
-  // Each character is a layer: a 2D signed distance field, extruded to its depth below
+  const texel = extent / n; // a texel's width, in voxels
   const layers = Object.entries(depth).map(([char, voxels]) => {
-    const solid = cells.filter((cell) => cell.char === char);
-    const empty = cells.filter((cell) => cell.char !== char);
-    const field = new Float32Array(n * n);
+    const inside = new Uint8Array(n * n);
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
-        const x = at(i);
-        const y = at(j);
-        const inside = charAt(Math.floor(height / 2 - y), Math.floor(width / 2 - x)) === char;
-        let distance = Infinity;
-        for (const cell of inside ? empty : solid) distance = Math.min(distance, toCell(x, y, cell));
-        field[i + j * n] = inside ? -distance : distance;
+        inside[i + j * n] = charAt(Math.floor(height / 2 - at(j)), Math.floor(width / 2 - at(i))) === char ? 1 : 0;
       }
+    }
+    // From each texel to the nearest of the other kind, the edge half a texel short of it —
+    // corners stay square, to within half a texel
+    const toInside = distanceTransform(inside, n, 1);
+    const toOutside = distanceTransform(inside, n, 0);
+    const field = new Float32Array(n * n);
+    for (let index = 0; index < n * n; index++) {
+      field[index] = (inside[index] ? 0.5 - toOutside[index] : toInside[index] - 0.5) * texel;
     }
     return { field, half: voxels / 2 };
   });
 
-  // 3D: the union of the extruded layers, in widths of the volume
-  const distances = new Float32Array(n * n * n);
-  for (let k = 0; k < n; k++) {
+  // 3D: the union of the extruded layers, in widths of the volume. A layer's distance at depth z is
+  // its 2D one while z is within it (or the nearer face, inside), the straight line to its face
+  // beyond. The same either side of z = 0, so each slice is worked out once for both
+  const plane = n * n;
+  const distances = new Float32Array(plane * n);
+  const slice = new Float32Array(plane);
+  for (let k = 0; k < n / 2; k++) {
     const z = Math.abs(at(k));
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        let distance = Infinity;
-        for (const { field, half } of layers) {
-          const a = field[i + j * n];
-          const b = z - half;
-          const outside = Math.sqrt(Math.max(a, 0) ** 2 + Math.max(b, 0) ** 2);
-          distance = Math.min(distance, Math.min(Math.max(a, b), 0) + outside);
-        }
-        distances[i + j * n + k * n * n] = distance / extent;
+    slice.fill(Infinity);
+    for (const { field, half } of layers) {
+      const b = z - half;
+      const bb = b * b;
+      for (let index = 0; index < plane; index++) {
+        const a = field[index];
+        const distance = b <= 0 ? (a >= 0 ? a : Math.max(a, b)) : a > 0 ? Math.sqrt(a * a + bb) : b;
+        if (distance < slice[index]) slice[index] = distance;
       }
+    }
+    for (let index = 0; index < plane; index++) {
+      const value = slice[index] / extent;
+      distances[index + k * plane] = value;
+      distances[index + (n - 1 - k) * plane] = value;
     }
   }
 
-  // Normals from central differences, then both packed into bytes
-  const clamp = (i) => Math.min(n - 1, Math.max(0, i));
-  const sample = (i, j, k) => distances[clamp(i) + clamp(j) * n + clamp(k) * n * n];
+  // Normals from central differences (clamped at the edges), then both packed into bytes
   const toByte = (value) => Math.round(Math.min(1, Math.max(0, value)) * 255);
-  const data = new Uint8Array(n * n * n * 4);
+  const data = new Uint8Array(plane * n * 4);
+  const last = n - 1;
   for (let k = 0; k < n; k++) {
+    const back = (k > 0 ? k - 1 : 0) * plane;
+    const front = (k < last ? k + 1 : last) * plane;
     for (let j = 0; j < n; j++) {
+      const down = (j > 0 ? j - 1 : 0) * n;
+      const up = (j < last ? j + 1 : last) * n;
+      const row = j * n;
+      const layer = k * plane;
       for (let i = 0; i < n; i++) {
-        const gx = sample(i + 1, j, k) - sample(i - 1, j, k);
-        const gy = sample(i, j + 1, k) - sample(i, j - 1, k);
-        const gz = sample(i, j, k + 1) - sample(i, j, k - 1);
+        const gx = distances[(i < last ? i + 1 : last) + row + layer] - distances[(i > 0 ? i - 1 : 0) + row + layer];
+        const gy = distances[i + up + layer] - distances[i + down + layer];
+        const gz = distances[i + row + front] - distances[i + row + back];
         const length = Math.sqrt(gx * gx + gy * gy + gz * gz);
-        const index = i + j * n + k * n * n;
+        const index = i + row + layer;
         const o = index * 4;
         // A flat spot (no gradient) faces the camera
         data[o] = toByte(length ? (gx / length) * 0.5 + 0.5 : 0.5);

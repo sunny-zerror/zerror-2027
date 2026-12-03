@@ -19,7 +19,7 @@ export default function SoftwareAndToolsPage() {
   return (
     <>
       <JsonLd data={pageSchema("/expertise/software-and-tools")} />
-      {/* The hero's backdrop is fixed behind the whole page: the clients, reel and work slide over it, the footer shows it */}
+      {/* The hero's backdrop is fixed behind the whole page: it stays on behind the clients and reel, the work and the testimonials cover it, the footer shows it — and in Other services the gear splits into the cards' shapes */}
       <ParticleStage>
         <SoftwareAndToolsHero />
         <SoftwareAndToolsClients />
@@ -27,10 +27,9 @@ export default function SoftwareAndToolsPage() {
         <SoftwareAndToolsWork />
         <SoftwareAndToolsWhyCustom />
         <SoftwareAndToolsInAction />
+        <SoftwareAndToolsTestimonials />
+        <SoftwareAndToolsOtherServices />
       </ParticleStage>
-      {/* These cover the backdrop (it pauses while they fill the screen), until the footer shows it again */}
-      <SoftwareAndToolsTestimonials />
-      <SoftwareAndToolsOtherServices />
     </>
   );
 }

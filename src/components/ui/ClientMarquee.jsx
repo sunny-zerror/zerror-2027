@@ -68,7 +68,8 @@ export default function ClientMarquee() {
   );
 
   return (
-    <section ref={sectionRef} className="overflow-hidden bg-night md:pb-8">
+    // See-through: the page's backdrop and its shape stay on behind the logos (ParticleStage)
+    <section ref={sectionRef} data-shape="center" className="overflow-hidden md:pb-8">
       <h2 className="sr-only">Our clients</h2>
       <div ref={trackRef} className="flex w-max will-change-transform">
         <ClientLogos />

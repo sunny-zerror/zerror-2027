@@ -71,8 +71,16 @@ function ServiceCard({ service, live }) {
           linked && "group hover:border-paper/25",
         )}
       >
-        {/* The haze stands in until the shape starts, or for good without WebGL 2 */}
-        <div className="relative aspect-video overflow-hidden rounded-lg bg-night-haze">
+        {/*
+         * Over a page's particle backdrop (ParticleStage), see-through: the backdrop's shape splits
+         * into this one here and gives it its haze. Otherwise, or with reduced motion, the card draws
+         * its own — its haze standing in till then, or for good without WebGL 2.
+         */}
+        <div
+          data-split-target={service.shape}
+          data-split-scale={(VIEWS[service.shape] ?? VIEW).scale}
+          className="relative aspect-video overflow-hidden rounded-lg bg-night-haze on-backdrop:bg-transparent on-backdrop:bg-none"
+        >
           {live && (
             <ParticleVolume
               shape={service.shape}
@@ -102,10 +110,13 @@ function ServiceCard({ service, live }) {
 /**
  * Other services, an expertise page's last section: on night, the eyebrow and "Book a call" up
  * top, then a card per service (src/data/otherServices.js) but the one at `current`, the page it's
- * on. Each card's shape — a browser, a cart, a gear, a megaphone — is drawn by the hero's particles
- * (ParticleVolume): they gather onto it the first time the card is on screen, and the pointer stirs
- * them. Each card is its own WebGL canvas, so they only start once the section is a screen away,
- * one after another, and rest while off screen.
+ * on. Each card's shape — a browser, a cart, a gear, a megaphone — is made of the hero's particles:
+ * on a page with a particle backdrop (ParticleStage) the section is see-through and the hero's own
+ * shape splits into the cards' as it scrolls in (data-shape="split"), each card's picture a target
+ * (data-split-target). Without one, or with reduced motion, each card draws its own (ParticleVolume):
+ * its particles gather onto it the first time the card is on screen, and the pointer stirs them.
+ * Each is its own WebGL canvas then, so they only start once the section is a screen away, one
+ * after another, and rest while off screen.
  */
 export default function OtherServices({ current }) {
   const listRef = useRef(null);
@@ -114,6 +125,11 @@ export default function OtherServices({ current }) {
   const count = services.length;
 
   useEffect(() => {
+    // The backdrop's shape is splitting into the cards: they draw none of their own
+    const split =
+      document.querySelector("[data-stage]") && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (split) return;
+
     const timers = [];
     const observer = new IntersectionObserver(
       // Several changes can come at once (a busy moment): in range in any of them is enough
@@ -134,7 +150,7 @@ export default function OtherServices({ current }) {
   }, [count]);
 
   return (
-    <section className="bg-night py-section text-paper md:pt-stack">
+    <section data-shape="split" className="py-section text-paper md:pt-stack">
       <div className="container">
         <div className="flex items-start justify-between gap-grid">
           <h2 className="flex items-center gap-3 secondary-font text-caption text-mist" data-reveal="fade">

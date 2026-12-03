@@ -1,6 +1,6 @@
 /**
  * Six things. Every site. — on /expertise/websites: what every website we build comes with, one
- * step at a time. `icon` names its pixel icon (WebsitesSixThings).
+ * step at a time. `icon` names its pixel icon (components/ui/PixelDial.jsx).
  */
 export const sixThings = [
   { title: "Design", text: "Shaped around what you sell.", icon: "cursor" },

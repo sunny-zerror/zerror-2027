@@ -60,15 +60,21 @@ function ClientLogo({ testimonial }) {
  * types itself in, a column of pixels at a time. Every quote sits in the same spot, so the section
  * keeps the height of the longest. It rises in with the page's other reveals as it scrolls into
  * view (data-reveal); with reduced motion, testimonials simply swap. The same on every expertise
- * page.
+ * page, each opening on `first` (a company) — the one its work speaks to most — or else on the
+ * first there is.
  */
-export default function Testimonials() {
+export default function Testimonials({ first }) {
   const scopeRef = useRef(null);
   const countRef = useRef(null);
   // The last step taken: 1 on, -1 back; 0 before any, when the page's reveal brings the first one in
   const step = useRef(0);
   const leaving = useRef(false);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() =>
+    Math.max(
+      0,
+      testimonials.findIndex((testimonial) => testimonial.company === first),
+    ),
+  );
   const current = testimonials[index];
 
   // The new testimonial comes in
