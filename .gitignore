@@ -40,3 +40,7 @@ yarn-error.log*
 .vscode/*
 !.vscode/extensions.json
 .idea
+
+# design source — the Figma exports and the designer's handoff (kept locally, not in the repo)
+/figma_frames/
+/zerror-dev-handoff/

@@ -38,14 +38,8 @@ import {
 import { gsap } from "@/lib/gsap";
 import { loadBrickPlatform } from "@/lib/webgl/brick-platform";
 import { Fluid } from "@/lib/webgl/fluid";
-import {
-  glslBitangentNoise,
-  glslFit,
-  glslLinearStep,
-  glslRotateY,
-  glslSimplexNoise3D,
-  glslTiming,
-} from "@/lib/webgl/glsl";
+import { glslBitangentNoise, glslFit, glslLinearStep, glslRotateY, glslTiming } from "@/lib/webgl/glsl";
+import { DRIFT_SPEED, glslNightGradient, readHex, toOklab } from "@/lib/webgl/night-gradient";
 import { createFullscreenTriangle, createPassMaterial, Pass } from "@/lib/webgl/pass";
 import { shapes } from "@/lib/webgl/shapes";
 import { createVoxelVolume } from "@/lib/webgl/voxels";
@@ -121,6 +115,13 @@ const LAND = { width: 0.3, phoneWidth: 0.55, height: 0.6, at: 0.48, fov: 16, til
 const LANDING_SHIVER = 0.6;
 
 /**
+ * Turning into another shape (view.shape — Home's What we do): the burst the footer gave its
+ * particles when it switched links, `noise` strong, calming over `duration` seconds while they
+ * gather onto the new shape (docs: they scatter into dust and regather in about 900 ms)
+ */
+const SWITCH = { noise: 1.4, duration: 0.9 };
+
+/**
  * Where a drawing stands, in model units: the middle of its bottom row, on the row's underside —
  * the cart's two wheels. Columns run right to left in x and rows top to bottom (voxels.js).
  */
@@ -144,9 +145,6 @@ function whenIdle(callback) {
   const handle = window.setTimeout(callback, 50);
   return () => window.clearTimeout(handle);
 }
-
-/** The background's drift: how fast its noise field and its lights move (it follows nothing but time) */
-const DRIFT_SPEED = 0.19;
 
 /** The curl noise that keeps the settled particles wandering over the shape: half the footer's 0.0002, for a calmer surface */
 const SHIMMER = 0.0001;
@@ -470,55 +468,16 @@ const backgroundFragmentShader = /* glsl */ `
 
   varying vec2 vUv;
 
-  ${glslSimplexNoise3D}
+  ${glslNightGradient}
 
   float roundedBox(vec2 p, vec2 halfSize, float radius) {
     vec2 q = abs(p) - halfSize + radius;
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
   }
 
-  vec3 oklabToLinear(vec3 c) {
-    float l = c.x + 0.3963377774 * c.y + 0.2158037573 * c.z;
-    float m = c.x - 0.1055613458 * c.y - 0.0638541728 * c.z;
-    float s = c.x - 0.0894841775 * c.y - 1.2914855480 * c.z;
-    l = l * l * l;
-    m = m * m * m;
-    s = s * s * s;
-    return vec3(
-      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-      -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
-    );
-  }
-
   void main() {
-    float t = uTime;
-    // Square units, centred: x across −aspect/2…aspect/2, y from 0 (bottom) to 1 (top)
-    vec2 p = vec2((vUv.x - 0.5) * uAspect, vUv.y);
-
-    // The whole field drifts and folds — twice, the second fold riding the first, so it flows like silk
-    vec2 w = p + 0.22 * vec2(snoise(vec3(p * 0.7, t)), snoise(vec3(p * 0.7 + 7.3, t + 2.1)));
-    vec2 q = p + 0.18 * vec2(snoise(vec3(w * 1.1 + 3.1, t * 1.15)), snoise(vec3(w * 1.1 + 9.7, t * 1.15 + 4.3)));
-
-    // The haze rising from the bottom, its upper edge rolling in long waves over shorter ones
-    float horizon = 0.5
-      + 0.08 * sin(q.x * 2.1 + t * 2.2)
-      + 0.04 * sin(q.x * 4.3 - t * 1.7)
-      + 0.1 * snoise(vec3(q.x * 0.9, 1.7, t * 1.2));
-    float haze = smoothstep(horizon, -0.1, q.y);
-
-    // A soft ribbon of light riding just under the crest
-    float crest = (q.y - horizon + 0.06) * 6.0;
-    float ribbon = 0.16 * exp(-crest * crest);
-
-    // Two soft lights wandering through it
-    vec2 a = vec2(0.32 * uAspect * sin(t * 0.83), 0.12 + 0.08 * sin(t * 1.27));
-    vec2 b = vec2(0.36 * uAspect * cos(t * 0.61 + 2.0), 0.3 + 0.12 * cos(t * 0.97));
-    vec2 da = (q - a) * vec2(1.6, 2.8);
-    vec2 db = (q - b) * vec2(1.4, 3.2);
-    float lights = 0.55 * exp(-dot(da, da)) + 0.35 * exp(-dot(db, db));
-
-    float amount = clamp(haze * 0.5 + ribbon + lights, 0.0, 1.0);
+    // The drifting night (night-gradient.js), the same field the Home hero's sphere sits in
+    float amount = nightAmount(vUv, uAspect, uTime);
 
     // Each split element keeps the haze it had on a canvas of its own (bg-night-haze): night,
     // deepening a little down its lower half, and a glow rising from its bottom edge
@@ -549,28 +508,6 @@ class ParticleBloom extends BloomEffect {
   update(renderer, inputBuffer, deltaTime) {
     super.update(renderer, this.source, deltaTime);
   }
-}
-
-/** "#rrggbb" / "#rgb" custom property → [r, g, b] (sRGB, 0–1), or null */
-function readHex(element, property) {
-  const hex = getComputedStyle(element).getPropertyValue(property).trim().replace(/^#/, "");
-  const full = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex;
-  if (!/^[\da-f]{6}$/i.test(full)) return null;
-  const value = parseInt(full, 16);
-  return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
-}
-
-/** sRGB (0–1) → Oklab, to mix colours the way CSS color-mix(in oklab) does */
-function toOklab(rgb) {
-  const [r, g, b] = rgb.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-  return new Vector3(
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-  );
 }
 
 function createDataTexture(data, size) {
@@ -607,7 +544,7 @@ class ParticleVolume {
   platformPosition = new Vector3();
   platformScale = new Vector3();
 
-  constructor(host, { shape = "gear", surface, view } = {}) {
+  constructor(host, { shape = "gear", surface, view, landTarget } = {}) {
     this.host = host;
     // The section around the canvas — the canvas reaches up behind whatever sits above the box in it
     this.section = host.parentElement ?? host;
@@ -615,6 +552,8 @@ class ParticleVolume {
     this.surface = surface ?? this.section;
     // Where in the box the shape sits (see updateView); the page can change it at any time
     this.view = view ?? { left: 0, width: 1, scale: 1 };
+    // Where it lands, when the page names the element here rather than in the view (ParticleVolume's landRef)
+    if (landTarget) this.view.landTarget = landTarget;
 
     // Absolute, so the drawing buffer's size never feeds back into the layout; setSize() makes it
     // taller than its box, up behind the heading, so particles never meet an edge there
@@ -677,6 +616,11 @@ class ParticleVolume {
     });
     // Where it stands, should it land
     this.foot = footOf(shapes[shape] ?? shapes.gear);
+    // The shapes it can turn into (view.shape): this one now, the page's others (view.shapes) baked
+    // when the browser has a moment after the entrance, so a switch never waits on one
+    this.shapeName = shapes[shape] ? shape : "gear";
+    this.shapeVolumes = new Map([[this.shapeName, this.volume]]);
+    this.shapeTimer = window.setTimeout(() => this.makeShapeVolumes(), 3500);
 
     // The split (updateSplit): shared by the simulation and the drawing, which both carry each
     // particle on to its group. The volumes the groups settle on are made a few seconds in, after
@@ -910,15 +854,21 @@ class ParticleVolume {
 
     // Off screen, nothing is simulated or drawn; the first time on screen, the entrance plays. A busy
     // moment can bring several changes at once, oldest first: the last is where it is now
-    this.intersectionObserver = new IntersectionObserver((entries) => {
-      this.visible = entries.at(-1).isIntersecting;
-      if (!this.visible) return;
-      this.seen = true;
-      if (this.introPending) {
-        this.introPending = false;
-        this.startIntro();
-      }
-    });
+    // Only with some of it on screen: a box that just touches the screen's edge counts as
+    // intersecting, and would keep drawing unseen (as when the section above has scrolled to its end)
+    this.intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries.at(-1);
+        this.visible = entry.isIntersecting && entry.intersectionRatio > 0;
+        if (!this.visible) return;
+        this.seen = true;
+        if (this.introPending) {
+          this.introPending = false;
+          this.startIntro();
+        }
+      },
+      { threshold: [0, 0.001] },
+    );
     this.intersectionObserver.observe(this.host);
   }
 
@@ -1150,6 +1100,64 @@ class ParticleVolume {
     uSplit.value = ready ? MathUtils.clamp(this.view.split ?? 0, 0, 1) : 0;
   }
 
+  /** Turns into another shape (ParticleVolume's morph): updateShape() takes it up on the next frame */
+  morph(name) {
+    this.view.shape = name;
+  }
+
+  /** Bakes the page's other shapes (view.shapes), one each time the browser has a moment */
+  makeShapeVolumes() {
+    if (this.disposed || this.cancelShapeIdle) return;
+    const name = (this.view.shapes ?? []).find((candidate) => shapes[candidate] && !this.shapeVolumes.has(candidate));
+    if (!name) return;
+    this.cancelShapeIdle = whenIdle(() => {
+      this.cancelShapeIdle = null;
+      if (this.disposed) return;
+      this.shapeVolumes.set(
+        name,
+        createVoxelVolume(shapes[name], { resolution: DETAIL.volume, fill: IGLOO.volumeFill }),
+      );
+      this.makeShapeVolumes();
+    });
+  }
+
+  /**
+   * Another shape, when the page asks (view.shape): the simulation pulls the particles onto its
+   * volume while a burst of noise scatters them (SWITCH) — or, with reduced motion, they're settled
+   * straight onto it. It stands where the first shape stood: the shape moves so its foot meets the
+   * first one's, so a landing platform (placed under that foot) stays put as the shapes change.
+   * Returns whether it changed.
+   */
+  updateShape() {
+    const name = this.view.shape;
+    if (!name || name === this.shapeName || !shapes[name]) return false;
+    let volume = this.shapeVolumes.get(name);
+    if (!volume) {
+      volume = createVoxelVolume(shapes[name], { resolution: DETAIL.volume, fill: IGLOO.volumeFill });
+      this.shapeVolumes.set(name, volume);
+    }
+    this.shapeName = name;
+    this.simulation.uniforms.tVolume.value = volume;
+    const foot = footOf(shapes[name]);
+    const stand = { x: this.foot.x - foot.x, y: this.foot.y - foot.y };
+    if (this.still) this.points.position.set(stand.x, stand.y, 0);
+    else
+      gsap.to(this.points.position, {
+        ...stand,
+        duration: SWITCH.duration * 0.7,
+        ease: "power2.inOut",
+        overwrite: true,
+      });
+    if (!this.still) {
+      gsap.fromTo(
+        this.simulation.uniforms.uAdditionalNoise,
+        { value: SWITCH.noise },
+        { value: 0, duration: SWITCH.duration, ease: "power2.inOut", overwrite: true },
+      );
+    }
+    return true;
+  }
+
   /** Makes the targets' volumes, one each time the browser has a moment — each takes a few dozen ms */
   makeSplitVolumes() {
     if (this.disposed || this.cancelIdle) return;
@@ -1210,9 +1218,14 @@ class ParticleVolume {
     let drawn = "";
     const redrawMoved = () => {
       this.preparePlatform();
+      // Another shape: settled straight onto it
+      if (this.updateShape()) {
+        this.updateCamera();
+        for (let i = 0; i < SETTLE_FRAMES; i++) this.simulate(1);
+      }
       const { left, width, scale, turn, presence, land = 0, landTarget } = this.view;
       const landAt = land > 0 && landTarget ? Math.round(landTarget.getBoundingClientRect().top) : 0;
-      const place = `${left} ${width} ${scale} ${turn} ${presence} ${land} ${landAt} ${Boolean(this.platform)}`;
+      const place = `${left} ${width} ${scale} ${turn} ${presence} ${land} ${landAt} ${Boolean(this.platform)} ${this.shapeName}`;
       if (place === drawn) return;
       drawn = place;
       this.updateCamera();
@@ -1243,6 +1256,7 @@ class ParticleVolume {
     const ratio = Math.min(deltaTime / (1000 / 60), 5);
     this.time += deltaTime / 1000;
     this.preparePlatform();
+    this.updateShape();
     this.updateLean(deltaTime / 1000);
     this.updateCamera();
     this.updateSplit();
@@ -1353,13 +1367,16 @@ class ParticleVolume {
     this.disposed = true;
     window.clearTimeout(this.splitTimer);
     window.clearTimeout(this.platformTimer);
+    window.clearTimeout(this.shapeTimer);
     this.cancelIdle?.();
     this.cancelPlatformIdle?.();
+    this.cancelShapeIdle?.();
     this.platform?.dispose();
     this.splitVolumes.forEach((volume) => volume.dispose());
+    this.shapeVolumes.forEach((volume) => volume !== this.volume && volume.dispose());
     this.motion.revert();
     gsap.ticker.remove(this.tick);
-    gsap.killTweensOf([this.simulation.uniforms.uAdditionalNoise]);
+    gsap.killTweensOf([this.simulation.uniforms.uAdditionalNoise, this.points.position]);
     this.surface.removeEventListener("pointermove", this.onPointerMove);
     this.surface.removeEventListener("click", this.onClick);
     window.removeEventListener("pointermove", this.onAim);

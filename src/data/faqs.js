@@ -13,10 +13,9 @@ const contactWays = [
 ].filter(Boolean);
 
 /**
- * The questions people ask about the brand — shown on the home page (HomeFaq) and published
- * as FAQPage structured data, which AI answers draw on. The starter answers come from
- * site.js and services.js so they stay true; ones with nothing to say yet are left out.
- * Add the brand's real questions below them.
+ * The questions people ask about the brand, answered from site.js and services.js so they stay
+ * true (ones with nothing to say yet are left out). llms.txt lists them; no page shows them now —
+ * Home has no FAQ in the design — so pass them to pageSchema() only from a page that does.
  */
 export const faqs = [
   {

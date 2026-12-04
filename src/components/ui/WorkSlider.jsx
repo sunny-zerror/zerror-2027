@@ -49,7 +49,9 @@ export default function WorkSlider({ title, work }) {
   }, [covers]);
 
   return (
+    // #work: where "See our work" (the contact page's sent note) lands
     <section
+      id="work"
       data-shape="none"
       className="relative flex flex-col overflow-hidden py-section text-paper md:h-svh md:py-header"
     >

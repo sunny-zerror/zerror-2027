@@ -12,9 +12,10 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => `&#${c
 /**
  * Emails `rows` ([label, value] pairs — empty ones are left out) to the studio, with replies
  * going to the sender, and answers the form: { ok: true }, or { ok: false, error } with a status.
+ * `attachments` (nodemailer's: { filename, content, contentType }) go with it — a resume, say.
  * `tag` prefixes server log lines.
  */
-export async function emailEnquiry({ subject, replyTo, rows, tag }) {
+export async function emailEnquiry({ subject, replyTo, rows, attachments = [], tag }) {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, CONTACT_TO } = process.env;
   const to = CONTACT_TO || siteConfig.contact.email;
 
@@ -39,6 +40,7 @@ export async function emailEnquiry({ subject, replyTo, rows, tag }) {
       to,
       replyTo,
       subject: subject.replace(/[\r\n]+/g, " "),
+      attachments,
       text: filled.map(([label, value]) => `${label}: ${value}`).join("\n\n"),
       html: `<table cellpadding="10" style="border-collapse:collapse;font-family:Arial,sans-serif">${filled
         .map(

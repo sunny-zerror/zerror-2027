@@ -1,9 +1,14 @@
+import { budgets, sources } from "@/data/contactBrief";
+import { projectKinds } from "@/data/projectKinds";
 import { emailEnquiry } from "@/lib/mail";
 import { clip, isEmail } from "@/utils/validate";
 
-/* Contact form → email (SMTP settings: src/lib/mail.js) */
+/* The contact page's brief → email (SMTP settings: src/lib/mail.js) */
 
-const LIMITS = { name: 200, email: 200, phone: 40, message: 5000 };
+const LIMITS = { name: 200, brand: 200, email: 200, phone: 40, about: 5000 };
+
+/** A choice only if it's one of the form's own */
+const oneOf = (value, list) => (list.includes(value) ? value : "");
 
 export async function POST(request) {
   const body = await request.json().catch(() => null);
@@ -15,20 +20,28 @@ export async function POST(request) {
   if (body.company) return Response.json({ ok: true });
 
   const fields = Object.fromEntries(Object.entries(LIMITS).map(([key, max]) => [key, clip(body[key], max)]));
+  const needs = (Array.isArray(body.needs) ? body.needs : []).filter((need) => projectKinds.includes(need));
 
-  if (!fields.name || !isEmail(fields.email) || !fields.message) {
-    return Response.json({ ok: false, error: "Please add your name, a valid email and a message." }, { status: 400 });
+  if (!fields.name || !fields.brand || !isEmail(fields.email) || !needs.length) {
+    return Response.json(
+      { ok: false, error: "Please add your name, brand, a valid email and what you need." },
+      { status: 400 },
+    );
   }
 
   return emailEnquiry({
     tag: "contact",
-    subject: `New enquiry from ${fields.name}`,
+    subject: `New brief from ${fields.name} (${fields.brand})`,
     replyTo: fields.email,
     rows: [
       ["Name", fields.name],
+      ["Brand or company", fields.brand],
       ["Email", fields.email],
       ["Phone", fields.phone],
-      ["Message", fields.message],
+      ["Needs", needs.join(", ")],
+      ["About it", fields.about],
+      ["Budget", oneOf(body.budget, budgets)],
+      ["Found us through", oneOf(body.source, sources)],
     ],
   });
 }

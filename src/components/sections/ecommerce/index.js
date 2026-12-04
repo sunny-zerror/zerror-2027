@@ -5,3 +5,6 @@ export { default as EcommerceWhyZcom } from "./EcommerceWhyZcom";
 export { default as EcommerceWork } from "./EcommerceWork";
 export { default as EcommerceTestimonials } from "./EcommerceTestimonials";
 export { default as EcommerceOtherServices } from "./EcommerceOtherServices";
+export { default as EcommerceProblems } from "./EcommerceProblems";
+export { default as EcommerceMeetZcom } from "./EcommerceMeetZcom";
+export { default as EcommerceOnePlace } from "./EcommerceOnePlace";

@@ -20,19 +20,21 @@ export const siteConfig = {
   /** Registered company name, when it differs from the brand name */
   legalName: "Zerror Studios",
   /** Other names people search for — short forms, old names, "Brand Studio" — so Google ties them to this site */
-  alternateNames: [],
-  tagline: "A short line on what Zerror 2027 does",
+  alternateNames: ["Zerror", "Zerror Studio"],
+  tagline: "Design and tech partner, Mumbai",
   /**
    * ~150 characters: what the brand is, what it offers, where. The default meta description,
    * social card text and schema description.
    */
-  description: "Zerror 2027 — A short line on what Zerror 2027 does.",
+  description:
+    "A design and tech studio in Mumbai since 2022: websites, online stores, custom software and branding, designed, built and launched by one team.",
   /**
    * The answer you want Google's AI Overview (or ChatGPT) to give for "what is <brand>":
    * who, what, for whom, where, since when. Plain facts, 2–4 sentences, no slogans.
    * Shown on the home and about pages and in llms.txt.
    */
-  summary: "Zerror 2027 — A short line on what Zerror 2027 does.",
+  summary:
+    "Zerror Studios is a design and technology studio founded in Mumbai in 2022. One team designs, builds, launches and markets websites, online stores (including Zcom, its own commerce platform), custom software and brands, for publishers, film houses, fashion labels and founders. It has worked with more than 100 clients and built over 200 websites and products.",
 
   url: siteUrl,
   locale: "en_IN", // Open Graph locale
@@ -53,7 +55,16 @@ export const siteConfig = {
   },
 
   // ---------- SEO -----------------------------------------------------------------
-  keywords: ["Zerror 2027"],
+  keywords: [
+    "Zerror Studios",
+    "design studio Mumbai",
+    "website design and development",
+    "Next.js development",
+    "Shopify development",
+    "Zcom",
+    "custom software",
+    "branding agency Mumbai",
+  ],
   /** "@handle" for X / Twitter cards */
   twitterHandle: "",
 
@@ -74,12 +85,21 @@ export const siteConfig = {
     worksFor: { name: "", url: "" },
     /** A photo for the brand — Person: a portrait; LocalBusiness: the storefront. e.g. "/images/about/portrait.jpg" */
     image: "",
-    foundingDate: "", // "2021" or "2021-04-15"
+    foundingDate: "2022", // "2021" or "2021-04-15"
     /** [{ name: "Jane Doe", jobTitle: "Founder", sameAs: ["https://www.linkedin.com/in/…"] }] */
-    founders: [],
-    areaServed: [], // ["Mumbai", "India"] or ["Worldwide"]
+    founders: [{ name: "Rohit Tiwari", jobTitle: "Founder & CEO" }],
+    areaServed: ["Worldwide"], // ["Mumbai", "India"] or ["Worldwide"]
     /** Topics the brand is an authority on: ["Interior design", "Residential architecture"] */
-    knowsAbout: [],
+    knowsAbout: [
+      "Website design and development",
+      "eCommerce",
+      "Shopify",
+      "Custom software",
+      "Headless CMS",
+      "Branding",
+      "Digital marketing",
+      "SEO",
+    ],
     // LocalBusiness only
     priceRange: "", // "₹₹"
     openingHours: [], // ["Mo-Fr 10:00-19:00", "Sa 10:00-14:00"]
@@ -93,15 +113,15 @@ export const siteConfig = {
 
   // ---------- Contact -------------------------------------------------------------
   contact: {
-    email: "",
+    email: "admin@zerrorstudios.com",
     phone: "", // international format: "+91 98765 43210"
     whatsapp: "", // digits with country code: "919876543210"
     hours: "", // "Mon–Sat, 10:00–19:00 IST"
   },
   address: {
     street: "",
-    city: "",
-    state: "",
+    city: "Mumbai",
+    state: "Maharashtra",
     postalCode: "",
     country: "IN", // ISO code
   },
@@ -155,7 +175,7 @@ export const siteRoutes = [
     path: "/about",
     label: "About",
     title: "About",
-    description: `About ${siteConfig.name}: who we are, what we do and the people behind it.`,
+    description: `About ${siteConfig.name}: a studio for brands that refuse to look average, what we stand for and the people behind it.`,
     priority: 0.8,
     changeFrequency: "monthly",
     schemaType: "AboutPage",
@@ -204,11 +224,20 @@ export const siteRoutes = [
     path: "/contact",
     label: "Contact",
     title: "Contact",
-    description: `Get in touch with ${siteConfig.name} — email, phone, address and enquiries.`,
+    description: `Tell ${siteConfig.name} about your brand: what you need, a rough budget, and we will be in touch.`,
     priority: 0.7,
     changeFrequency: "yearly",
     schemaType: "ContactPage",
     nav: true,
+  },
+  {
+    path: "/privacy",
+    label: "Privacy policy",
+    title: "Privacy policy",
+    description: `How ${siteConfig.name} collects, uses and protects personal information on zerrorstudios.com.`,
+    priority: 0.2,
+    changeFrequency: "yearly",
+    legal: true,
   },
 ];
 

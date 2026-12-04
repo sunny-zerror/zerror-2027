@@ -2,7 +2,10 @@ import {
   EcommerceClients,
   EcommerceFoundation,
   EcommerceHero,
+  EcommerceMeetZcom,
+  EcommerceOnePlace,
   EcommerceOtherServices,
+  EcommerceProblems,
   EcommerceTestimonials,
   EcommerceWhyZcom,
   EcommerceWork,
@@ -18,11 +21,14 @@ export default function EcommercePage() {
   return (
     <>
       <JsonLd data={pageSchema("/expertise/ecommerce")} />
-      {/* The hero's backdrop — the cart in particles — is fixed behind the whole page: in A new foundation it lands on a platform of the Igloo's ice bricks and leaves with it, over the clients; Why brands choose Zcom and Brands running on Zcom show the backdrop alone, the testimonials cover it — and in Other services the cart is back, splitting into the cards' shapes */}
+      {/* The hero's backdrop — the cart in particles — is fixed behind the whole page: in A new foundation it lands on a platform of the Igloo's ice bricks and leaves with it, over the clients; the three problems, Run your whole store, Why brands choose Zcom and Brands running on Zcom show the backdrop alone, Meet Zcom (white) covers it, the testimonials cover it — and in Other services the cart is back, splitting into the cards' shapes */}
       <ParticleStage shape="cart">
         <EcommerceHero />
         <EcommerceFoundation />
         <EcommerceClients />
+        <EcommerceProblems />
+        <EcommerceMeetZcom />
+        <EcommerceOnePlace />
         <EcommerceWhyZcom />
         <EcommerceWork />
         <EcommerceTestimonials />

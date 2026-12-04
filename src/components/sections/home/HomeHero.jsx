@@ -1,38 +1,6 @@
-import Button from "@/components/ui/Button";
-import { siteConfig } from "@/config/site";
+import HeroStage from "@/components/sections/home/hero/HeroStage";
 
-// Background film: put it in public/videos/home/ and set the path, e.g. "/videos/home/hero.mp4"
-const HERO_VIDEO = "";
-
+/** The hero and Why Zerror: the brick gate on its planet, falling into one sphere as the page scrolls */
 export default function HomeHero() {
-  return (
-    <section className="relative isolate flex min-h-svh items-end overflow-hidden pt-page pb-section">
-      {HERO_VIDEO && (
-        <video
-          className="absolute inset-0 -z-10 cover"
-          src={HERO_VIDEO}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          aria-hidden="true"
-        />
-      )}
-
-      <div className="container">
-        <p className="text-eyebrow text-muted" data-reveal="fade">
-          {siteConfig.name}
-        </p>
-        <h1 className="mt-6 max-w-5xl" data-heading-effect>
-          {siteConfig.tagline}
-        </h1>
-        <p className="mt-stack max-w-xl text-body-lg text-muted">{siteConfig.description}</p>
-        <div className="mt-stack flex flex-wrap gap-3" data-reveal="stagger">
-          <Button href="/contact">Get in touch</Button>
-          <Button href="/about">About {siteConfig.name}</Button>
-        </div>
-      </div>
-    </section>
-  );
+  return <HeroStage />;
 }

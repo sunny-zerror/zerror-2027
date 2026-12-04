@@ -1,4 +1,4 @@
 export { default as HomeHero } from "./HomeHero";
-export { default as HomeIntro } from "./HomeIntro";
-export { default as HomeServices } from "./HomeServices";
-export { default as HomeFaq } from "./HomeFaq";
+export { default as HomeWhatWeDo } from "./HomeWhatWeDo";
+export { default as HomeClients } from "./HomeClients";
+export { default as HomeClosing } from "./HomeClosing";
