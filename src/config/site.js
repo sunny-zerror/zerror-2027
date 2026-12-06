@@ -172,6 +172,16 @@ export const siteRoutes = [
     nav: true,
   },
   {
+    path: "/work",
+    label: "Work",
+    title: "Work",
+    description: "Brands we've built, from RPSG Lifestyle Media and Salman Khan Films to founders on day one.",
+    priority: 0.8,
+    changeFrequency: "monthly",
+    schemaType: "CollectionPage",
+    nav: true,
+  },
+  {
     path: "/about",
     label: "About",
     title: "About",

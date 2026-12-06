@@ -4,20 +4,24 @@ import { seededRandom } from "@/lib/webgl/noise";
 /*
  * The quartz at the gate's feet (portal13.py, quartz()): three clusters of six-sided crystals with
  * pointed tips, tilted every way, deep blue glass lit from inside near the ground — each cluster
- * with a blue light of its own that glows on the piers and the dust around it.
+ * with a blue light of its own that glows on the piers and the dust around it. About's lake has
+ * two clusters of its own on its far bank (lake2.py).
  */
 
-/** Clusters: where (x, z in front of the gate), how big, how many crystals — the script's three */
+/** Clusters: where (x, z in front of the gate), how big, how many crystals — the hero script's three */
 const CLUSTERS = [
   { x: -1.25, z: 0.5, size: 1.45, count: 6 },
   { x: 1.4, z: 0.6, size: 1.05, count: 5 },
   { x: -0.4, z: 1.5, size: 0.65, count: 3 },
 ];
 
-/** The lights inside: colour (the script's 0.1, 0.3, 1.0) and strength per unit of cluster size */
-export const CRYSTAL_LIGHT = { color: [0.1, 0.3, 1.0], intensity: 1.6, distance: 3.2 };
+/** The lights inside: colour (the script's 0.1, 0.3, 1.0), strength and reach per unit of cluster size, and how high in it */
+export const CRYSTAL_LIGHT = { color: [0.1, 0.3, 1.0], intensity: 1.6, distance: 3.2, lift: 0.08 };
 
-function crystalGeometry(random) {
+/** The hero's moon, which glints on the facets */
+const MOON = new Vector3(0.269, 0.218, -0.937).normalize();
+
+function crystalGeometry(random, clusters, ground) {
   const positions = [];
   const heights = [];
   const seeds = [];
@@ -60,11 +64,12 @@ function crystalGeometry(random) {
     }
   };
 
-  for (const cluster of CLUSTERS) {
+  for (const cluster of clusters) {
+    const floor = ground(cluster.x, -cluster.z);
     for (let j = 0; j < cluster.count; j++) {
       const height = (j === 0 ? 0.55 : 0.18 + random() * 0.24) * cluster.size;
       const radius = height * (0.13 + random() * 0.05);
-      const base = new Vector3(cluster.x + (random() - 0.5) * 0.24, 0, cluster.z + (random() - 0.5) * 0.24);
+      const base = new Vector3(cluster.x + (random() - 0.5) * 0.24, floor, cluster.z + (random() - 0.5) * 0.24);
       crystal(base, height, radius);
     }
   }
@@ -76,13 +81,13 @@ function crystalGeometry(random) {
   return geometry;
 }
 
-/** The crystals and their lights. `ground(x, z)` puts each cluster on the land */
-export function createCrystals({ ground }) {
-  const random = seededRandom(9);
-  const geometry = crystalGeometry(random);
+/** The crystals and their lights. `ground(x, y)` (y is −z) puts each cluster on the land */
+export function createCrystals({ ground, clusters = CLUSTERS, moon = MOON, light = {}, seed = 9 }) {
+  const random = seededRandom(seed);
+  const geometry = crystalGeometry(random, clusters, ground);
   const uniforms = {
     uWorld: { value: 1 },
-    uMoon: { value: new Vector3(0.269, 0.218, -0.937).normalize() },
+    uMoon: { value: moon.clone().normalize() },
     uTime: { value: 0 },
   };
   const material = new ShaderMaterial({
@@ -117,10 +122,11 @@ export function createCrystals({ ground }) {
         vec3 view = normalize(cameraPosition - vWorld);
         if (dot(normal, view) < 0.0) normal = -normal;
         float facing = abs(dot(normal, view));
-        float fresnel = pow(1.0 - facing, 3.0);
+        // pow() of a hair below zero is NaN, which the bloom would spread
+        float fresnel = pow(max(1.0 - facing, 0.0), 3.0);
         float facet = fract(sin(dot(floor(normal * 7.0) + vSeed * 13.0, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
         float glint = pow(max(dot(reflect(-uMoon, normal), view), 0.0), 48.0);
-        float inner = pow(1.0 - vHeight, 2.2);
+        float inner = pow(max(1.0 - vHeight, 0.0), 2.2);
         vec3 deep = vec3(0.002, 0.008, 0.06);
         vec3 glow = vec3(0.04, 0.16, 1.0);
         vec3 color = deep
@@ -133,16 +139,15 @@ export function createCrystals({ ground }) {
   });
   const mesh = new Mesh(geometry, material);
 
-  // Sit on the land
-  const lights = CLUSTERS.map((cluster) => {
-    const light = new PointLight(0xffffff, 0, CRYSTAL_LIGHT.distance * cluster.size, 2);
-    light.color.setRGB(...CRYSTAL_LIGHT.color);
-    light.userData.strength = CRYSTAL_LIGHT.intensity * cluster.size;
-    light.position.set(cluster.x, ground(cluster.x, -cluster.z) + 0.08 * cluster.size + 0.05, cluster.z);
-    return light;
+  // Each cluster's light, low inside it
+  const settings = { ...CRYSTAL_LIGHT, ...light };
+  const lights = clusters.map((cluster) => {
+    const core = new PointLight(0xffffff, 0, settings.distance * cluster.size, 2);
+    core.color.setRGB(...settings.color);
+    core.userData.strength = settings.intensity * cluster.size;
+    core.position.set(cluster.x, ground(cluster.x, -cluster.z) + settings.lift * cluster.size + 0.05, cluster.z);
+    return core;
   });
-  const lift = ground(CLUSTERS[0].x, -CLUSTERS[0].z);
-  mesh.position.y = lift;
 
   return {
     mesh,

@@ -185,12 +185,13 @@ function Cell({ cell, n, hover }) {
  * See-through on a page that keeps the hero's backdrop fixed behind everything (on-backdrop: the
  * software-and-tools stage, which reads data-shape="none" as "the backdrop alone here, no gear").
  * Elsewhere it stands on the same night haze in CSS (bg-night-haze), held still against the screen.
+ * On a page that's one screen and nothing more (on-one-screen: the Work grid) it steps aside.
  */
 export default function Footer() {
   return (
     <footer
       data-shape="none"
-      className="bg-night-haze text-paper md:bg-fixed on-backdrop:bg-transparent on-backdrop:bg-none"
+      className="bg-night-haze text-paper md:bg-fixed on-backdrop:bg-transparent on-backdrop:bg-none on-one-screen:hidden"
     >
       <div className="hidden h-svh grid-cols-9 grid-rows-3 padding py-3 md:grid">
         {CELLS.map((cell, index) => (

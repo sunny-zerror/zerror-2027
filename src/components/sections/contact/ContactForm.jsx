@@ -147,7 +147,7 @@ export default function ContactForm() {
         <p className="max-w-md text-body text-paper/75">
           We read every message ourselves and will be in touch soon. Until then, have a look at our work.
         </p>
-        <Button href="/expertise/websites#work" className="mt-2">
+        <Button href="/work" className="mt-2">
           See our work
         </Button>
       </div>

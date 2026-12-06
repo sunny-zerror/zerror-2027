@@ -49,7 +49,7 @@ export default function WorkSlider({ title, work }) {
   }, [covers]);
 
   return (
-    // #work: where "See our work" (the contact page's sent note) lands
+    // #work: where a link to the page's work (/expertise/websites#work) lands
     <section
       id="work"
       data-shape="none"

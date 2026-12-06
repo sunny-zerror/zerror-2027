@@ -16,6 +16,12 @@
  */
 @custom-variant on-backdrop (body:has([data-stage]) &);
 
+/*
+ * on-one-screen:… applies on a page that is one screen and nothing more (data-one-screen) — the Work
+ * grid, which moves under the hand instead of scrolling: the footer steps aside there
+ */
+@custom-variant on-one-screen (body:has([data-one-screen]) &);
+
 /* ---------- 1. Tokens ------------------------------------------------------------------ */
 /*
  * --color-ink → text-ink, bg-ink, border-ink …   --spacing-section → py-section, mt-section …
@@ -90,7 +96,7 @@
   --spacing-zcom-track: 360svh;
   --spacing-zcom-lead: 45vw;
   /* About's walk through the planet world, one pinned scroll → h-walk */
-  --spacing-walk: 600svh;
+  --spacing-walk: 800svh;
   /* How a month runs on phones: the phone's card, held under the header as the steps scroll up under it → h-phone-card */
   --spacing-phone-card: 45svh;
   /* A new foundation (eCommerce): the cart lands on its platform in this much of the screen, the
@@ -101,6 +107,11 @@
      enough for a two-line name over the place and figures (phones), or beside them */
   --spacing-work-card: 16rem;
   --spacing-work-info: 13rem;
+  /* The Work page (/work): a card's width on the grid (its covers are 3:4) and the room between
+     cards (src/lib/webgl/work-grid.js reads both); and in the list, the cover beside the pointer → w-work-peek */
+  --spacing-work-tile: 11.05rem;
+  --spacing-work-gap: 4rem;
+  --spacing-work-peek: 14.3rem;
 
   /* Layout */
   --container-site: 120rem; /* max content width → .container, max-w-site */
@@ -136,10 +147,12 @@
     --spacing-logo: 3.5rem;
     --spacing-step: 33svh;
     --spacing-hero-story: 500svh;
-    --spacing-walk: 800svh;
+    --spacing-walk: 1000svh;
     --spacing-foundation: 88svh;
     --spacing-work-card: 21rem;
     --spacing-work-info: 5rem;
+    --spacing-work-tile: 12.35rem;
+    --spacing-work-gap: 7.25rem;
   }
 }
 

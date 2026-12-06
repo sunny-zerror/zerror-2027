@@ -1,5 +1,6 @@
 import { siteConfig, siteRoutes } from "@/config/site";
 import { faqs } from "@/data/faqs";
+import { projects } from "@/data/projects";
 import { services } from "@/data/services";
 import { formatAddress, formatList } from "@/utils/format";
 import { absoluteUrl } from "@/utils/url";
@@ -57,6 +58,13 @@ export function GET() {
     ...section(
       "Services",
       services.map((service) => `- ${service.title}: ${service.description}`),
+    ),
+    ...section(
+      "Work",
+      projects.map(
+        (project) =>
+          `- [${project.title}](${absoluteUrl(`/work/${project.slug}`)}): ${project.industry}, ${project.year}. ${project.tagline}`,
+      ),
     ),
     ...section(
       "FAQ",

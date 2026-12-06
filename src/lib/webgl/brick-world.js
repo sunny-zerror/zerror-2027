@@ -16,10 +16,10 @@ import {
 } from "three";
 import { gsap } from "@/lib/gsap";
 import { createBricks, STAGE, STORY } from "@/lib/webgl/brick-world/bricks";
-import { createCrystals } from "@/lib/webgl/brick-world/crystals";
-import { createPost } from "@/lib/webgl/brick-world/post";
-import { createSky } from "@/lib/webgl/brick-world/sky";
-import { createHeight, createTerrain } from "@/lib/webgl/brick-world/terrain";
+import { createCrystals } from "@/lib/webgl/planet/crystals";
+import { createPost } from "@/lib/webgl/planet/post";
+import { createSky } from "@/lib/webgl/planet/sky";
+import { createHeight, createTerrain } from "@/lib/webgl/planet/terrain";
 
 /*
  * The Home hero's world (docs/home-r83-storyboard.md): a brick gate on a moonlit planet under the

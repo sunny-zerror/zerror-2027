@@ -25,7 +25,8 @@ import { createFullscreenTriangle } from "@/lib/webgl/pass";
  * sky_backplate.exr by the asset script.
  *
  * Like the backplate, it's fixed to the hero camera's view at rest: where the camera turns or widens
- * from there, the sky follows by `PARALLAX` of it — farther than the land, it moves less.
+ * from there, the sky follows by `PARALLAX` of it — farther than the land, it moves less. A world
+ * whose camera travels (About's walk) passes a parallax of 1: the sky stays put as it turns.
  */
 
 /** The backplate's frame (2880 × 1800) and the room the asset script padded around it, as shares of it */
@@ -50,7 +51,7 @@ const glslSkyMap = /* glsl */ `
   uniform float uOpacity;
 `;
 
-export function createSky({ onLoad }) {
+export function createSky({ onLoad, parallax = PARALLAX }) {
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const shared = {
@@ -170,11 +171,11 @@ export function createSky({ onLoad }) {
   /** Aims the sky for this frame: the camera's turn from its rest view, its current and rest half-extents in tan space */
   function update({ quaternion, restQuaternion, tan, restTan, pixelRatio, time, opacity }) {
     _q.copy(restQuaternion).invert().multiply(quaternion);
-    _q.slerpQuaternions(_identity, _q, PARALLAX.turn);
+    _q.slerpQuaternions(_identity, _q, parallax.turn);
     shared.uDelta.value.setFromMatrix4(_m4.makeRotationFromQuaternion(_q));
     shared.uTan.value.set(
-      restTan.x + (tan.x - restTan.x) * PARALLAX.zoom,
-      restTan.y + (tan.y - restTan.y) * PARALLAX.zoom,
+      restTan.x + (tan.x - restTan.x) * parallax.zoom,
+      restTan.y + (tan.y - restTan.y) * parallax.zoom,
     );
     // The backplate covers the rest view, whatever the screen's shape
     const plateY = Math.max(restTan.y, restTan.x / PLATE.aspect);

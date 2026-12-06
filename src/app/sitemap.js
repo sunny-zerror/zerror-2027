@@ -1,4 +1,5 @@
 import { siteRoutes } from "@/config/site";
+import { projects } from "@/data/projects";
 import { absoluteUrl } from "@/utils/url";
 
 // One timestamp per build, so every URL doesn't look changed on every crawl
@@ -14,13 +15,14 @@ export default function sitemap() {
       priority: route.priority ?? 0.5,
     }));
 
-  // Dynamic pages go here too, e.g. case studies from src/data/projects.js:
-  // const projectPages = projects.map((project) => ({
-  //   url: absoluteUrl(`/work/${project.slug}`),
-  //   lastModified,
-  //   priority: 0.7,
-  //   images: [absoluteUrl(project.cover)],
-  // }));
+  // Each project's page (src/data/projects.js), with its pictures
+  const projectPages = projects.map((project) => ({
+    url: absoluteUrl(`/work/${project.slug}`),
+    lastModified,
+    changeFrequency: "yearly",
+    priority: 0.6,
+    images: [absoluteUrl(project.image), absoluteUrl(project.cover)],
+  }));
 
-  return [...pages];
+  return [...pages, ...projectPages];
 }

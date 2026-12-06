@@ -18,6 +18,7 @@ import { createNoise3D, fbm, ridged, seededRandom } from "@/lib/webgl/noise";
  * portal13.py, near_h / far_h) rebuilt as a heightfield: a raised, flat crown under the gate with
  * steep ledged sides, rolling low land with mounds and ridges around it, and far ranges on the
  * horizon. Lunar craters are added on top (the hero render's ground is pitted like the Moon's).
+ * About's world stands on the same land, with its lake carved in (about-world/land.js).
  *
  * The script's world is z-up with the camera on −y; here y is up and the camera on +z, so a point
  * (x, y) of the script sits at (x, height, −y).
@@ -28,15 +29,15 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Grids: the near land, 34 × 28.5 units, and the far land out to the ranges (rows bunched near) */
-const NEAR = { x: [-17, 17], y: [-12, 16.5] };
-const FAR = { x: [-170, 170], y: [15.5, 270], power: 1.5 };
-
-/** Vertex counts, desktop and small screens */
-const DETAIL = {
-  large: { near: [300, 252], far: [180, 110] },
-  small: { near: [170, 142], far: [110, 70] },
-};
+/**
+ * The hero's grids: the near land, 34 × 28.5 units, and the far land out to the ranges (rows
+ * bunched near), with their vertex counts on large and small screens. A grid can also crowd its
+ * lines into a `focus` stretch of either axis (`share` of them), where the camera comes close.
+ */
+const HERO_GRIDS = [
+  { x: [-17, 17], y: [-12, 16.5], count: { large: [300, 252], small: [170, 142] } },
+  { x: [-170, 170], y: [15.5, 270], yPower: 1.5, count: { large: [180, 110], small: [110, 70] } },
+];
 
 /** Craters: cell size, share of cells with one, radius as a share of the cell, depth as a share of the radius */
 const CRATERS = [
@@ -110,14 +111,32 @@ export function createHeight(seed = 5) {
 /** Yields to the browser between slices of work, so building the land never blocks the page */
 const breathe = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-async function buildGrid(height, { x, y, power = 1 }, [nx, ny], signal) {
+/** Where a grid's lines fall along one axis: evenly, bunched toward the start (`power`), or `share` of them in `focus` */
+function axis([from, to], count, { power = 1, focus, share = 0.5 } = {}) {
+  if (!focus) return Array.from({ length: count }, (_, i) => from + (to - from) * (i / (count - 1)) ** power);
+  const [a, b] = focus;
+  const inner = Math.round(count * share);
+  const outer = count - inner;
+  const before = Math.max(1, Math.round((outer * (a - from)) / (to - from - (b - a))));
+  const after = Math.max(1, outer - before);
+  return [
+    ...Array.from({ length: before }, (_, i) => from + ((a - from) * i) / before),
+    ...Array.from({ length: inner }, (_, i) => a + ((b - a) * i) / (inner - 1)),
+    ...Array.from({ length: after }, (_, i) => b + ((to - b) * (i + 1)) / after),
+  ];
+}
+
+async function buildGrid(height, grid, [nx, ny], signal) {
+  const share = grid.share;
+  const xs = axis(grid.x, nx, { focus: grid.xFocus, share });
+  const ys = axis(grid.y, ny, { power: grid.yPower, focus: grid.yFocus, share });
   const positions = new Float32Array(nx * ny * 3);
   const uvs = new Float32Array(nx * ny * 2);
   let sliceStart = performance.now();
   for (let j = 0; j < ny; j++) {
-    const yy = y[0] + (y[1] - y[0]) * (j / (ny - 1)) ** power;
+    const yy = ys[j];
     for (let i = 0; i < nx; i++) {
-      const xx = x[0] + ((x[1] - x[0]) * i) / (nx - 1);
+      const xx = xs[i];
       const k = j * nx + i;
       positions[k * 3] = xx;
       positions[k * 3 + 1] = height(xx, yy);
@@ -185,23 +204,36 @@ async function buildRelief(signal, size = 256) {
 }
 
 /**
- * The land as two meshes sharing one material: dark regolith, lit by the moon behind the gate.
- * Its far reaches fade out by distance (alpha) into the sky composited under the scene — the
- * script's haze — and the whole of it fades with `uniforms.uWorld` as the scene falls away into
- * the dark. Returns null if cancelled.
+ * The land as a mesh per grid, sharing one material: dark regolith, lit by the moon. Its far
+ * reaches fade out by distance (alpha, between the `fog` distances) into the sky composited under
+ * the scene — the script's haze — and the whole of it fades with `uniforms.uWorld` as the scene
+ * falls away into the dark. `color` is the dust's (the hero's, tuned to its moonlight, by default).
+ * Returns null if cancelled.
  */
-export async function createTerrain({ height = createHeight(), small = false, signal }) {
-  const counts = small ? DETAIL.small : DETAIL.large;
+export async function createTerrain({
+  height = createHeight(),
+  grids = HERO_GRIDS,
+  fog = [18, 120],
+  color = [0.05, 0.053, 0.064],
+  small = false,
+  signal,
+}) {
   const relief = await buildRelief(signal);
   if (!relief) return null;
-  const nearGeometry = await buildGrid(height, NEAR, counts.near, signal);
-  if (!nearGeometry) return null;
-  const farGeometry = await buildGrid(height, FAR, counts.far, signal);
-  if (!farGeometry) return null;
+  const geometries = [];
+  for (const grid of grids) {
+    const geometry = await buildGrid(height, grid, small ? grid.count.small : grid.count.large, signal);
+    if (!geometry) {
+      geometries.forEach((built) => built.dispose());
+      relief.dispose();
+      return null;
+    }
+    geometries.push(geometry);
+  }
 
-  const uniforms = { uWorld: { value: 1 }, uFog: { value: [18, 120] } };
+  const uniforms = { uWorld: { value: 1 }, uFog: { value: fog } };
   const material = new MeshStandardMaterial({
-    color: new Color(0.05, 0.053, 0.064),
+    color: new Color(...color),
     roughness: 0.94,
     metalness: 0,
     bumpMap: relief,
@@ -222,20 +254,19 @@ export async function createTerrain({ height = createHeight(), small = false, si
       );
   };
 
-  const nearMesh = new Mesh(nearGeometry, material);
-  const farMesh = new Mesh(farGeometry, material);
-  for (const mesh of [nearMesh, farMesh]) {
+  const meshes = geometries.map((geometry) => {
+    const mesh = new Mesh(geometry, material);
     mesh.receiveShadow = true;
     mesh.renderOrder = -1;
-  }
+    return mesh;
+  });
   return {
-    meshes: [nearMesh, farMesh],
+    meshes,
     material,
     uniforms,
     height,
     dispose() {
-      nearGeometry.dispose();
-      farGeometry.dispose();
+      geometries.forEach((geometry) => geometry.dispose());
       material.dispose();
       relief.dispose();
     },

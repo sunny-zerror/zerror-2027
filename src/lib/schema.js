@@ -191,3 +191,26 @@ export function pageSchema(path, { faqs = [], title, description, crumbs, type }
     "@graph": isHome ? [page] : [page, breadcrumbSchema(route.path, crumbs)],
   };
 }
+
+/**
+ * A project's page (/work/<slug>, src/data/projects.js): the work itself, made by the brand — its
+ * name, line, tags, year and picture, all shown on the page. Render beside the page's pageSchema().
+ */
+export function projectSchema(project) {
+  const url = absoluteUrl(`/work/${project.slug}`);
+  return {
+    "@context": "https://schema.org",
+    ...clean({
+      "@type": "CreativeWork",
+      "@id": `${url}#work`,
+      name: project.title,
+      description: project.tagline,
+      abstract: project.about,
+      keywords: project.keywords.join(", "),
+      dateCreated: project.year,
+      image: absoluteUrl(project.image),
+      creator: { "@id": ENTITY_ID },
+      mainEntityOfPage: { "@id": `${url}#webpage` },
+    }),
+  };
+}

@@ -11,6 +11,10 @@ import { createFullscreenTriangle, passVertexShader } from "@/lib/webgl/pass";
  * fallen away, the site's drifting night gradient (night-gradient.js, as behind the expertise
  * pages) — shows wherever the
  * scene left it clear. A vignette and a fine, moving grain finish it.
+ *
+ * About's world adds the night grade every frame of its walk was given (`grade`; the designer's
+ * assets/about/planet/ai_edit/grade_frame.py): a touch more exposure in a cool moonlit balance,
+ * then a gradient map through the hero palette over it, the brightest white light left alone.
  */
 
 /** Bloom: what glows (brightness above `threshold`, eased in over `knee`), how far it spreads, how strongly */
@@ -18,6 +22,42 @@ export const BLOOM = { threshold: 0.95, knee: 0.6, levels: 6, radius: 0.8, inten
 
 /** The finish: exposure into AgX, the vignette (post_cine.py: 0.32 at the corners), the grain (0.035 there) */
 export const FINISH = { exposure: 1.2, vignette: 0.32, grain: 0.03 };
+
+/** The night grade: exposure (grade_frame.py's EXPO), how much of the gradient map shows (MIX) */
+export const GRADE = { exposure: 1.3, mix: 0.55 };
+
+const glslNightGrade = /* glsl */ `
+  uniform float uGradeExposure;
+  uniform float uGradeMix;
+
+  vec3 fromSRGB(vec3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+  }
+
+  // The hero palette by brightness, night-950 up to glow-200 (grade_frame.py's stops)
+  vec3 paletteAt(float x) {
+    vec3 c = vec3(5.0, 5.0, 10.0);
+    c = mix(c, vec3(9.0, 9.0, 19.0), clamp(x / 0.08, 0.0, 1.0));
+    c = mix(c, vec3(11.0, 13.0, 27.0), clamp((x - 0.08) / 0.1, 0.0, 1.0));
+    c = mix(c, vec3(17.0, 19.0, 34.0), clamp((x - 0.18) / 0.12, 0.0, 1.0));
+    c = mix(c, vec3(35.0, 38.0, 52.0), clamp((x - 0.3) / 0.15, 0.0, 1.0));
+    c = mix(c, vec3(47.0, 55.0, 77.0), clamp((x - 0.45) / 0.15, 0.0, 1.0));
+    c = mix(c, vec3(81.0, 87.0, 104.0), clamp((x - 0.6) / 0.14, 0.0, 1.0));
+    c = mix(c, vec3(153.0, 183.0, 245.0), clamp((x - 0.74) / 0.12, 0.0, 1.0));
+    c = mix(c, vec3(232.0, 238.0, 255.0), clamp((x - 0.86) / 0.14, 0.0, 1.0));
+    return c / 255.0;
+  }
+
+  // On display values, as the script works on the rendered image
+  vec3 nightGrade(vec3 display) {
+    const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+    vec3 cool = clamp(toSRGB(fromSRGB(display) * uGradeExposure * vec3(0.8, 0.97, 1.14)), 0.0, 1.0);
+    vec3 graded = mix(cool, paletteAt(dot(cool, luma)), uGradeMix);
+    float spread = max(display.r, max(display.g, display.b)) - min(display.r, min(display.g, display.b));
+    float hot = clamp((dot(display, luma) - 0.82) / 0.12, 0.0, 1.0) * step(spread, 0.1);
+    return mix(graded, clamp(display * vec3(0.93, 0.96, 1.0), 0.0, 1.0), hot);
+  }
+`;
 
 const glslAgX = /* glsl */ `
   // three.js's AgX (tonemapping_pars_fragment), so the bricks read as the designer's AgX renders
@@ -47,7 +87,7 @@ const glslAgX = /* glsl */ `
   }
 `;
 
-export function createPost(renderer, { small = false, host } = {}) {
+export function createPost(renderer, { small = false, host, grade = false } = {}) {
   const colours = nightColours(host);
   const size = new Vector2();
   const sceneTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: small ? 2 : 4 });
@@ -125,9 +165,12 @@ export function createPost(renderer, { small = false, host } = {}) {
     uGrain: { value: FINISH.grain },
     uTime: { value: 0 },
     uFade: { value: 0 },
+    uGradeExposure: { value: GRADE.exposure },
+    uGradeMix: { value: GRADE.mix },
   };
   const final = new ShaderMaterial({
     uniforms,
+    defines: grade ? { NIGHT_GRADE: "" } : {},
     vertexShader: passVertexShader,
     fragmentShader: /* glsl */ `
       uniform sampler2D tScene;
@@ -147,6 +190,7 @@ export function createPost(renderer, { small = false, host } = {}) {
       vec3 toSRGB(vec3 c) {
         return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
       }
+      ${grade ? glslNightGrade : ""}
 
       float hash(vec2 p) {
         p = fract(p * vec2(443.897, 441.423));
@@ -165,6 +209,9 @@ export function createPost(renderer, { small = false, host } = {}) {
         vec2 r = (vUv - 0.5) * 2.0;
         color *= 1.0 - uVignette * pow(clamp(length(r) / 1.414, 0.0, 1.0), 2.2);
         vec3 display = toSRGB(color);
+        #ifdef NIGHT_GRADE
+          display = nightGrade(display);
+        #endif
         float grain = hash(gl_FragCoord.xy + fract(uTime * 0.37) * 911.0) - 0.5;
         display += grain * uGrain * (1.0 - 0.6 * dot(display, vec3(0.333)));
         gl_FragColor = vec4(display * uFade, 1.0);

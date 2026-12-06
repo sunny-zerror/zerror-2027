@@ -13,10 +13,26 @@ import { isExternal, isFile } from "@/utils/url";
  *   <Button href="https://cal.com/…">Book a call</Button> external, or a file in public/ → new tab
  *   <Button href="mailto:hi@brand.com">Email us</Button>  mailto / tel → <a>, same tab
  *   <Button type="submit">Send</Button>                  no href → <button>
+ *
+ * `tone="dark"` on a white section: an ink frame and a white label, the same blue square.
  */
-export default function Button({ href, icon: Icon = RiArrowRightLine, delay, className, children, ...props }) {
+const TONES = {
+  light: "bg-paper text-brand ring-ink/10",
+  dark: "bg-ink text-paper ring-paper/10",
+};
+
+export default function Button({
+  href,
+  icon: Icon = RiArrowRightLine,
+  tone = "light",
+  delay,
+  className,
+  children,
+  ...props
+}) {
   const classes = cn(
-    "group relative isolate inline-flex items-center justify-between gap-2 rounded-md bg-paper p-1.5 text-left text-caption font-medium whitespace-nowrap text-brand ring-1 ring-ink/10 transition-transform duration-200 active:scale-97 disabled:pointer-events-none disabled:opacity-50 md:p-2",
+    "group relative isolate inline-flex items-center justify-between gap-2 rounded-md p-1.5 text-left text-caption font-medium whitespace-nowrap ring-1 transition-transform duration-200 active:scale-97 disabled:pointer-events-none disabled:opacity-50 md:p-2",
+    TONES[tone],
     className,
   );
 
