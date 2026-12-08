@@ -15,12 +15,13 @@ const LETTERS = {
 /**
  * From md up, a 9 × 3 grid, cell by cell (`{}` stays empty): a letter of the logo; a line or a
  * cursor bar (`text`) at the cell's `from` edge, which slides to the other edge on hover; the
- * social links; or the small print. The layout of zerrorstudios.com's footer.
+ * social links; or the small print. The layout of zerrorstudios.com's footer. On Home, a picture
+ * from the closing call falls onto each letter with a `tile` and glitches into it (HomeClosing).
  */
 const CELLS = [
   { text: "Built to last.", from: "top" },
   {},
-  { letter: "e" },
+  { letter: "e", tile: "idea" },
   {},
   { text: "Prototypes that bring ideas to life.", from: "bottom" },
   {},
@@ -29,11 +30,11 @@ const CELLS = [
   {},
 
   { text: "|", from: "bottom" },
-  { letter: "z" },
+  { letter: "z", tile: "design" },
   {},
   { text: "|", from: "top" },
   {},
-  { letter: "r" },
+  { letter: "r", tile: "build" },
   {},
   { text: "Design. Development. Marketing.", from: "bottom" },
   { letter: "r" },
@@ -41,7 +42,7 @@ const CELLS = [
   { text: "Where ideas become usable.", from: "bottom" },
   {},
   {},
-  { letter: "r" },
+  { letter: "r", tile: "launch" },
   { text: "Refine through feedback.", from: "top" },
   { text: "|", from: "bottom" },
   { socials: true },
@@ -132,7 +133,7 @@ function SmallPrint({ className, n }) {
 
 /** One cell of the grid — with `hover`, it fills with the brand blue and its line or letter moves */
 function Cell({ cell, n, hover }) {
-  const { letter, text, socials, smallPrint, from = "bottom" } = cell;
+  const { letter, tile, text, socials, smallPrint, from = "bottom" } = cell;
   const edge = cn("absolute inset-x-3", from === "top" ? "top-1/20" : "bottom-1/20");
   // To the other edge: its far side lands where its near side was
   const slide =
@@ -154,6 +155,7 @@ function Cell({ cell, n, hover }) {
           width={LETTERS[letter][0]}
           height={LETTERS[letter][1]}
           unoptimized
+          data-tile={tile}
           style={blink(n)}
           className={cn(
             "h-22 w-auto animate-flicker",
@@ -191,7 +193,7 @@ export default function Footer() {
   return (
     <footer
       data-shape="none"
-      className="bg-night-haze text-paper md:bg-fixed on-backdrop:bg-transparent on-backdrop:bg-none on-one-screen:hidden"
+      className="bg-void text-paper  on-backdrop:bg-transparent on-backdrop:bg-none on-one-screen:hidden"
     >
       <div className="hidden h-svh grid-cols-9 grid-rows-3 padding py-3 md:grid">
         {CELLS.map((cell, index) => (

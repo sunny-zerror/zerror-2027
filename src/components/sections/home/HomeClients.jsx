@@ -6,9 +6,11 @@ import { homeClients } from "@/data/homeClients";
 const logoBox = ({ width }) => ({ width: `min(${width / 16}rem, 80%)` });
 
 /**
- * Clients (Home chapter 05): a grid of logos drawn in particles. Hovered, a cell fills with the
- * brand blue, its particles settle into the real logo and the client's name appears bottom left
- * (300 ms ease-out). The logos are the proof — no heading, the label only.
+ * Clients (Home chapter 05): a grid of logos drawn in particles. Its lines are borders and nothing
+ * fills the cells, so as it comes into view there's only the grid — then the logos come in one by
+ * one, row by row (the reveal moves the logos alone). Hovered, a cell fills with the brand blue,
+ * its particles settle into the real logo and the client's name appears bottom left (300 ms
+ * ease-out). The logos are the proof — no heading, the label only.
  */
 export default function HomeClients() {
   return (
@@ -20,14 +22,14 @@ export default function HomeClients() {
 
         <ul
           data-reveal="stagger"
-          className="mt-stack grid grid-cols-2 gap-px border border-paper/10 bg-paper/10 md:mt-section md:grid-cols-4"
+          className="mt-stack grid grid-cols-2 border-t border-l border-paper/10 md:mt-section md:grid-cols-4"
         >
           {homeClients.map((client) => (
             <li
               key={client.key}
-              className="group relative center aspect-4/3 bg-void transition-colors duration-300 ease-out hover:bg-brand"
+              className="group relative center aspect-4/3 border-r border-b border-paper/10 transition-colors duration-300 ease-out hover:bg-brand"
             >
-              <span className="relative block" style={logoBox(client)}>
+              <span data-reveal-item className="relative block" style={logoBox(client)}>
                 <Image
                   src={`/images/home/clients/${client.key}-particles.png`}
                   alt={client.name}

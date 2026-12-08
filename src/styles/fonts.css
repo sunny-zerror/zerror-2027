@@ -3,10 +3,10 @@
  * Imported by globals.css, so Tailwind turns the tokens below into utilities.
  *
  *   1. Brand fonts   @font-face — files in public/fonts/<family>/
- *   2. Families      --font-primary (headings) · --font-secondary (body, UI)
+ *   2. Families      --font-primary (headings) · --font-secondary (body, UI) · --font-accent (accent words)
  *   3. Root size     the html font-size every rem on the site scales from
  *   4. Headings      h1–h6 sizes, mobile then desktop — also .h1–.h6 and text-h1 … text-h6
- *   5. Text styles   text-body-lg · text-body · text-caption · text-eyebrow · text-label · text-cta
+ *   5. Text styles   text-body-lg · text-body · text-caption · text-eyebrow · text-label · text-statement · text-cta
  *
  * Breakpoint: 48rem (768px), Tailwind's md — the same one globals.css uses.
  */
@@ -44,6 +44,15 @@
   font-display: swap;
 }
 
+/* Instrument Serif — italic only, Latin subset. The accent word in Home's Why Zerror statements. */
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../../public/fonts/Instrument-Serif/InstrumentSerif-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
 /* ---------- 2. Families --------------------------------------------------------------- */
 @theme static {
   /* Headings, display → font-primary */
@@ -52,6 +61,8 @@
   /* Body, UI → font-secondary */
   --font-secondary:
     "Noto Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* A statement's accent word, set in italics → font-accent */
+  --font-accent: "Instrument Serif", ui-serif, Georgia, "Times New Roman", serif;
 }
 
 /* The same as classes */
@@ -61,6 +72,10 @@
 
 @utility secondary-font {
   font-family: var(--font-secondary);
+}
+
+@utility accent-font {
+  font-family: var(--font-accent);
 }
 
 /* ---------- 3. Root size -------------------------------------------------------------- */
@@ -239,16 +254,16 @@
   text-transform: uppercase;
 }
 
-/* The Home hero's corner lines (storyboard: Rinter 24 / 32), decoding in over the world */
-@utility text-corner {
+/* A big centred statement (type scale: Statement, Rinter 64 / 102%, −2%) — Home's Why Zerror lines */
+@utility text-statement {
   font-family: var(--font-primary);
-  font-size: 1.25rem;
-  line-height: 1.35;
-  letter-spacing: -0.01em;
+  font-size: 2rem;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
 
   @media (width >= 48rem) {
-    font-size: 1.5rem;
-    line-height: 2rem;
+    font-size: 4rem;
+    line-height: 1.02;
   }
 }
 

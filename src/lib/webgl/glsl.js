@@ -26,6 +26,28 @@ export const glslLinearStep = /* glsl */ `
 `;
 
 /**
+ * The IGLOO clone's reveal fronts (its shader chunks, verbatim): a front sweeping from `start` to
+ * `end` as `progress` goes 0 → 1 — 1 behind it, 0 ahead of it, over `margin` (linearly, or smoothly)
+ */
+export const glslFalloff = /* glsl */ `
+  float _linstep(float begin, float end, float t) {
+    return clamp((t - begin) / (end - begin), 0.0, 1.0);
+  }
+
+  float falloff(float _input, float start, float end, float margin, float progress) {
+    float m = margin * sign(end - start);
+    float p = mix(start - m, end, progress);
+    return _linstep(p + m, p, _input);
+  }
+
+  float falloffsmooth(float _input, float start, float end, float margin, float progress) {
+    float m = margin * sign(end - start);
+    float p = mix(start - m, end, progress);
+    return smoothstep(p + m, p, _input);
+  }
+`;
+
+/**
  * 3D simplex noise, −1…1 (Ian McEwan & Stefan Gustavson, Ashima Arts, MIT —
  * github.com/stegu/webgl-noise): smooth everywhere, so fields built on it flow without seams
  */

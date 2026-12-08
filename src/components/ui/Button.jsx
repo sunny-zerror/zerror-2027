@@ -1,35 +1,97 @@
-import { RiArrowRightLine } from "@remixicon/react";
 import NavLink from "@/components/ui/NavLink";
 import { cn } from "@/utils/cn";
 import { isExternal, isFile } from "@/utils/url";
 
 /**
- * The site's one button: a white frame, the label in the brand blue and a blue square with an
- * icon (`icon`, an arrow unless given). Hovered or focused, the square sweeps across to fill the
- * whole button, the label turns white, and the icon slides out to the right as its twin slides in
- * from the left; pressed, it gives a little.
+ * The fill: square pixels, three to the brick's height (--spacing-button-pixel), `columns` of them
+ * laid from the brick leftwards — more than the longest button needs. Hovered, the blue breaks out
+ * of the brick: each pixel comes on `step` ms a column further out, give or take up to `jitter` ms
+ * of its own; on leave each goes within `scatter` ms. The label's letters turn white as the blue
+ * reaches them: it gets to the label's end `reach` columns from the button's right edge, and a
+ * letter is `letter` of a column (text-caption beside a pixel). Integers only, so the server and
+ * the browser lay the same pixels.
+ */
+const PIXELS = { columns: 40, rows: 3, step: 14, jitter: 70, scatter: 90, reach: 4.5, letter: 0.6 };
+
+/** A pixel's own 0–1, the same everywhere: an integer hash of where it is */
+const noise = (a, b) => (Math.imul(a * 73 + b * 151 + 17, 2654435761) >>> 0) / 4294967296;
+
+/** Each pixel's moments: on (`--in`, after the hover) and off (`--out`, after it ends) — laid column by column from the right */
+const CELLS = Array.from({ length: PIXELS.columns * PIXELS.rows }, (_, index) => {
+  const column = Math.floor(index / PIXELS.rows);
+  const row = index % PIXELS.rows;
+  return {
+    "--in": `${Math.round(column * PIXELS.step + noise(column, row) * PIXELS.jitter)}ms`,
+    "--out": `${Math.round(noise(row + 7, column) * PIXELS.scatter)}ms`,
+  };
+});
+
+/** When a letter turns white: as the blue reaches it, `after` letters from the label's end */
+const flipAt = (after) => Math.round((PIXELS.reach + PIXELS.letter * (after + 0.5)) * PIXELS.step + PIXELS.jitter / 2);
+
+const FLIP =
+  "transition-colors duration-100 group-hover:text-paper group-focus-visible:text-paper motion-reduce:transition-none";
+
+/** The brick's arrow: a shaft and a stepped head, on a 9 × 7 pixel grid */
+function PixelArrow({ className }) {
+  return (
+    <svg viewBox="0 0 9 7" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M4 0h2v1H4zM5 1h2v1H5zM6 2h2v1H6zM0 3h9v1H0zM6 4h2v1H6zM5 5h2v1H5zM4 6h2v1H4z" />
+    </svg>
+  );
+}
+
+/**
+ * The label: text a letter at a time, each turning white as the blue reaches it (read whole by
+ * screen readers); anything else turns at once, as the blue gets halfway
+ */
+function Label({ children }) {
+  if (typeof children !== "string") {
+    return (
+      <span className={cn("px-2.5 md:px-3", FLIP, "group-hover:delay-200 group-focus-visible:delay-200")}>
+        {children}
+      </span>
+    );
+  }
+  const letters = [...children];
+  return (
+    <span className="px-2.5 md:px-3">
+      <span className="sr-only">{children}</span>
+      <span aria-hidden="true">
+        {letters.map((letter, index) => (
+          <span
+            key={index}
+            style={{ "--flip": `${flipAt(letters.length - 1 - index)}ms` }}
+            className={cn(FLIP, "group-hover:delay-(--flip) group-focus-visible:delay-(--flip)")}
+          >
+            {letter}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The site's one button, everywhere: a white frame, the label in the brand blue and a blue brick
+ * holding a pixel arrow. Hovered or focused, the brick breaks into pixels that wipe the whole button
+ * blue, right to left (PIXELS), the label's letters turning white as they're reached, while the
+ * arrow steps out to the right and its twin steps in from the left; on leave the pixels scatter.
+ * Pressed, it gives a little. With reduced motion it simply turns blue.
  *
  *   <Button href="/contact">Get in touch</Button>        a page (NavLink: page transition; `delay` to wait)
  *   <Button href="https://cal.com/…">Book a call</Button> external, or a file in public/ → new tab
  *   <Button href="mailto:hi@brand.com">Email us</Button>  mailto / tel → <a>, same tab
  *   <Button type="submit">Send</Button>                  no href → <button>
  *
- * `tone="dark"` on a white section: an ink frame and a white label, the same blue square.
+ * `tone="dark"` on a white section: an ink frame and a white label, the same blue brick and pixels.
  */
 const TONES = {
   light: "bg-paper text-brand ring-ink/10",
   dark: "bg-ink text-paper ring-paper/10",
 };
 
-export default function Button({
-  href,
-  icon: Icon = RiArrowRightLine,
-  tone = "light",
-  delay,
-  className,
-  children,
-  ...props
-}) {
+export default function Button({ href, tone = "light", delay, className, children, ...props }) {
   const classes = cn(
     "group relative isolate inline-flex items-center justify-between gap-2 rounded-md p-1.5 text-left text-caption font-medium whitespace-nowrap ring-1 transition-transform duration-200 active:scale-97 disabled:pointer-events-none disabled:opacity-50 md:p-2",
     TONES[tone],
@@ -38,17 +100,23 @@ export default function Button({
 
   const content = (
     <>
-      {/* The blue: the square at rest, the whole button (inside its frame) on hover */}
+      {/* The blue, pixel by pixel: none at rest, the whole button (inside its frame) on hover */}
       <span
         aria-hidden="true"
-        className="absolute inset-y-1.5 right-1.5 -z-10 w-9 rounded-sm bg-brand transition-[width] duration-500 ease-out-expo group-hover:w-[calc(100%-0.75rem)] group-focus-visible:w-[calc(100%-0.75rem)] md:inset-y-2 md:right-2 md:w-10 md:group-hover:w-[calc(100%-1rem)] md:group-focus-visible:w-[calc(100%-1rem)]"
-      />
-      <span className="px-2.5 transition-colors duration-500 group-hover:text-paper group-focus-visible:text-paper md:px-3">
-        {children}
+        dir="rtl"
+        className="absolute inset-1.5 -z-10 grid auto-cols-(--spacing-button-pixel) grid-flow-col grid-rows-3 overflow-hidden rounded-sm *:bg-brand *:opacity-0 *:transition-opacity *:delay-(--out) *:duration-75 group-hover:*:opacity-100 group-hover:*:delay-(--in) group-focus-visible:*:opacity-100 group-focus-visible:*:delay-(--in) motion-reduce:*:transition-none md:inset-2"
+      >
+        {CELLS.map((style, index) => (
+          <span key={index} style={style} />
+        ))}
       </span>
-      <span aria-hidden="true" className="relative center size-9 shrink-0 overflow-hidden text-paper md:size-10">
-        <Icon className="size-4 transition-transform duration-500 ease-out-expo group-hover:translate-x-7 group-focus-visible:translate-x-7" />
-        <Icon className="absolute size-4 -translate-x-7 transition-transform duration-500 ease-out-expo group-hover:translate-x-0 group-focus-visible:translate-x-0" />
+      <Label>{children}</Label>
+      <span
+        aria-hidden="true"
+        className="relative center size-9 shrink-0 overflow-hidden rounded-sm bg-brand text-paper md:size-10"
+      >
+        <PixelArrow className="h-3.5 w-4.5 transition-transform duration-300 ease-pixel group-hover:translate-x-10 group-focus-visible:translate-x-10 motion-reduce:transition-none" />
+        <PixelArrow className="absolute h-3.5 w-4.5 -translate-x-10 transition-transform duration-300 ease-pixel group-hover:translate-x-0 group-focus-visible:translate-x-0 motion-reduce:transition-none" />
       </span>
     </>
   );

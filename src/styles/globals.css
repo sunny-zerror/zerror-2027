@@ -22,6 +22,13 @@
  */
 @custom-variant on-one-screen (body:has([data-one-screen]) &);
 
+/*
+ * on-dark-page:… applies on a page that's dark from top to bottom (data-dark-page — Home): the
+ * chrome over it reads without help — e.g. the sound toggle needs no difference blend there, a costly
+ * one over Home's moving WebGL canvases (and switching it on and off mid-scroll costs whole frames)
+ */
+@custom-variant on-dark-page (body:has([data-dark-page]) &);
+
 /* ---------- 1. Tokens ------------------------------------------------------------------ */
 /*
  * --color-ink → text-ink, bg-ink, border-ink …   --spacing-section → py-section, mt-section …
@@ -48,13 +55,14 @@
   --color-window-zoom: #28c840;
 
   /* The Home hero's black (zerror_post.py: 11/10/15), every dark Home, About and Contact section's
-     background → bg-void; and its pale blue (glow-200), the decoding text's scramble → text-glint */
-  --color-void: #0b0a0f;
+     background → bg-void; and its pale blue (glow-200), a decoding label's scramble (DecodeSwap) → text-glint */
+  --color-void: #000000;
   --color-glint: #bbcff9;
 
-  /* Night: dark heroes, e.g. /expertise/software-and-tools (bg-night-haze) */
+  /* Night: dark heroes, e.g. /expertise/software-and-tools (bg-night-haze), and the drifting waves
+     behind the expertise pages and the Home sphere (src/lib/webgl/night-gradient.js) */
   --color-night: #07090e; /* background */
-  --color-night-glow: #3a5a91; /* the blue haze rising from the bottom */
+  --color-night-glow: var(--color-brand); /* the haze rising from the bottom: the brand's blue */
   --color-mist: #8d94a1; /* secondary text on night */
 
   /* The phone in How a month runs (branding-marketing-and-seo/month-phone): Instagram's story ring
@@ -86,10 +94,14 @@
   /* One step of a list read by scrolling, one item at a time (Six things) → h-step, py-step */
   --spacing-step: 40svh;
   /* The Home hero and Why Zerror, one pinned scroll: the screen plus the story's (storyboard: about
-     400vh, 250vh on phones) → h-hero-story; the sphere's size on screen at the end of it, its halves'
-     buttons → size-sphere; and where a half's card sits beside it → left-sphere-side, right-sphere-side */
-  --spacing-hero-story: 350svh;
+     400vh, 250vh on phones) and its hold while the halves' key points come up (30% more of it,
+     src/lib/hero-story.js HOLD) → h-hero-story; the sphere's size on screen at the end of it, its halves'
+     buttons → size-sphere; its centre, a little above the screen's middle so the statement fits under
+     it (brick-world.js: SPHERE_LIFT) → top-sphere-top; and where a half's card sits beside it →
+     left-sphere-side, right-sphere-side */
+  --spacing-hero-story: 425svh;
   --spacing-sphere: min(52svh, 64vw);
+  --spacing-sphere-top: calc(50% - min(4.5svh, 5.6vw));
   --spacing-sphere-side: calc(50% + min(26svh, 32vw) + 1rem);
   /* Meet Zcom (eCommerce, from md up): the screen held while the cards ride past → h-zcom-track; the
      room before the first card and after the last, so each can reach the middle → px-zcom-lead */
@@ -112,6 +124,8 @@
   --spacing-work-tile: 11.05rem;
   --spacing-work-gap: 4rem;
   --spacing-work-peek: 14.3rem;
+  /* The site's button (Button.jsx): the pixels of its fill, a third of its brick (size-9, md up size-10) → auto-cols-(--spacing-button-pixel) */
+  --spacing-button-pixel: 0.75rem;
 
   /* Layout */
   --container-site: 120rem; /* max content width → .container, max-w-site */
@@ -135,6 +149,7 @@
   /* Motion */
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1); /* → ease-out-expo */
   --ease-liquid: cubic-bezier(0.34, 1.56, 0.64, 1); /* overshoots, then settles — glass sliding → ease-liquid */
+  --ease-pixel: steps(4, end); /* in four jumps, as pixels move — the button's arrow → ease-pixel */
 }
 
 @media (width >= 48rem) {
@@ -146,13 +161,14 @@
     --spacing-grid: 1.25rem;
     --spacing-logo: 3.5rem;
     --spacing-step: 33svh;
-    --spacing-hero-story: 500svh;
+    --spacing-hero-story: 620svh;
     --spacing-walk: 1000svh;
     --spacing-foundation: 88svh;
     --spacing-work-card: 21rem;
     --spacing-work-info: 5rem;
     --spacing-work-tile: 12.35rem;
     --spacing-work-gap: 7.25rem;
+    --spacing-button-pixel: calc(2.5rem / 3);
   }
 }
 
@@ -350,8 +366,8 @@
   }
 
   /*
-   * What we do on Home: the current service's bar fills while it shows — when it's full the next
-   * service comes (HomeWhatWeDo listens for the end), so the bar is the timer
+   * What we do on Home, playing on its own: the service in view's bar fills over its 5 seconds —
+   * the timer: full, it brings the next (HomeWhatWeDo pauses it with animation-play-state)
    */
   --animate-fill-bar: fill-bar 5s linear both;
 
@@ -365,32 +381,25 @@
   }
 
   /*
-   * DecodeText's glitch once a line is in (the Home hero's corner text): it jumps sideways with a
-   * faint brand / glint colour split, in stepped frames, then settles
+   * The sound toggle's bars (SoundToggle) while the sound plays: each rises and falls, out of step
+   * with the next (an inline negative animation-delay). `scale`, so it never fights a transform.
    */
-  --animate-glitch: glitch 0.22s steps(1, end) 1;
+  --animate-sound-bar: sound-bar 0.9s ease-in-out infinite alternate;
 
-  @keyframes glitch {
-    0% {
-      translate: 0.75rem 0;
-      text-shadow:
-        -2px 0 var(--color-brand),
-        2px 0 var(--color-glint);
+  @keyframes sound-bar {
+    from {
+      scale: 1 0.25;
     }
-    30% {
-      translate: -0.4rem 0;
-      text-shadow:
-        2px 0 var(--color-brand),
-        -2px 0 var(--color-glint);
+    to {
+      scale: 1 1;
     }
-    60% {
-      translate: 0.25rem 0;
-      text-shadow: -1px 0 var(--color-brand);
-    }
-    100% {
-      translate: 0 0;
-      text-shadow: none;
-    }
+  }
+}
+
+/* The Home hero's black cover (HeroStage) is only taken away by its script: without scripts it never shows */
+@media (scripting: none) {
+  [data-hero-cover] {
+    display: none;
   }
 }
 
@@ -399,6 +408,25 @@
   [data-header-intro]:not([data-animated]) {
     translate: 0 -6rem;
     animation: header-fallback 0s 3s forwards;
+  }
+}
+
+/*
+ * On a page whose intro holds the site's chrome back (data-holds-chrome — the Home hero; see
+ * src/utils/chrome.js), the sound toggle and the header bar stay out of sight from the first paint
+ * till their scripts take over — and show anyway after 10s
+ */
+@media (scripting: enabled) {
+  html:not([data-chrome-in]):has([data-holds-chrome]) [data-sound-toggle]:not([data-animated]) {
+    visibility: hidden;
+    animation: reveal-fallback 0s 10s forwards;
+  }
+
+  html:not([data-chrome-in]):has([data-holds-chrome]) [data-header-intro]:not([data-animated]) {
+    visibility: hidden;
+    animation:
+      header-fallback 0s 10s forwards,
+      reveal-fallback 0s 10s forwards;
   }
 }
 

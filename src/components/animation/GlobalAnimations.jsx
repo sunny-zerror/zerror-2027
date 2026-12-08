@@ -11,7 +11,8 @@ import { gsap, ScrollTrigger, SplitText } from "@/lib/gsap";
  *   <h2 data-heading-effect>…</h2>      its lines rise out of a mask — headings only, never paragraphs
  *   <div data-img-effect><img /></div>  the frame opens upward while the image settles from a zoom
  *   <div data-reveal>…</div>            rises and fades in
- *        data-reveal="stagger"           its children do, one after another (lists, grids)
+ *        data-reveal="stagger"           its children do, one after another (lists, grids) — or only
+ *                                        what's marked data-reveal-item inside it (a grid's logos, its lines still)
  *        data-reveal="fade"              opacity only
  *   <img data-parallax="0.15" />        drifts against the scroll (inside an overflow-hidden frame)
  *
@@ -59,7 +60,8 @@ const REVEALS = {
 
   "[data-reveal]": (el, timing) => {
     const kind = el.dataset.reveal;
-    gsap.from(kind === "stagger" ? el.children : el, {
+    const items = el.querySelectorAll("[data-reveal-item]");
+    gsap.from(kind === "stagger" ? (items.length ? items : el.children) : el, {
       opacity: 0,
       y: kind === "fade" ? 0 : 40,
       duration: 1.1,

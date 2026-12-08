@@ -37,12 +37,14 @@ import {
 } from "three";
 import { gsap } from "@/lib/gsap";
 import { loadBrickPlatform } from "@/lib/webgl/brick-platform";
+import { backdropCovered, setBackdropDrawing, warmUp } from "@/lib/webgl/cover";
+import { loadIglooFloor } from "@/lib/webgl/igloo-floor";
 import { Fluid } from "@/lib/webgl/fluid";
 import { glslBitangentNoise, glslFit, glslLinearStep, glslRotateY, glslTiming } from "@/lib/webgl/glsl";
 import { DRIFT_SPEED, glslNightGradient, readHex, toOklab } from "@/lib/webgl/night-gradient";
 import { createFullscreenTriangle, createPassMaterial, Pass } from "@/lib/webgl/pass";
 import { shapes } from "@/lib/webgl/shapes";
-import { createVoxelVolume } from "@/lib/webgl/voxels";
+import { bakeVoxelVolume, createVoxelVolume } from "@/lib/webgl/voxels";
 
 /*
  * The Igloo footer's volumetric particles (LinkVolumes in the IGLOO clone), line for line, with
@@ -65,9 +67,10 @@ import { createVoxelVolume } from "@/lib/webgl/voxels";
  *
  * Or land (updateLanding): the page names an element (view.landTarget — the eCommerce page's
  * foundation) and how far the shape has come towards it (view.land). It shrinks to its landing size
- * and waits in the middle of the screen while a platform of the Igloo's ice bricks
- * (brick-platform.js) comes up with the element, then rides it away; the platform is drawn in the
- * same scene, so the particles stand on it and its glow blooms with them.
+ * and waits in the middle of the screen while a platform — the Igloo's ice bricks
+ * (brick-platform.js), or its footer's floor (igloo-floor.js) — comes up with the element, then
+ * rides it away; the platform is drawn in the same scene, so the particles stand on it and its
+ * glow blooms with them.
  */
 const IGLOO = {
   particles: 150000,
@@ -107,19 +110,48 @@ const SHAPE_SIZE = (IGLOO.cubeSize / IGLOO.volumeScale) * IGLOO.volumeFill;
  * footer's close-up 30° it would rear up; from farther back it lies flat — and the shape, platform
  * and all, leans `tilt` radians to show its top, as if seen from a little above. Its lean up and
  * down towards the mouse (TILT.x) keeps only `steady` of itself: any more and the floor would show
- * its underside.
+ * its underside. The platform stands `float` (in the shape's size) below the foot — 0: the shape
+ * stands on it — and is `podium` times its usual size; it's the Igloo's bricks, or with `platform`
+ * "floor" its footer's floor. With `ride` the shape doesn't wait in the middle for its platform:
+ * landed all along, it comes and goes with the target the whole way. A page can change any of these
+ * for its own landing (view.landing — Home's What we do floats its shape over the Igloo's floor and
+ * rides its section across the page's fixed backdrop).
  */
-const LAND = { width: 0.3, phoneWidth: 0.55, height: 0.6, at: 0.48, fov: 16, tilt: -0.06, steady: 0.2 };
+const LAND = {
+  width: 0.3,
+  phoneWidth: 0.55,
+  height: 0.6,
+  at: 0.48,
+  fov: 16,
+  tilt: -0.06,
+  steady: 0.2,
+  float: 0,
+  podium: 1,
+  platform: "bricks",
+  ride: false,
+};
 
 /** A landing's shiver (shiver()): a share of a click's */
 const LANDING_SHIVER = 0.6;
 
 /**
- * Turning into another shape (view.shape — Home's What we do): the burst the footer gave its
- * particles when it switched links, `noise` strong, calming over `duration` seconds while they
- * gather onto the new shape (docs: they scatter into dust and regather in about 900 ms)
+ * Turning into another shape (view.shape): the burst the footer gave its particles when it switched
+ * links, `noise` strong, calming over `duration` seconds while they gather onto the new shape
+ * (docs: they scatter into dust and regather in about 900 ms)
  */
 const SWITCH = { noise: 1.4, duration: 0.9 };
+
+/**
+ * Or turning round into it (view.switch "flip" — Home's What we do, playing on its own): the shape
+ * turns about its own upright axis, its right side swinging round to the left (the user, 2026-12-08:
+ * not over its x-axis, which reads upside down — the camera's on its −z side, so that's a negative
+ * turn about +y), till it's edge on (`half` s, gathering speed), becomes the new one there — its
+ * particles given a lighter burst (`noise`) to gather by — and comes on round, face on again as the
+ * new shape (`half` s, slowing down). The platform under it holds still.
+ */
+const FLIP = { half: 0.55, noise: 0.8 };
+
+const upAxis = new Vector3(0, 1, 0);
 
 /**
  * Where a drawing stands, in model units: the middle of its bottom row, on the row's underside —
@@ -148,6 +180,13 @@ function whenIdle(callback) {
 
 /** The curl noise that keeps the settled particles wandering over the shape: half the footer's 0.0002, for a calmer surface */
 const SHIMMER = 0.0001;
+
+/**
+ * A page can calm the wander while the mouse is still (view.calm: the share of SHIMMER left — Home's
+ * What we do): it's all there while the pointer stirs the particles and for `hold` seconds after,
+ * then eases down to that share, and back up as the mouse moves, both over about `ease` seconds
+ */
+const STIR = { hold: 0.8, ease: 0.6 };
 
 /**
  * How much the particles move: their wander (SHIMMER, the entrance's swirl, a click's shiver) and
@@ -522,6 +561,9 @@ class ParticleVolume {
   distance = 1.5;
   visible = true;
   still = false;
+  // The wander's share of SHIMMER now (updateShimmer), and when the pointer last stirred the particles
+  shimmer = 1;
+  stirredAt = -Infinity;
   /** Been on screen yet — and whether the entrance is waiting for that */
   seen = false;
   introPending = false;
@@ -532,6 +574,14 @@ class ParticleVolume {
   lean = new Vector2();
   /** Undoes the shape's turn and lean, to place the split's groups */
   unturn = new Quaternion();
+  /**
+   * Turning round into the next shape (FLIP): how far (radians about its upright axis), whether it's under
+   * way; the shape's turn and lean without it — what its platform keeps to
+   */
+  flip = 0;
+  flipping = null;
+  baseQuaternion = new Quaternion();
+  flipQuaternion = new Quaternion();
   /**
    * A landing (updateLanding): px the shape sits below the middle of the screen, riding its
    * platform; whether it's on the platform (null while there's no landing); the platform, once loaded
@@ -570,7 +620,10 @@ class ParticleVolume {
     });
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);
+    // Its shaders' logs only read while building: reading one waits for it to compile
+    this.renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
     host.append(canvas);
+    if (process.env.NODE_ENV === "development") window.__pvTEMP = this;
 
     // DETAIL's count on a big canvas, the footer's on a small one
     const particles = host.clientWidth >= DETAIL.minWidth ? DETAIL.particles : IGLOO.particles;
@@ -617,7 +670,7 @@ class ParticleVolume {
     // Where it stands, should it land
     this.foot = footOf(shapes[shape] ?? shapes.gear);
     // The shapes it can turn into (view.shape): this one now, the page's others (view.shapes) baked
-    // when the browser has a moment after the entrance, so a switch never waits on one
+    // off the page's thread a few seconds in, so a switch never waits on one
     this.shapeName = shapes[shape] ? shape : "gear";
     this.shapeVolumes = new Map([[this.shapeName, this.volume]]);
     this.shapeTimer = window.setTimeout(() => this.makeShapeVolumes(), 3500);
@@ -791,6 +844,32 @@ class ParticleVolume {
         };
       },
     );
+
+    // Its first frame with the shape — the dearest: every shader compiled, every texture uploaded on
+    // the spot — drawn ahead, unseen, while the page is behind Home's cover (warm); the platform's
+    // asked for now, for that
+    this.preparePlatform();
+    warmUp(() => this.warm());
+  }
+
+  /**
+   * The first frame with the shape, drawn once ahead and unseen (cover.js warmUp: behind Home's
+   * cover) — the particles (invisible till their entrance), a step of their simulation and of the
+   * fluid stirring them, the platform once it's loaded, the bloom and the SMAA — so their shaders
+   * are compiled and their textures up before the page comes to them
+   */
+  async warm() {
+    await this.platformLoading;
+    if (this.disposed) return;
+    const { points, platform } = this;
+    const was = { points: points.visible, platform: platform?.mesh.visible };
+    points.visible = true;
+    if (platform) platform.mesh.visible = true;
+    this.fluid.step(this.time, 1, this.aspect ?? 1);
+    this.simulate(1);
+    this.render(0);
+    points.visible = was.points;
+    if (platform) platform.mesh.visible = was.platform;
   }
 
   createBackground() {
@@ -833,6 +912,7 @@ class ParticleVolume {
       const x = (event.clientX - rect.left) / rect.width;
       const y = 1 - (event.clientY - rect.top) / rect.height;
       this.fluid.pointer.position.set(x, y);
+      this.stirredAt = this.time;
     };
     this.onClick = () => this.shiver();
     this.surface.addEventListener("pointermove", this.onPointerMove, { passive: true });
@@ -923,26 +1003,30 @@ class ParticleVolume {
     this.points.visible = presence > 0;
     this.material.uniforms.uPresence.value = MathUtils.clamp(presence, 0, 1);
 
-    // How far into a landing (LAND), if the page has one under way
+    // How far into a landing (LAND, with the page's changes), if the page has one under way
     const target = land > 0 ? this.view.landTarget?.getBoundingClientRect() : null;
     const landing = target ? Math.min(land, 1) : 0;
+    const fit = this.landFit;
 
     // Turned whole — and leaning to face the mouse — particles and all, so it stays crisp; the
     // simulation reads the turn from matrixWorld
-    const leanX = this.lean.x * MathUtils.lerp(1, LAND.steady, landing) + LAND.tilt * landing;
+    const leanX = this.lean.x * MathUtils.lerp(1, fit.steady, landing) + fit.tilt * landing;
     this.points.rotation.set(leanX, turn + this.lean.y, 0, "YXZ");
+    // Turning round into the next shape (FLIP), about its own upright axis — its platform keeps to the rest
+    this.baseQuaternion.copy(this.points.quaternion);
+    if (this.flip) this.points.quaternion.multiply(this.flipQuaternion.setFromAxisAngle(upAxis, this.flip));
     this.points.updateMatrixWorld();
 
     // A share of the box's height, or of the part's width when that's narrower — on the way to a
     // landing, eased geometrically towards its size there
     this.pixelsPerUnit = Math.min(FRAME.heightShare * height * scale, FRAME.widthShare * share * width) / SHAPE_SIZE;
     if (target) {
-      const landShare = width >= DETAIL.minWidth ? LAND.width : LAND.phoneWidth;
-      const landed = Math.min(landShare * target.width, LAND.height * target.height) / SHAPE_SIZE;
+      const landShare = width >= DETAIL.minWidth ? fit.width : fit.phoneWidth;
+      const landed = Math.min(landShare * target.width, fit.height * target.height) / SHAPE_SIZE;
       this.pixelsPerUnit *= (landed / this.pixelsPerUnit) ** landing;
     }
     // The lens, and the beads kept the size they'd be through the footer's (a bead's size falls with distance)
-    const fov = MathUtils.lerp(IGLOO.fov, LAND.fov, landing);
+    const fov = MathUtils.lerp(IGLOO.fov, fit.fov, landing);
     const zoom = Math.tan(MathUtils.degToRad(IGLOO.fov / 2)) / Math.tan(MathUtils.degToRad(fov / 2));
     this.camera.fov = fov;
     this.material.uniforms.uSize.value = this.pointSize * zoom;
@@ -973,48 +1057,57 @@ class ParticleVolume {
     }
 
     const { fullHeight, canvasHeight } = this.box;
+    const fit = this.landFit;
     // The foot, turned and leaning with the shape, and how far below the centre it shows (at its depth)
-    const foot = this.footWorld.copy(this.foot).applyQuaternion(this.points.quaternion);
+    const foot = this.footWorld.copy(this.foot).applyQuaternion(this.baseQuaternion);
     const perspective = this.distance / (this.distance + foot.z);
     const footDown = -foot.y * this.pixelsPerUnit * perspective;
+    // The gap between the foot and the podium's top, should the shape float over it (model units)
+    const gap = fit.float * SHAPE_SIZE;
 
     // Where the centre rests on the platform (canvas px), and the middle, where it waits till then
-    const rest = target.top - this.renderer.domElement.getBoundingClientRect().top + LAND.at * target.height;
+    const rest = target.top - this.renderer.domElement.getBoundingClientRect().top + fit.at * target.height;
     const middle = fullHeight / 2;
-    this.rise = Math.min(rest, middle) - middle;
-    this.landed = rest <= middle;
+    this.rise = (fit.ride ? rest : Math.min(rest, middle)) - middle;
+    this.landed = fit.ride || rest <= middle;
     if (!platform) return;
 
     // Its podium's top on screen: drawn from just below the canvas to well above it (its floor reaches down)
-    const top = rest + footDown;
+    const top = rest + footDown + gap * this.pixelsPerUnit * perspective;
     const presence = MathUtils.clamp(this.view.presence ?? 1, 0, 1);
     platform.mesh.visible = presence > 0 && top < canvasHeight + 2 && top > -0.6 * fullHeight;
     platform.update(this.time, presence);
-    // Under the foot, as far below as it's still to come — screen px into model units at the foot's depth
+    // Under the foot (and the gap), as far below as it's still to come — screen px into model units at the foot's depth
     const below = (rest - middle - this.rise) / (this.pixelsPerUnit * perspective);
-    this.platformPosition.copy(foot).y -= below;
+    this.platformPosition.copy(foot).y -= below + gap;
     platform.mesh.matrix.compose(
       this.platformPosition,
-      this.points.quaternion,
-      this.platformScale.setScalar(platform.radius),
+      this.baseQuaternion,
+      this.platformScale.setScalar(platform.radius * fit.podium),
     );
     platform.mesh.matrixWorldNeedsUpdate = true;
   }
 
+  /** LAND, with whatever the page changes for its own landing (view.landing) */
+  get landFit() {
+    return this.view.landing ? { ...LAND, ...this.view.landing } : LAND;
+  }
+
   /**
-   * The platform's bricks and colour (brick-platform.js), loaded once the page has a landing — at
-   * once if it's already under way, else when the browser has a moment after the entrance
+   * The platform (the landing's: brick-platform.js, or igloo-floor.js), loaded once the page has a
+   * landing — at once if it's already under way, else when the browser has a moment after the entrance
    */
   preparePlatform() {
     if (this.platformRequested || !this.view.landTarget) return;
     this.platformRequested = true;
     const load = () => {
       this.cancelPlatformIdle = null;
-      loadBrickPlatform({
-        size: SHAPE_SIZE,
-        light: IGLOO.light,
-        anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()),
-      }).then((platform) => {
+      const anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+      const loading =
+        this.landFit.platform === "floor"
+          ? loadIglooFloor({ anisotropy })
+          : loadBrickPlatform({ size: SHAPE_SIZE, light: IGLOO.light, anisotropy });
+      return loading.then((platform) => {
         if (!platform) return;
         if (this.disposed) {
           platform.dispose();
@@ -1026,7 +1119,7 @@ class ParticleVolume {
         this.scene.add(platform.mesh);
       });
     };
-    if (this.view.land > 0) load();
+    if (this.view.land > 0) this.platformLoading = load();
     else this.platformTimer = window.setTimeout(() => (this.cancelPlatformIdle = whenIdle(load)), 2500);
   }
 
@@ -1105,37 +1198,67 @@ class ParticleVolume {
     this.view.shape = name;
   }
 
-  /** Bakes the page's other shapes (view.shapes), one each time the browser has a moment */
+  /**
+   * Bakes the page's other shapes (view.shapes), one after another, off the page's thread
+   * (bakeVoxelVolume) — so nothing on the page, the Home hero's intro say, stalls while they bake
+   */
   makeShapeVolumes() {
-    if (this.disposed || this.cancelShapeIdle) return;
+    if (this.disposed || this.bakingShape) return;
     const name = (this.view.shapes ?? []).find((candidate) => shapes[candidate] && !this.shapeVolumes.has(candidate));
     if (!name) return;
-    this.cancelShapeIdle = whenIdle(() => {
-      this.cancelShapeIdle = null;
-      if (this.disposed) return;
-      this.shapeVolumes.set(
-        name,
-        createVoxelVolume(shapes[name], { resolution: DETAIL.volume, fill: IGLOO.volumeFill }),
-      );
+    this.bakingShape = true;
+    bakeVoxelVolume(shapes[name], { resolution: DETAIL.volume, fill: IGLOO.volumeFill }).then((volume) => {
+      this.bakingShape = false;
+      // Gone, or a switch couldn't wait and baked it on the spot meanwhile
+      if (this.disposed || this.shapeVolumes.has(name)) return volume.dispose();
+      this.shapeVolumes.set(name, volume);
       this.makeShapeVolumes();
     });
   }
 
   /**
    * Another shape, when the page asks (view.shape): the simulation pulls the particles onto its
-   * volume while a burst of noise scatters them (SWITCH) — or, with reduced motion, they're settled
-   * straight onto it. It stands where the first shape stood: the shape moves so its foot meets the
-   * first one's, so a landing platform (placed under that foot) stays put as the shapes change.
-   * Returns whether it changed.
+   * volume while a burst of noise scatters them (SWITCH) — or the shape turns round into it (view.switch
+   * "flip": FLIP) — or, with reduced motion, they're settled straight onto it. Asked again while it's
+   * turning round, it becomes the latest shape asked for. Returns whether it changed.
    */
   updateShape() {
     const name = this.view.shape;
-    if (!name || name === this.shapeName || !shapes[name]) return false;
+    if (!name || name === this.shapeName || !shapes[name] || this.flipping) return false;
+    if (this.view.switch !== "flip" || this.still) {
+      this.becomeShape(name, SWITCH.noise);
+      return true;
+    }
+    this.flipping = gsap
+      .timeline({ onComplete: () => (this.flipping = null) })
+      .to(this, { flip: -Math.PI / 2, duration: FLIP.half, ease: "power2.in" })
+      .call(() => this.becomeShape(this.view.shape, FLIP.noise))
+      .fromTo(
+        this,
+        { flip: Math.PI / 2 },
+        { flip: 0, duration: FLIP.half, ease: "power2.out", immediateRender: false },
+      );
+    return true;
+  }
+
+  /**
+   * Becomes `name`, its particles given a burst of `noise` to gather by. It stands where the first
+   * shape stood: the shape moves so its foot meets the first one's, so a landing platform (placed
+   * under that foot) stays put as the shapes change — and stirs, as the Igloo's floor did when its
+   * link changed, on or back with the page's order.
+   */
+  becomeShape(name, noise) {
+    if (!shapes[name] || name === this.shapeName) return;
     let volume = this.shapeVolumes.get(name);
     if (!volume) {
       volume = createVoxelVolume(shapes[name], { resolution: DETAIL.volume, fill: IGLOO.volumeFill });
       this.shapeVolumes.set(name, volume);
     }
+    // The page's order: the first shape, then its others
+    const [first] = this.shapeVolumes.keys();
+    const order = [first, ...(this.view.shapes ?? [])];
+    const direction = order.indexOf(name) >= order.indexOf(this.shapeName) ? 1 : -1;
+    if (!this.still) this.platform?.turn?.(direction);
     this.shapeName = name;
     this.simulation.uniforms.tVolume.value = volume;
     const foot = footOf(shapes[name]);
@@ -1151,27 +1274,26 @@ class ParticleVolume {
     if (!this.still) {
       gsap.fromTo(
         this.simulation.uniforms.uAdditionalNoise,
-        { value: SWITCH.noise },
+        { value: noise },
         { value: 0, duration: SWITCH.duration, ease: "power2.inOut", overwrite: true },
       );
     }
-    return true;
   }
 
-  /** Makes the targets' volumes, one each time the browser has a moment — each takes a few dozen ms */
+  /** Makes the targets' volumes, one after another, off the page's thread (bakeVoxelVolume) */
   makeSplitVolumes() {
-    if (this.disposed || this.cancelIdle) return;
+    if (this.disposed || this.bakingSplit) return;
     const shape = (this.view.targets ?? []).map((target) => target.shape).find((name) => !this.splitVolumes.has(name));
     if (!shape) return;
-    this.cancelIdle = whenIdle(() => {
-      this.cancelIdle = null;
-      if (this.disposed) return;
-      this.splitVolumes.set(
-        shape,
-        createVoxelVolume(shapes[shape] ?? shapes.gear, { resolution: DETAIL.volume, fill: IGLOO.volumeFill }),
-      );
-      this.makeSplitVolumes();
-    });
+    this.bakingSplit = true;
+    bakeVoxelVolume(shapes[shape] ?? shapes.gear, { resolution: DETAIL.volume, fill: IGLOO.volumeFill }).then(
+      (volume) => {
+        this.bakingSplit = false;
+        if (this.disposed || this.splitVolumes.has(shape)) return volume.dispose();
+        this.splitVolumes.set(shape, volume);
+        this.makeSplitVolumes();
+      },
+    );
   }
 
   /**
@@ -1250,8 +1372,11 @@ class ParticleVolume {
   }
 
   tick(_time, deltaTime) {
-    // Off screen, or covered (the page sets view.hidden), nothing is simulated or drawn
-    if (!this.visible || this.view.hidden) return;
+    // Off screen, or covered (the page sets view.hidden; Home's hero, its planet filling the screen,
+    // says so through cover.js), nothing is simulated or drawn — which cover.js passes on
+    const drawing = this.visible && !this.view.hidden && !backdropCovered();
+    setBackdropDrawing(this, drawing);
+    if (!drawing) return;
     // In 60fps frames, capped (as the Igloo engine's) so a long pause doesn't fling the particles
     const ratio = Math.min(deltaTime / (1000 / 60), 5);
     this.time += deltaTime / 1000;
@@ -1260,6 +1385,7 @@ class ParticleVolume {
     this.updateLean(deltaTime / 1000);
     this.updateCamera();
     this.updateSplit();
+    this.updateShimmer(deltaTime / 1000);
     // Just come down onto the platform (it was coming up a moment ago)
     if (this.landed && this.wasLanded === false && this.platform?.mesh.visible) this.touchDown();
     this.wasLanded = this.landed;
@@ -1275,6 +1401,14 @@ class ParticleVolume {
       this.simulate(ratio);
     }
     this.render(deltaTime / 1000);
+  }
+
+  /** The wander, eased between all of it (the pointer stirring, STIR.hold) and view.calm's share (still) */
+  updateShimmer(seconds) {
+    const stirred = this.time - this.stirredAt < STIR.hold;
+    const target = stirred ? 1 : (this.view.calm ?? 1);
+    this.shimmer += (target - this.shimmer) * (1 - Math.exp(-seconds / (STIR.ease / 4)));
+    this.simulation.uniforms.uShimmer.value = SHIMMER * this.shimmer;
   }
 
   /**
@@ -1365,17 +1499,17 @@ class ParticleVolume {
 
   dispose() {
     this.disposed = true;
+    setBackdropDrawing(this, false);
     window.clearTimeout(this.splitTimer);
     window.clearTimeout(this.platformTimer);
     window.clearTimeout(this.shapeTimer);
-    this.cancelIdle?.();
     this.cancelPlatformIdle?.();
-    this.cancelShapeIdle?.();
     this.platform?.dispose();
     this.splitVolumes.forEach((volume) => volume.dispose());
     this.shapeVolumes.forEach((volume) => volume !== this.volume && volume.dispose());
     this.motion.revert();
     gsap.ticker.remove(this.tick);
+    this.flipping?.kill();
     gsap.killTweensOf([this.simulation.uniforms.uAdditionalNoise, this.points.position]);
     this.surface.removeEventListener("pointermove", this.onPointerMove);
     this.surface.removeEventListener("click", this.onClick);

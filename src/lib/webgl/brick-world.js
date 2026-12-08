@@ -1,39 +1,61 @@
 import {
-  AmbientLight,
-  DirectionalLight,
+  HalfFloatType,
   MathUtils,
   NoToneMapping,
   PCFShadowMap,
   PerspectiveCamera,
   Plane,
-  Quaternion,
   Raycaster,
+  RepeatWrapping,
   Scene,
   SRGBColorSpace,
+  TextureLoader,
   Vector2,
   Vector3,
   WebGLRenderer,
+  WebGLRenderTarget,
 } from "three";
+import { siteSound } from "@/lib/audio/site-sound";
 import { gsap } from "@/lib/gsap";
+import { pointsStepAt, storyAt } from "@/lib/hero-story";
 import { createBricks, STAGE, STORY } from "@/lib/webgl/brick-world/bricks";
-import { createCrystals } from "@/lib/webgl/planet/crystals";
-import { createPost } from "@/lib/webgl/planet/post";
-import { createSky } from "@/lib/webgl/planet/sky";
+import { createIntro } from "@/lib/webgl/brick-world/intro";
+import { liftCurtain, setCovering } from "@/lib/webgl/cover";
+import { readHex } from "@/lib/webgl/night-gradient";
+import { createCrystalEnvironment, createCrystals } from "@/lib/webgl/planet/crystals";
+import { CRYSTALS, createNightLights, GROUND, WIND_URL } from "@/lib/webgl/planet/night";
+import { BLOOM, createPost } from "@/lib/webgl/planet/post";
 import { createHeight, createTerrain } from "@/lib/webgl/planet/terrain";
+import { createUniverse } from "@/lib/webgl/planet/universe";
 
 /*
- * The Home hero's world (docs/home-r83-storyboard.md): a brick gate on a moonlit planet under the
- * Milky Way, with quartz glowing at its feet — the designer's Portal render (portal13.py), live.
- * On landing the camera comes down from the sky and settles on the gate; at rest every brick
- * breathes, the pointer lifts the bricks near it out as glowing white pieces, and the mouse turns
- * the view a little around the gate — Igloo's motion (the IGLOO clone's IglooScene / Igloo.js),
- * not its look. Scrolling plays the story: the view pulls back, the gate comes down brick by brick,
- * the bricks split — design glowing white to the left, development stone to the right — the planet
- * falls away into the dark, and the two halves gather and wrap into one sphere that turns slowly.
+ * The Home hero's world (docs/home-r83-storyboard.md): a brick gate on a moonlit planet in deep
+ * space — the designer's Portal (portal13.py), live — built of the IGLOO clone's own ice bricks,
+ * at the igloo's size, with polished crystals of the brand's blue at its feet, standing on a crown
+ * of rock in a field of sand dunes, the wind drifting sand over them (planet/terrain.js). Over it a
+ * black sky of twinkling stars wheels slowly, shooting stars streaking past (planet/universe.js).
  *
- * Pages drive it with setProgress(0–1, the pinned hero's scroll) and hear back which half of the
- * sphere the pointer is over (onHover). With reduced motion it's three stills — the gate, the two
- * halves, the sphere — drawn when they change.
+ * On landing it plays the IGLOO clone's intro (brick-world/intro.js): out of the dark the gate's
+ * outline draws itself inside a spreading lattice of flickering lines, the bricks come in behind a
+ * front of blue light, a ring of blue triangles races out over the ground and the land comes in
+ * behind it, and the camera comes down from high over the gate to the rest view, the hero's words
+ * following. At rest every brick
+ * breathes out and back and the pointer pushes the bricks near it out, their seams lit blue —
+ * the igloo's motion, numbers and easing (the IGLOO clone's Igloo.js), its plexus of lines and
+ * readouts linking the pushed bricks (brick-world/plexus.js) — and the mouse turns the view a little
+ * around the gate. With the site's sound on (src/lib/audio/site-sound.js, the clone's own sounds)
+ * the planet has its wind and the pushed bricks the igloo's hum. Scrolling plays the story, a touch behind the scroll so
+ * each move eases: the view pulls back, the gate comes down brick by brick, the bricks split —
+ * the gate breathes out and comes apart from the keystone down, its bricks gliding into two halves
+ * of a sphere in front of it — design white to the left, development dark grey to the right — as
+ * more sweep in to complete them and the planet falls away into the dark; the halves hang apart,
+ * then glide together and lock into one sphere that turns slowly, and that the pointer (or a
+ * finger, sideways) can take hold of and spin.
+ *
+ * Pages drive it with setProgress(0–1, the pinned hero's scroll) and hear back when it's in
+ * (onReady), when its words should come in (onIntro) and which half of the sphere the pointer is
+ * over (onHover). With reduced motion it's three stills — the gate, the two halves, the sphere —
+ * drawn when they change, and no intro.
  */
 
 /** The rest view: the script's camera (35 mm on a 36 mm sensor, so 35.6° tall on its 16:10 frame) */
@@ -43,41 +65,79 @@ const VIEW = {
   fov: 35.6,
 };
 
-/** On landing (storyboard 00a): from up in the sky, looking up into it, down onto the gate, ease-out */
-const ARRIVE = { position: new Vector3(0.35, 3.6, 12.4), target: new Vector3(0, 6.4, 0), duration: 2.6 };
+/**
+ * The intro's view, the camera comes down from it (IglooScene's: its (−14, 21, 14) on (0, 0.5, 0)
+ * against its rest view's (−13.5, 2.7, 14.4) on (0, 1.25, 0)): over the rest view's spot, as high
+ * above the gate as it is across from it (looking down at 46°), aimed a little lower — the clone's
+ * offsets in the rest view's terms (8.7 units from its target to the clone's 19.8)
+ */
+const INTRO_VIEW = {
+  position: new Vector3(0.35, 10.6, 8.6),
+  target: new Vector3(0, 1.62, 0),
+};
 
 /** The look around (00d): up to `yaw`° either way and `pitch`° up and down, back to the centre `idle` s after the mouse stops */
-const LOOK = { yaw: 9, pitch: 3, idle: 1.2, follow: 0.045 };
+const LOOK = { yaw: 9, pitch: 3, idle: 1.6, follow: 0.028 };
 
 /**
- * The camera over the story, beat by beat (each eased in and out): pull back, follow the bricks
- * down out of the planet, frame the two halves, then the sphere
+ * The key points (HeroStage states them beside their bricks, held in the story while the halves
+ * hang apart — hero-story.js): a step's come up one after another, `stagger` s apart — `gap` s after
+ * the last step's go, if they were showing — each with the clone's short blip (site-sound.js);
+ * their labels begin `clear` × the sphere's radius out from their half's centre, a column clear of it
  */
+const POINTS = { stagger: 0.18, gap: 0.35, clear: 1.12 };
+
+/** The story follows the scroll this much of the way a frame (at 60 fps), so every move eases in and out */
+const FOLLOW = 0.085;
+
+/**
+ * Dragging the whole sphere: it turns `gain` times as fast as its face would follow the pointer
+ * (so a drag across it turns it a good way round) and tips up or down `tilt` radians at most; a
+ * press that moves more than `slop` px is a drag rather than a tap
+ */
+const DRAG = { gain: 1.25, tilt: 0.5, slop: 6 };
+
+/**
+ * In the story's last views the camera looks this far (world units) below the stage's centre, so
+ * the clusters and the sphere sit above the screen's middle and the statement fits under them (Why
+ * Zerror slider). From the end's 7.8 units away the view is 5 units tall: 0.225 is 4.5% of it —
+ * globals.css's --spacing-sphere-top, where the sphere's halves' buttons sit.
+ */
+const SPHERE_LIFT = 0.225;
+const STAGE_VIEW = STAGE.center
+  .clone()
+  .setY(STAGE.center.y - SPHERE_LIFT)
+  .toArray();
+
+/**
+ * The camera over the story, beat by beat (each eased in and out, holding between): one long
+ * glide back and up from the gate as it comes apart, level with the two halves as they form in
+ * front of it; held on them while they hang apart; in a little as they lock; held on the sphere
+ */
+const { x: SX, y: SY, z: SZ } = STAGE.center;
 const PATH = [
   { at: 0, position: [0.35, 0.6, 8.6], target: [0, 1.95, 0], fov: 35.6 },
-  { at: 0.1, position: [0.3, 0.95, 10.8], target: [0, 1.7, 0], fov: 37 },
-  { at: 0.25, position: [0.15, 1.0, 12.0], target: [0, 1.2, 0.8], fov: 38 },
-  { at: 0.4, position: [0.05, -0.4, 11.6], target: [0, -1.1, 2.6], fov: 36 },
-  { at: 0.55, position: [0, -1.2, 12.2], target: STAGE.center.toArray(), fov: 35.6 },
-  { at: 0.72, position: [0, -1.3, 11.4], target: STAGE.center.toArray(), fov: 35.6 },
-  { at: 1, position: [0, -1.35, STAGE.center.z + 7.8], target: STAGE.center.toArray(), fov: 35.6 },
+  { at: 0.4, position: [SX, SY + 0.05, SZ + 8.8], target: STAGE_VIEW, fov: 35.6 },
+  { at: 0.55, position: [SX, SY + 0.05, SZ + 8.8], target: STAGE_VIEW, fov: 35.6 },
+  { at: 0.82, position: [SX, SY + 0.05, SZ + 7.8], target: STAGE_VIEW, fov: 35.6 },
+  { at: 1, position: [SX, SY + 0.05, SZ + 7.8], target: STAGE_VIEW, fov: 35.6 },
 ].map((key) => ({ ...key, position: new Vector3(...key.position), target: new Vector3(...key.target) }));
 
 /** The planet: on until `world[0]`, gone (fallen away, `sink` units down) by `world[1]` */
 const WORLD = { fade: [0.2, 0.34], sink: 4 };
 
-/** The moon behind the gate (top right, the script's MOON_DIR) and the lights of both places, in three's units */
-const MOON = new Vector3(0.269, 0.218, -0.937).normalize();
-const LIGHTS = {
-  moon: { color: [0.78, 0.84, 1.0], intensity: 2.3 },
-  skyFill: { color: [0.55, 0.65, 1.0], intensity: 0.34, from: [-5, 6, 9], to: [0, 1.4, 0] },
-  slopeFill: { color: [0.6, 0.7, 1.0], intensity: 0.2, from: [-3.5, 1.2, 7.5], to: [0, -0.7, 2.6] },
-  night: { color: [0.25, 0.35, 1.0], intensity: 0.07 },
-  // The sphere's studio (zerror_brick.py, house_lights): cool key upper left, cool rim behind right, Electric under
-  key: { color: [0.88, 0.91, 1.0], intensity: 1.9, from: [-3.5, 3.4, 3.2] },
-  rim: { color: [0.7, 0.78, 1.0], intensity: 2.6, from: [2.8, 1.8, -3.2] },
-  under: { color: [0.0, 0.03, 1.0], intensity: 0.55, from: [0, -3.4, 1.0] },
-};
+/**
+ * The crystals' light on the bricks near them (the planet's night: planet/night.js — the moon, the
+ * lights, the sand, the crystals' blue): how strongly it reaches them, in the bricks' shader's own
+ * stand-in for it
+ */
+const CRYSTALS_ON_BRICKS = 0.28;
+
+/**
+ * Frames drawn before the intro starts: the first compiles every shader — a long frame the intro's
+ * timeline would run on through unseen (GSAP's lag smoothing is off, for Lenis), eating its start
+ */
+const WARMUP = 2;
 
 /** Pixel ratio: capped, and lowered (to `min`) while frames run slower than `fps` */
 const RESOLUTION = { max: 1.75, maxSmall: 1.5, min: 1, fps: 42, step: 0.25 };
@@ -94,7 +154,7 @@ const lerpFPS = (from, to, amount, frames) => from + (to - from) * (1 - Math.pow
 
 const _v = new Vector3();
 const _v2 = new Vector3();
-const _q = new Quaternion();
+const _right = new Vector3();
 
 class BrickWorld {
   progress = 0;
@@ -104,23 +164,43 @@ class BrickWorld {
   focusHalf = null;
   hoverHalf = null;
   pointer = { ndc: new Vector2(), inside: false, moved: -Infinity, touchUntil: 0 };
+  // The sphere in hand: the pointer holding it, where it was, the turn not yet drawn, the tip
+  drag = null;
+  // The last press dragged the sphere — so it wasn't a tap (HeroStage ignores the tap)
+  dragged = false;
+  // The last press on the sphere: the half it landed on, and when
+  press = { half: null, at: -Infinity };
   look = { yaw: 0, pitch: 0 };
-  arrival = 1;
+  warmup = 0;
+  world = 1;
+  // The story as drawn (the scroll, eased, `shown`, then held — hero-story.js)
+  story = 0;
+  // The key points: the step up, when each shows from, whether each shows, where their bricks are
+  pointStep = -1;
+  anchors = null;
   pixelRatio = 1;
+  buffer = new Vector2(1, 1);
   frameTimes = [];
 
-  constructor(host, { surface, onReady, onHover }) {
+  constructor(host, { surface, points = [], onReady, onIntro, onHover, onPoints }) {
     this.host = host;
     this.surface = surface ?? host;
     this.onReady = onReady;
     this.onHover = onHover;
+    this.onPoints = onPoints;
+    this.points = points;
+    this.steps = points.length ? Math.max(...points.map((point) => point.step)) + 1 : 0;
+    this.pointsAt = points.map(() => Infinity);
+    this.pointsShown = points.map(() => false);
+    this.screenPoints = points.map(() => ({ x: 0, y: 0, edge: 0, shown: false }));
     this.small = host.clientWidth < 768;
     this.abort = new AbortController();
 
     const canvas = document.createElement("canvas");
     canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
     // Throws without WebGL 2 — createBrickWorld() catches it
-    this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
+    // See-through: once the planet falls away, Home's fixed backdrop is the night behind the sphere (post.js)
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: "high-performance" });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = NoToneMapping;
     this.renderer.shadowMap.enabled = true;
@@ -129,25 +209,66 @@ class BrickWorld {
     host.append(canvas);
 
     this.camera = new PerspectiveCamera(VIEW.fov, 1, 0.1, 600);
-    this.restCamera = new PerspectiveCamera(VIEW.fov, 1, 0.1, 600);
     this.scene = new Scene();
-    this.post = createPost(this.renderer, { small: this.small, host });
+    this.post = createPost(this.renderer, { small: this.small, host, seeThrough: true });
 
-    this.height = createHeight();
-    this.bricks = createBricks({ small: this.small });
-    this.scene.add(this.bricks.mesh);
-    this.crystals = createCrystals({ ground: this.height });
+    // The wind's noise: the sand drifting over the land
+    this.wind = new TextureLoader().load(WIND_URL);
+    this.wind.wrapS = this.wind.wrapT = RepeatWrapping;
+    this.wind.colorSpace = SRGBColorSpace;
+
+    this.height = createHeight(5, { dunes: true });
+    this.bricks = createBricks({ anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), points });
+    this.scene.add(this.bricks.group);
+
+    // The intro: its lattice, readouts and the gate's outline, and what it moves everywhere else —
+    // played without multisampling (setMultisample), which comes back once it's over
+    this.intro = createIntro({ onUi: onIntro, onEnd: () => this.post.setMultisample(true) });
+    this.scene.add(this.intro.group);
+
+    this.environment = createCrystalEnvironment(this.renderer);
+    this.crystals = createCrystals({
+      ground: this.height,
+      light: { color: CRYSTALS.light },
+      glass: { color: readHex(host, "--color-brand") ?? CRYSTALS.fallback, envMap: this.environment.texture },
+    });
     this.scene.add(this.crystals.mesh, ...this.crystals.lights);
+    // The crystals' blue on the bricks near them, in the bricks' own shader
+    this.crystals.clusters.forEach((cluster, index) => {
+      const { position } = cluster.light;
+      this.bricks.uniforms.uCrystals.value[index].set(
+        position.x,
+        position.y,
+        position.z,
+        CRYSTALS_ON_BRICKS * cluster.size,
+      );
+    });
+    this.bricks.uniforms.uCrystalColor.value.set(...CRYSTALS.light);
+
+    this.universe = createUniverse({ small: this.small });
     this.createLights();
 
-    // Ready once the sky and the land are in
-    let waiting = 2;
+    // Ready once the land, the bricks and the intro are in
+    let waiting = 3;
     const loaded = () => {
       waiting -= 1;
       if (waiting === 0 && !this.disposed) this.start();
     };
-    this.sky = createSky({ onLoad: loaded });
-    createTerrain({ height: this.height, small: this.small, signal: this.abort.signal }).then((terrain) => {
+    this.bricks.ready.then(() => {
+      this.intro.setOutline(this.bricks.gateEdges());
+      loaded();
+    });
+    this.intro.ready.then(loaded);
+    createTerrain({
+      height: this.height,
+      color: GROUND,
+      dunes: true,
+      wind: this.wind,
+      // Read as the land's shader compiles, on the first frame — after the intro has loaded them
+      intro: this.intro.textures,
+      small: this.small,
+      signal: this.abort.signal,
+    }).then((terrain) => {
       if (!terrain || this.disposed) return terrain?.dispose();
       this.terrain = terrain;
       this.scene.add(...terrain.meshes);
@@ -163,46 +284,13 @@ class BrickWorld {
   }
 
   createLights() {
-    const light = (kind, { color, intensity }) => {
-      const it = kind === "ambient" ? new AmbientLight() : new DirectionalLight();
-      it.color.setRGB(...color);
-      it.userData.strength = intensity;
-      this.scene.add(it);
-      if (it.target) this.scene.add(it.target);
-      return it;
-    };
-    const lights = {};
-    lights.moon = light("directional", LIGHTS.moon);
-    lights.moon.position
-      .copy(MOON)
-      .multiplyScalar(14)
-      .add(_v.set(0, 1.5, 0));
-    lights.moon.target.position.set(0, 1.5, 0);
-    lights.moon.castShadow = true;
-    const shadow = lights.moon.shadow;
-    shadow.mapSize.setScalar(this.small ? 1024 : 2048);
-    Object.assign(shadow.camera, { left: -3.6, right: 3.6, top: 3.2, bottom: -3.2, near: 4, far: 26 });
-    shadow.bias = -0.0004;
-    shadow.normalBias = 0.015;
-    shadow.radius = 3;
-
-    for (const name of ["skyFill", "slopeFill"]) {
-      lights[name] = light("directional", LIGHTS[name]);
-      lights[name].position.set(...LIGHTS[name].from);
-      lights[name].target.position.set(...LIGHTS[name].to);
-    }
-    lights.night = light("ambient", LIGHTS.night);
-    for (const name of ["key", "rim", "under"]) {
-      lights[name] = light("directional", LIGHTS[name]);
-      lights[name].position.copy(STAGE.center).add(_v.set(...LIGHTS[name].from));
-      lights[name].target.position.copy(STAGE.center);
-    }
-    this.lights = lights;
+    this.lights = createNightLights(this.scene, { shadow: { size: this.small ? 1024 : 2048 } });
   }
 
   listen() {
     const { surface } = this;
     this.onPointerMove = (event) => {
+      if (this.drag?.id === event.pointerId) this.dragTo(event);
       if (event.pointerType === "touch") return;
       this.setPointer(event);
       this.pointer.inside = true;
@@ -211,24 +299,35 @@ class BrickWorld {
     this.onPointerLeave = () => {
       this.pointer.inside = false;
     };
-    // Touch: no look around; a tap gives one short hover (storyboard)
+    // The whole sphere can be taken hold of; otherwise, on touch, no look around — a tap gives the
+    // gate one short push (storyboard)
     this.onPointerDown = (event) => {
-      if (event.pointerType !== "touch") return;
+      this.dragged = false;
+      if (this.grab(event) || event.pointerType !== "touch") return;
       this.setPointer(event);
       this.pointer.touchUntil = this.time + 0.6;
+    };
+    this.onPointerUp = (event) => {
+      if (this.drag?.id === event.pointerId) this.letGo();
     };
     surface.addEventListener("pointermove", this.onPointerMove);
     surface.addEventListener("pointerleave", this.onPointerLeave);
     surface.addEventListener("pointerdown", this.onPointerDown);
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      surface.addEventListener(type, this.onPointerUp);
+    }
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.host);
-    // Only with some of it on screen (a box touching the screen's edge counts as intersecting)
+    // Only with some of it on screen (a box touching the screen's edge counts as intersecting); and
+    // whether all of it is — its stage pinned — or it's leaving (tick holds its last frame then)
     this.intersectionObserver = new IntersectionObserver(
       ([entry]) => {
         this.visible = entry.isIntersecting && entry.intersectionRatio > 0;
+        this.inFull = entry.intersectionRatio >= 0.99;
+        if (!this.visible) this.quiet();
       },
-      { threshold: [0, 0.001] },
+      { threshold: [0, 0.001, 0.99] },
     );
     this.intersectionObserver.observe(this.host);
 
@@ -239,6 +338,7 @@ class BrickWorld {
       ({ conditions }) => {
         this.still = conditions.reduce;
         if (this.started) this.redraw = true;
+        if (this.started && this.still) this.intro.skip();
         gsap.ticker.add(this.tick);
         return () => gsap.ticker.remove(this.tick);
       },
@@ -253,6 +353,61 @@ class BrickWorld {
     );
   }
 
+  /** A press on the whole sphere takes hold of it (the main button, a finger or a pen) — true if it did */
+  grab(event) {
+    if (this.story < STORY.one || (event.pointerType === "mouse" && event.button !== 0)) return false;
+    this.setPointer(event);
+    this.raycaster.setFromCamera(this.pointer.ndc, this.camera);
+    const half = this.bricks.pickHalf(this.raycaster.ray);
+    if (!half) return false;
+    this.press = { half, at: performance.now() };
+    this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0, yaw: 0, pitch: 0 };
+    this.surface.setPointerCapture?.(event.pointerId);
+    this.surface.toggleAttribute("data-dragging", true);
+    // No text selected, nothing dragged out with the mouse
+    if (event.pointerType === "mouse") event.preventDefault();
+    this.redraw = true;
+    return true;
+  }
+
+  /** The sphere in hand follows the pointer: across turns it, up and down tips it */
+  dragTo(event) {
+    const { drag } = this;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    drag.moved += Math.hypot(dx, dy);
+    if (drag.moved > DRAG.slop) this.dragged = true;
+    const perPixel = this.turnPerPixel();
+    drag.yaw += dx * perPixel;
+    drag.pitch = MathUtils.clamp(drag.pitch + dy * perPixel, -DRAG.tilt, DRAG.tilt);
+    this.redraw = true;
+  }
+
+  /** Let go: the sphere coasts on into its own turn and rights itself (bricks.update) */
+  letGo() {
+    this.drag = null;
+    this.surface.toggleAttribute("data-dragging", false);
+    this.redraw = true;
+  }
+
+  /**
+   * The half a tap just now landed on — what a tap shows, as the sphere turns and its halves don't
+   * stay under their buttons — or null (a drag, or a click with no press, from a keyboard or a screen reader)
+   */
+  tappedHalf() {
+    return !this.dragged && performance.now() - this.press.at < 1000 ? this.press.half : null;
+  }
+
+  /** The turn for a pixel of drag: as fast as the sphere's face would keep up with the pointer, × DRAG.gain */
+  turnPerPixel() {
+    const distance = this.camera.position.distanceTo(STAGE.center);
+    const tall = (2 * distance * Math.tan(MathUtils.degToRad(this.camera.fov / 2))) / this.camera.zoom;
+    const radius = (this.bricks.sphereRadius / tall) * this.host.clientHeight;
+    return DRAG.gain / Math.max(1, radius);
+  }
+
   resize() {
     const width = Math.max(1, this.host.clientWidth);
     const height = Math.max(1, this.host.clientHeight);
@@ -261,35 +416,72 @@ class BrickWorld {
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, this.pixelCap ?? cap);
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(width, height, false);
-    this.post.setSize(Math.round(width * this.pixelRatio), Math.round(height * this.pixelRatio));
+    this.buffer.set(Math.round(width * this.pixelRatio), Math.round(height * this.pixelRatio));
+    this.post.setSize(this.buffer.x, this.buffer.y);
     const aspect = width / height;
     // Igloo's framing on narrow screens: wider, so the gate still fits
-    const zoom = Math.min(1, aspect * 1.25);
-    for (const camera of [this.camera, this.restCamera]) {
-      camera.aspect = aspect;
-      camera.zoom = zoom;
-      camera.updateProjectionMatrix();
-    }
+    this.camera.aspect = aspect;
+    this.camera.zoom = Math.min(1, aspect * 1.25);
+    this.camera.updateProjectionMatrix();
     this.aspect = aspect;
     this.redraw = true;
   }
 
-  /** Everything's in: fade up and come down from the sky — unless the page opened further down */
+  /**
+   * Everything's in: the intro plays — unless the page opened further down, or with reduced motion.
+   * Unseen under the hero's black (HeroStage), it waits for the scene's shaders, compiled ahead —
+   * side by side, off the page's thread, where the browser can (KHR_parallel_shader_compile) — and
+   * then for a couple of frames (WARMUP)
+   */
   start() {
-    this.started = true;
     const atTop = this.progress < 0.01;
-    this.arrival = this.still || !atTop ? 1 : 0;
-    this.redraw = true;
-    gsap.to(this.post.uniforms.uFade, { value: 1, duration: this.still ? 0 : 1.2, ease: "power2.out" });
-    if (this.arrival === 0) {
-      gsap.to(this, { arrival: 1, duration: ARRIVE.duration, ease: "power3.out", delay: 0.1 });
+    this.bricks.uniforms.tTriangles.value = this.intro.textures.triangles;
+    const run = () => {
+      this.started = true;
+      this.shown = this.progress;
+      this.redraw = true;
+    };
+    if (this.still || !atTop) {
+      liftCurtain(0);
+      run();
+      this.intro.skip();
+      this.onReady?.();
+      return;
     }
+    // Compiled as they'll be drawn: into a linear half-float target (the finish's), not the canvas —
+    // else they're compiled again, on the spot, for it. Meanwhile the page's other worlds finish
+    // warming up behind the cover (What we do's engine: cover.js), so none of it stalls the intro
+    const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+    this.renderer.setRenderTarget(target);
+    const compiled = Promise.all([
+      this.renderer.compileAsync(this.scene, this.camera),
+      this.renderer.compileAsync(this.universe.scene, this.universe.camera),
+    ]);
+    this.renderer.setRenderTarget(null);
+    Promise.all([compiled, liftCurtain()])
+      .catch(() => {})
+      .then(() => {
+        target.dispose();
+        if (this.disposed) return;
+        run();
+        // The intro plays without multisampling (back once it's over: onEnd) — the warm-up sets it up
+        this.post.setMultisample(false);
+        this.warmup = WARMUP;
+      });
+  }
+
+  /** The warm-up drawn: the intro starts (or, the page scrolled meanwhile, jumps to its end) and the black lifts */
+  begin() {
+    if (this.progress > 0.01) this.intro.skip();
+    else this.intro.play();
     this.onReady?.();
   }
 
   setProgress(progress) {
     this.progress = MathUtils.clamp(progress, 0, 1);
     this.redraw = true;
+    // Scrolled into the story while the intro plays: it plays out quickly
+    if (this.started && this.progress > 0.01) this.intro.hurry();
   }
 
   /** Keyboard focus on one of the sphere's halves shows it as the pointer would */
@@ -298,7 +490,7 @@ class BrickWorld {
     this.redraw = true;
   }
 
-  /** The camera for a point of the story: the path, the arrival, the look around */
+  /** The camera for a point of the story: the path, the intro, the look around */
   placeCamera(progress, frames) {
     let i = 0;
     while (i < PATH.length - 2 && progress > PATH[i + 1].at) i++;
@@ -307,18 +499,18 @@ class BrickWorld {
     const t = smooth(0, 1, (progress - a.at) / (b.at - a.at));
     const position = _v.lerpVectors(a.position, b.position, t);
     const target = _v2.lerpVectors(a.target, b.target, t);
-    let fov = MathUtils.lerp(a.fov, b.fov, t);
+    const fov = MathUtils.lerp(a.fov, b.fov, t);
 
-    // Arriving: from up in the sky onto the gate
-    if (this.arrival < 1) {
-      const e = this.arrival;
-      position.lerpVectors(ARRIVE.position, position.clone(), e);
-      target.lerpVectors(ARRIVE.target, target.clone(), e);
-      fov += (1 - e) * 4;
+    // The intro: from high over the gate down to the view (IglooScene's introWeight)
+    const { weight, touch } = this.intro.state;
+    if (weight < 1) {
+      position.lerpVectors(INTRO_VIEW.position, position.clone(), weight);
+      target.lerpVectors(INTRO_VIEW.target, target.clone(), weight);
     }
 
-    // The look around, on the gate only: the mouse turns the view; it settles back when the mouse rests
-    const rest = this.still ? 0 : 1 - smooth(0.01, 0.08, progress);
+    // The look around, on the gate only — let in by the intro (the clone's touchAmount): the mouse
+    // turns the view; it settles back when the mouse rests
+    const rest = this.still ? 0 : (1 - smooth(0.01, 0.08, progress)) * touch;
     const active = this.pointer.inside && this.time - this.pointer.moved < LOOK.idle && rest > 0;
     const aimYaw = active ? this.pointer.ndc.x * MathUtils.degToRad(LOOK.yaw) : 0;
     const aimPitch = active ? this.pointer.ndc.y * MathUtils.degToRad(LOOK.pitch) : 0;
@@ -334,13 +526,9 @@ class BrickWorld {
     this.camera.updateProjectionMatrix();
     this.camera.lookAt(target);
     this.camera.updateMatrixWorld();
-
-    this.restCamera.position.copy(VIEW.position);
-    this.restCamera.lookAt(VIEW.target);
-    this.restCamera.updateMatrixWorld();
   }
 
-  /** The gate's hover: where the pointer meets the gate's plane, and how strongly it lifts */
+  /** The gate's hover: where the pointer meets the gate's plane, and how strongly it pushes */
   gatePointer() {
     const { pointer } = this;
     const touching = this.time < pointer.touchUntil;
@@ -351,45 +539,62 @@ class BrickWorld {
     return { x: hit.x, y: hit.y, strength: touching ? smooth(0, 0.2, pointer.touchUntil - this.time) : 1 };
   }
 
-  /** The sphere's hover, once it's whole: which half the pointer is over (or keyboard focus) */
+  /** The sphere's hover, once it's whole and not in hand: which half the pointer is over (or keyboard focus) */
   updateHover() {
     let half = null;
-    if (this.shown >= STORY.one && this.pointer.inside) {
+    const whole = this.story >= STORY.one && !this.drag;
+    if (whole && this.pointer.inside) {
       this.raycaster.setFromCamera(this.pointer.ndc, this.camera);
       half = this.bricks.pickHalf(this.raycaster.ray);
     }
-    half = half ?? (this.shown >= STORY.one ? this.focusHalf : null);
+    half = half ?? (whole ? this.focusHalf : null);
     if (half !== this.hoverHalf) {
       this.hoverHalf = half;
       this.onHover?.(half);
     }
   }
 
-  /** Lights, fog and the post for how much of the planet is still there */
+  /** Lights, fog and the post for how much of the planet is still there — and how far the intro's got */
   updateWorld(progress) {
+    const intro = this.intro.state;
     const world = 1 - smooth(WORLD.fade[0], WORLD.fade[1], progress);
     const sink = -WORLD.sink * smooth(WORLD.fade[0] - 0.02, WORLD.fade[1], progress) ** 1.5;
     if (this.terrain) {
-      this.terrain.uniforms.uWorld.value = world;
+      const { uniforms } = this.terrain;
+      uniforms.uWorld.value = world;
+      uniforms.uTime.value = this.time;
+      uniforms.uIntro.value = intro.wave;
+      uniforms.uIntro2.value = intro.wave2;
+      uniforms.uIntroNear.value = intro.near;
+      uniforms.uIntroFar.value = intro.far;
       this.terrain.meshes.forEach((mesh) => {
         mesh.position.y = sink;
         mesh.visible = world > 0.001;
       });
       this.terrain.material.depthWrite = world > 0.99;
     }
-    this.crystals.uniforms.uWorld.value = world;
+    // The crystals stand on the gate's ground: they come in with it (drawn all along, unseen till
+    // then — so their glass isn't first compiled mid-intro, a hitch)
+    const ground = world * intro.near;
+    this.crystals.uniforms.uWorld.value = ground;
     this.crystals.uniforms.uTime.value = this.time;
     this.crystals.mesh.position.y = sink;
     this.crystals.mesh.visible = world > 0.001;
-    this.crystals.lights.forEach((light) => (light.intensity = light.userData.strength * world));
+    // Their light on the land dies away as the gate comes apart (low in the crystals, it's a hot
+    // spot on the ground that only they hide — and the camera rises above them)
+    const glow = ground * (1 - smooth(STORY.lift[0], STORY.lift[0] + 0.12, progress));
+    this.crystals.lights.forEach((light) => (light.intensity = light.userData.strength * glow));
 
     const { lights } = this;
     for (const name of ["moon", "skyFill", "slopeFill", "night"])
       lights[name].intensity = lights[name].userData.strength * world;
-    for (const name of ["key", "rim", "under"]) lights[name].intensity = lights[name].userData.strength * (1 - world);
+    this.bricks.uniforms.uWorld.value = world;
     this.bricks.uniforms.uStudio.value = 1 - world;
+    this.bricks.uniforms.uIntroMaterialize.value = intro.materialize;
 
     this.post.uniforms.uWorld.value = world;
+    this.post.uniforms.uFade.value = intro.fade;
+    this.post.uniforms.uBloom.value = BLOOM.intensity * intro.bloom;
     this.world = world;
   }
 
@@ -406,53 +611,156 @@ class BrickWorld {
   }
 
   tick(_time, deltaTime) {
+    // While the planet fills the screen — or the hero's black, till it's in — the page's backdrop
+    // behind it rests (cover.js)
+    setCovering(this, this.visible && (!this.started || this.world >= 0.999));
     if (!this.started || !this.visible) return;
+    // Its stage leaving the screen (it only does once the story's told), What we do coming up under
+    // it: its last frame held — little in it moves by then, and the engine coming in needs the GPU —
+    // unless the sphere's in hand or something asks for a frame. Back in full, it carries on
+    if (!this.inFull && !this.drag && !this.redraw) return;
     const seconds = Math.min(deltaTime, 100) / 1000;
     this.time += seconds;
     const frames = seconds * 60;
 
-    // With reduced motion: a still for each part of the story, drawn when it changes
-    let progress = this.progress;
+    // The story eases after the scroll — holding still a while, the halves apart, as the key points
+    // come up (hero-story.js). With reduced motion: a still for each part of the story, drawn when
+    // it changes (the points come and go all the same)
+    let scroll = this.progress;
+    if (!this.still && Math.abs(scroll - this.shown) > 1e-4) scroll = lerpFPS(this.shown, scroll, FOLLOW, frames);
+    this.shown = scroll;
+    let { story, held } = storyAt(scroll);
+    const pointsChanged = this.updatePoints(held);
     if (this.still) {
-      progress = STILLS.find((still) => this.progress < still.below).progress;
-      if (!this.redraw && progress === this.shown) return;
+      story = STILLS.find((still) => story < still.below).progress;
+      if (!this.redraw && story === this.story) {
+        if (pointsChanged) this.reportPoints();
+        return;
+      }
     }
-    this.shown = progress;
+    this.story = story;
     this.redraw = false;
+    const progress = story;
 
     this.placeCamera(progress, this.still ? 60 : frames);
     this.updateWorld(progress);
     this.updateHover();
-    this.bricks.update({
+    // The sphere in hand: the turn since the last frame (taken), and the tip
+    const drag = this.drag && { yaw: this.drag.yaw, pitch: this.drag.pitch };
+    if (this.drag) this.drag.yaw = 0;
+    const { active: pushing, anchors } = this.bricks.update({
       progress,
       time: this.time,
       frames: this.still ? 60 : frames,
       pointer: this.gatePointer(),
       hoverHalf: this.hoverHalf,
+      drag,
       still: this.still,
       // On narrow screens the two clusters come in, so both stay in view
       spread: MathUtils.clamp(this.aspect / 1.25, 0.45, 1),
+      intro: this.intro.state.breath,
+      lit: this.pointsShown,
+      camera: this.camera,
+      viewport: this.buffer,
+      pixelRatio: this.pixelRatio,
+    });
+    this.anchors = anchors;
+    // While the story holds (and as a point comes or goes), where the points' bricks are for the page
+    if (pointsChanged || (held > 0 && held < 1)) this.reportPoints();
+    this.intro.update({ time: this.time, height: this.buffer.y });
+    // The planet's sound: its wind while it's there, the bricks' hum while the pointer pushes them
+    siteSound.setLevel("wind", this.world);
+    siteSound.setLevel("hum", pushing ? this.world : 0);
+    this.universe.update({
+      camera: this.camera,
+      time: this.time,
+      pixelRatio: this.pixelRatio,
+      width: this.buffer.x,
+      height: this.buffer.y,
+      // The stars fade up with the intro (the clone's sky, from its flat colour)
+      opacity: this.world * this.intro.state.sky,
     });
 
-    const tan = (camera) => {
-      const y = Math.tan(MathUtils.degToRad(camera.fov) / 2) / camera.zoom;
-      return new Vector2(y * camera.aspect, y);
-    };
-    this.sky.update({
-      quaternion: this.camera.getWorldQuaternion(_q),
-      restQuaternion: this.restCamera.getWorldQuaternion(new Quaternion()),
-      tan: tan(this.camera),
-      restTan: tan(this.restCamera),
-      pixelRatio: this.pixelRatio,
-      time: this.time,
-      opacity: this.world,
-    });
     this.post.uniforms.uTime.value = this.time;
     this.post.render({
-      drawSky: () => this.renderer.render(this.sky.scene, this.sky.camera),
+      drawSky: () => this.renderer.render(this.universe.scene, this.universe.camera),
       drawScene: () => this.renderer.render(this.scene, this.camera),
     });
-    if (!this.still) this.adapt(deltaTime);
+    // Warming up, the frames' times don't count towards the pixel ratio (the long one would lower it)
+    if (this.warmup > 0) {
+      this.warmup -= 1;
+      if (this.warmup === 0) this.begin();
+    } else if (!this.still) {
+      this.adapt(deltaTime);
+    }
+  }
+
+  /**
+   * The key points for `held` (0–1 through the story's hold): when the step changes, its points
+   * come up one after another (POINTS) — after the last step's have gone — and the others go; each
+   * blips as it comes. True if any came or went.
+   */
+  updatePoints(held) {
+    const { points } = this;
+    if (!points.length) return false;
+    const step = pointsStepAt(held, this.steps);
+    if (step !== this.pointStep) {
+      const showing = this.pointsShown.some(Boolean);
+      const from = this.time + (showing && !this.still ? POINTS.gap : 0);
+      let k = 0;
+      points.forEach((point, index) => {
+        this.pointsAt[index] = point.step === step ? from + (this.still ? 0 : k++ * POINTS.stagger) : Infinity;
+      });
+      this.pointStep = step;
+    }
+    let changed = false;
+    points.forEach((_, index) => {
+      const shown = this.time >= this.pointsAt[index];
+      if (shown === this.pointsShown[index]) return;
+      this.pointsShown[index] = shown;
+      changed = true;
+      if (shown) siteSound.play("point");
+    });
+    return changed;
+  }
+
+  /**
+   * Where the key points' bricks are on the stage (css px: their outer faces), where each half's
+   * labels begin (`edge`: a column clear of its side of the sphere) and which show — to the page
+   */
+  reportPoints() {
+    if (!this.onPoints || !this.anchors) return;
+    const width = this.host.clientWidth;
+    const height = this.host.clientHeight;
+    const toScreenX = (v) => ((v.project(this.camera).x + 1) / 2) * width;
+    _right.setFromMatrixColumn(this.camera.matrixWorld, 0);
+    const edges = {};
+    for (const [name, side] of [
+      ["design", -1],
+      ["development", 1],
+    ]) {
+      this.bricks.halfCentre(name, _v);
+      _v2.copy(_v).addScaledVector(_right, this.bricks.sphereRadius);
+      const centre = toScreenX(_v);
+      const radius = Math.abs(toScreenX(_v2) - centre);
+      edges[name] = centre + side * radius * POINTS.clear;
+    }
+    this.points.forEach((point, index) => {
+      const at = this.screenPoints[index];
+      _v.copy(this.anchors[index]).project(this.camera);
+      at.x = ((_v.x + 1) / 2) * width;
+      at.y = ((1 - _v.y) / 2) * height;
+      at.edge = edges[point.half];
+      at.shown = this.pointsShown[index];
+    });
+    this.onPoints(this.screenPoints);
+  }
+
+  /** Off screen or gone: the planet's wind and the bricks' hum fall silent */
+  quiet() {
+    siteSound.setLevel("wind", 0);
+    siteSound.setLevel("hum", 0);
+    setCovering(this, false);
   }
 
   dispose() {
@@ -460,16 +768,23 @@ class BrickWorld {
     this.abort.abort();
     this.motion.revert();
     gsap.ticker.remove(this.tick);
-    gsap.killTweensOf([this, this.post.uniforms.uFade]);
+    this.intro.dispose();
     this.surface.removeEventListener("pointermove", this.onPointerMove);
     this.surface.removeEventListener("pointerleave", this.onPointerLeave);
     this.surface.removeEventListener("pointerdown", this.onPointerDown);
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      this.surface.removeEventListener(type, this.onPointerUp);
+    }
+    this.surface.removeAttribute("data-dragging");
     this.resizeObserver.disconnect();
     this.intersectionObserver.disconnect();
+    this.quiet();
     this.bricks.dispose();
     this.crystals.dispose();
+    this.environment.dispose();
     this.terrain?.dispose();
-    this.sky.dispose();
+    this.universe.dispose();
+    this.wind.dispose();
     this.post.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

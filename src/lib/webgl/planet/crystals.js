@@ -1,4 +1,19 @@
-import { BufferAttribute, BufferGeometry, Euler, Mesh, PointLight, ShaderMaterial, Vector3 } from "three";
+import {
+  BackSide,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  Euler,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
+  PMREMGenerator,
+  PointLight,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  Vector3,
+} from "three";
 import { seededRandom } from "@/lib/webgl/noise";
 
 /*
@@ -6,6 +21,10 @@ import { seededRandom } from "@/lib/webgl/noise";
  * pointed tips, tilted every way, deep blue glass lit from inside near the ground — each cluster
  * with a blue light of its own that glows on the piers and the dust around it. About's lake has
  * two clusters of its own on its far bank (lake2.py).
+ *
+ * The Home hero's are polished (`glass`): the brand's blue, clear-coated and reflective — the
+ * night sky's lights in their facets (createCrystalEnvironment) and the moon glinting off them —
+ * and still lit from inside near the ground.
  */
 
 /** Clusters: where (x, z in front of the gate), how big, how many crystals — the hero script's three */
@@ -81,8 +100,101 @@ function crystalGeometry(random, clusters, ground) {
   return geometry;
 }
 
-/** The crystals and their lights. `ground(x, y)` (y is −z) puts each cluster on the land */
-export function createCrystals({ ground, clusters = CLUSTERS, moon = MOON, light = {}, seed = 9 }) {
+/**
+ * What polished crystals reflect (a PMREM environment): the night — black overhead, a deep blue
+ * glow round the horizon — the moon behind the gate, and a pale band of the Milky Way — `size` texels
+ * a face (the hero's 256; smaller is quicker to make). Returns { texture, dispose }.
+ */
+export function createCrystalEnvironment(renderer) {
+  const scene = new Scene();
+  const sky = new Mesh(
+    new SphereGeometry(10, 32, 16),
+    new ShaderMaterial({
+      side: BackSide,
+      vertexShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() {
+          float horizon = exp(-abs(vDir.y) * 5.0);
+          float band = exp(-pow(dot(vDir, normalize(vec3(0.62, -0.5, 0.6))), 2.0) * 30.0);
+          vec3 color = vec3(0.0, 0.012, 0.09) * horizon * 3.0 + vec3(0.25, 0.3, 0.55) * band * 0.6;
+          gl_FragColor = vec4(color, 1.0);
+        }
+      `,
+    }),
+  );
+  const moon = new Mesh(new SphereGeometry(0.7, 16, 8), new MeshBasicMaterial({ color: new Color(6, 6.6, 8) }));
+  moon.position.copy(MOON).multiplyScalar(8);
+  const glow = new Mesh(new SphereGeometry(1.6, 16, 8), new MeshBasicMaterial({ color: new Color(0.6, 0.75, 1.6) }));
+  glow.position.set(-6, 1.5, 5);
+  scene.add(sky, moon, glow);
+  const pmrem = new PMREMGenerator(renderer);
+  const target = pmrem.fromScene(scene, 0.02, 0.1, 100);
+  pmrem.dispose();
+  scene.traverse((object) => {
+    object.geometry?.dispose();
+    object.material?.dispose();
+  });
+  return { texture: target.texture, dispose: () => target.dispose() };
+}
+
+/** A polished crystal's look: its colour (sRGB, the brand's blue), how much of the sky it reflects, its inner light */
+const GLASS = { metalness: 0.3, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, reflect: 2.4, glow: 0.9 };
+
+/**
+ * Polished crystals (MeshPhysicalMaterial): `color` (sRGB 0–1), the night in their facets
+ * (`envMap`), the moon's glint — each facet flat, its normal worked out once on the CPU (a sliver
+ * of a facet gets an upright one rather than none: a NaN would spread through the bloom) — and
+ * their inner light, strongest at the foot (aHeight)
+ */
+function createGlassMaterial(geometry, { color, envMap }, uniforms) {
+  geometry.computeVertexNormals();
+  const normal = geometry.attributes.normal;
+  for (let i = 0; i < normal.count; i++) {
+    if (Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) < 1e-6) normal.setXYZ(i, 0, 1, 0);
+  }
+  const tint = new Color().setRGB(...color, "srgb");
+  const material = new MeshPhysicalMaterial({
+    color: tint,
+    metalness: GLASS.metalness,
+    roughness: GLASS.roughness,
+    clearcoat: GLASS.clearcoat,
+    clearcoatRoughness: GLASS.clearcoatRoughness,
+    envMap,
+    envMapIntensity: GLASS.reflect,
+    emissive: tint,
+    emissiveIntensity: GLASS.glow,
+    transparent: true,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uWorld = uniforms.uWorld;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float aHeight;\nvarying float vCrystalHeight;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCrystalHeight = aHeight;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float uWorld;\nvarying float vCrystalHeight;")
+      .replace(
+        "#include <emissivemap_fragment>",
+        /* glsl */ `#include <emissivemap_fragment>
+        // Lit from inside, near the ground
+        totalEmissiveRadiance *= 0.25 + 1.6 * pow(max(1.0 - vCrystalHeight, 0.0), 2.0);`,
+      )
+      .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a *= uWorld;");
+  };
+  return material;
+}
+
+/**
+ * The crystals and their lights. `ground(x, y)` (y is −z) puts each cluster on the land; `glass`
+ * ({ color, envMap }) polishes them (the Home hero's)
+ */
+export function createCrystals({ ground, clusters = CLUSTERS, moon = MOON, light = {}, seed = 9, glass = null }) {
   const random = seededRandom(seed);
   const geometry = crystalGeometry(random, clusters, ground);
   const uniforms = {
@@ -90,7 +202,34 @@ export function createCrystals({ ground, clusters = CLUSTERS, moon = MOON, light
     uMoon: { value: moon.clone().normalize() },
     uTime: { value: 0 },
   };
-  const material = new ShaderMaterial({
+  const material = glass ? createGlassMaterial(geometry, glass, uniforms) : createQuartzMaterial(uniforms);
+  const mesh = new Mesh(geometry, material);
+
+  // Each cluster's light, low inside it
+  const settings = { ...CRYSTAL_LIGHT, ...light };
+  const lights = clusters.map((cluster) => {
+    const core = new PointLight(0xffffff, 0, settings.distance * cluster.size, 2);
+    core.color.setRGB(...settings.color);
+    core.userData.strength = settings.intensity * cluster.size;
+    core.position.set(cluster.x, ground(cluster.x, -cluster.z) + settings.lift * cluster.size + 0.05, cluster.z);
+    return core;
+  });
+
+  return {
+    mesh,
+    lights,
+    uniforms,
+    clusters: clusters.map((cluster, index) => ({ ...cluster, light: lights[index] })),
+    dispose() {
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}
+
+/** The quartz: deep blue glass, each facet flat, lit from inside near the ground, the moon glinting */
+function createQuartzMaterial(uniforms) {
+  return new ShaderMaterial({
     uniforms,
     transparent: true,
     vertexShader: /* glsl */ `
@@ -137,25 +276,4 @@ export function createCrystals({ ground, clusters = CLUSTERS, moon = MOON, light
       }
     `,
   });
-  const mesh = new Mesh(geometry, material);
-
-  // Each cluster's light, low inside it
-  const settings = { ...CRYSTAL_LIGHT, ...light };
-  const lights = clusters.map((cluster) => {
-    const core = new PointLight(0xffffff, 0, settings.distance * cluster.size, 2);
-    core.color.setRGB(...settings.color);
-    core.userData.strength = settings.intensity * cluster.size;
-    core.position.set(cluster.x, ground(cluster.x, -cluster.z) + settings.lift * cluster.size + 0.05, cluster.z);
-    return core;
-  });
-
-  return {
-    mesh,
-    lights,
-    uniforms,
-    dispose() {
-      geometry.dispose();
-      material.dispose();
-    },
-  };
 }

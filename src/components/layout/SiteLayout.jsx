@@ -1,8 +1,9 @@
 import Footer from "@/components/layout/Footer";
 import Header from "@/components/layout/Header";
 import Providers from "@/components/providers/Providers";
+import SoundToggle from "@/components/ui/SoundToggle";
 
-/** The frame around every page: providers, skip link, header, main and footer */
+/** The frame around every page: providers, skip link, header, main, footer and the sound toggle */
 export default function SiteLayout({ children }) {
   return (
     <Providers>
@@ -15,6 +16,7 @@ export default function SiteLayout({ children }) {
       <Header />
       <main id="main">{children}</main>
       <Footer />
+      <SoundToggle />
     </Providers>
   );
 }

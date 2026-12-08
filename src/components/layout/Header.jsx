@@ -11,12 +11,20 @@ import PixelIcon from "@/components/ui/PixelIcon";
 import { navigation, siteConfig } from "@/config/site";
 import { loadCal, openCal as openCalPopup } from "@/lib/cal";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { chromeHeld, onChromeIn } from "@/utils/chrome";
 import { cn } from "@/utils/cn";
 import { prefersReducedMotion } from "@/utils/motion";
 import { isActivePath } from "@/utils/url";
 
 /** Menu links wait this long (ms) for the menu to fold away before the page changes */
 const CLOSE_DELAY = 500;
+
+/**
+ * The bar dropping in: from `from` above the screen, `delay` s after the page opens — or, where a
+ * page's intro holds the chrome back (waiting meanwhile at `held` opacity: unseen, but drawn),
+ * `afterSound` s after it lets it in, as the sound toggle shows (SoundToggle) — over `duration` s
+ */
+const DROP = { from: "-6rem", delay: 1, held: 0.01, afterSound: 0.4, duration: 0.5, ease: "power2.inOut" };
 
 /** The pixel icon that slides in beside a link on hover, and stays beside the current page's */
 const LINK_ICON =
@@ -126,16 +134,38 @@ export default function Header() {
   const lastPath = useRef(pathname);
   const { pitchDeck, calLink } = siteConfig.menuActions;
 
-  // The bar drops in a moment after the page opens (globals.css holds it above the screen till then)
+  // The bar drops in a moment after the page opens — or, on a page with an intro of its own (the
+  // Home hero), once that lets the site's chrome in, just after the sound toggle shows
+  // (src/utils/chrome.js). globals.css keeps it out of sight till its script takes over; with
+  // reduced motion it simply appears
   useGSAP(
-    () => {
+    (context, contextSafe) => {
       const bar = barRef.current;
-      const mm = gsap.matchMedia();
-      mm.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.fromTo(bar, { y: "-6rem" }, { y: 0, delay: 1, duration: 0.5, ease: "power2.inOut" });
-      });
+      const calm = prefersReducedMotion();
+      const held = chromeHeld();
+      // Held for the page's intro: in its place but unseen and out of reach — yet still drawn, so its
+      // frosted glass is made now, under the hero's black, rather than as it drops in over the moving
+      // 3D (making it costs whole frames)
+      if (held) {
+        gsap.set(bar, { opacity: DROP.held, pointerEvents: "none" });
+        bar.inert = true;
+      } else if (!calm) {
+        gsap.set(bar, { y: DROP.from });
+      }
       bar.setAttribute("data-animated", "");
-      return () => mm.revert();
+      return onChromeIn(
+        contextSafe(() => {
+          bar.inert = false;
+          if (held && calm) gsap.set(bar, { opacity: 1, pointerEvents: "" });
+          else if (held)
+            gsap.fromTo(
+              bar,
+              { y: DROP.from, opacity: 1, pointerEvents: "" },
+              { y: 0, delay: DROP.afterSound, duration: DROP.duration, ease: DROP.ease },
+            );
+          else if (!calm) gsap.to(bar, { y: 0, delay: DROP.delay, duration: DROP.duration, ease: DROP.ease });
+        }),
+      );
     },
     { scope: headerRef },
   );

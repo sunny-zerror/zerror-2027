@@ -87,10 +87,17 @@ const glslAgX = /* glsl */ `
   }
 `;
 
-export function createPost(renderer, { small = false, host, grade = false } = {}) {
+/**
+ * `seeThrough` (Home's hero): no night of its own — the scene and the sky come out over a
+ * transparent canvas (premultiplied), the sky fading with the planet, so the page's fixed backdrop
+ * is the night wherever the scene leaves it clear; it fades in (uFade) out of black rather than
+ * out of that backdrop. The canvas needs `alpha: true`.
+ */
+export function createPost(renderer, { small = false, host, grade = false, seeThrough = false } = {}) {
   const colours = nightColours(host);
   const size = new Vector2();
-  const sceneTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: small ? 2 : 4 });
+  const samples = small ? 2 : 4;
+  const sceneTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples });
   const skyTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   const brightTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   // The night gradient is soft all over: drawn at half the resolution (as ParticleVolume draws it) and stretched
@@ -170,7 +177,7 @@ export function createPost(renderer, { small = false, host, grade = false } = {}
   };
   const final = new ShaderMaterial({
     uniforms,
-    defines: grade ? { NIGHT_GRADE: "" } : {},
+    defines: { ...(grade && { NIGHT_GRADE: "" }), ...(seeThrough && { SEE_THROUGH: "" }) },
     vertexShader: passVertexShader,
     fragmentShader: /* glsl */ `
       uniform sampler2D tScene;
@@ -202,24 +209,70 @@ export function createPost(renderer, { small = false, host, grade = false } = {}
         vec4 scene = texture2D(tScene, vUv);
         vec3 color = agx((scene.rgb + texture2D(tBloom, vUv).rgb * uBloom) * uExposure);
 
-        // Under the scene: the sky, or — the planet gone — the drifting night of the expertise pages
-        color += mix(texture2D(tNight, vUv).rgb, texture2D(tSky, vUv).rgb, uWorld) * (1.0 - scene.a);
+        #ifdef SEE_THROUGH
+          // Under the scene: the sky while the planet's there — then clear, for the page's backdrop.
+          // Covered as far as the scene, the sky or the glow reach
+          color += texture2D(tSky, vUv).rgb * uWorld * (1.0 - scene.a);
+          float cover = scene.a + uWorld * (1.0 - scene.a);
+          float alpha = clamp(max(cover, max(color.r, max(color.g, color.b))), 0.0, 1.0);
+        #else
+          // Under the scene: the sky, or — the planet gone — the drifting night of the expertise pages
+          color += mix(texture2D(tNight, vUv).rgb, texture2D(tSky, vUv).rgb, uWorld) * (1.0 - scene.a);
+          float alpha = 1.0;
+        #endif
 
-        // Vignette, then into sRGB with a fine moving grain (less in the highlights), and the fade in
+        // Vignette, then into sRGB (of the colour itself, not its share of the cover) with a fine
+        // moving grain (less in the highlights), and the fade in
         vec2 r = (vUv - 0.5) * 2.0;
         color *= 1.0 - uVignette * pow(clamp(length(r) / 1.414, 0.0, 1.0), 2.2);
-        vec3 display = toSRGB(color);
+        vec3 display = toSRGB(color / max(alpha, 1e-4));
         #ifdef NIGHT_GRADE
           display = nightGrade(display);
         #endif
         float grain = hash(gl_FragCoord.xy + fract(uTime * 0.37) * 911.0) - 0.5;
         display += grain * uGrain * (1.0 - 0.6 * dot(display, vec3(0.333)));
-        gl_FragColor = vec4(display * uFade, 1.0);
+        #ifdef SEE_THROUGH
+          // Fading in out of black: it covers as much of the page's backdrop as it will once in
+          gl_FragColor = vec4(display * alpha * uFade, alpha);
+        #else
+          gl_FragColor = vec4(display * alpha * uFade, alpha * uFade);
+        #endif
       }
     `,
     depthTest: false,
     depthWrite: false,
   });
+
+  /**
+   * Multisampling on or off: on a laptop's GPU a multisampled half-float scene is the dearest part of
+   * a frame (Home's hero turns it off while its intro plays, every edge moving and glowing anyway)
+   */
+  function setMultisample(on) {
+    const wanted = on ? samples : 0;
+    if (sceneTarget.samples === wanted) return;
+    sceneTarget.samples = wanted;
+    // Made again, so, the next time it's drawn into
+    sceneTarget.dispose();
+  }
+
+  /**
+   * The passes it draws now, compiled ahead — each as it's drawn: into a linear half-float target, the
+   * finish onto the page — side by side where the browser can. Resolves once they're ready to draw
+   */
+  function compile() {
+    const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+    const passes = [bright, blur.downsamplingMaterial, blur.upsamplingMaterial];
+    if (!seeThrough && uniforms.uWorld.value < 0.999) passes.push(night);
+    const ready = passes.map((material) => {
+      quad.material = material;
+      renderer.setRenderTarget(target);
+      return renderer.compileAsync(scene, camera);
+    });
+    quad.material = final;
+    renderer.setRenderTarget(null);
+    ready.push(renderer.compileAsync(scene, camera));
+    return Promise.all(ready).finally(() => target.dispose());
+  }
 
   function setSize(width, height) {
     size.set(width, height);
@@ -241,7 +294,7 @@ export function createPost(renderer, { small = false, host, grade = false } = {}
     drawScene();
 
     // The night under the sphere, only once the planet has started to fall away
-    if (uniforms.uWorld.value < 0.999) {
+    if (!seeThrough && uniforms.uWorld.value < 0.999) {
       night.uniforms.uTime.value = uniforms.uTime.value;
       quad.material = night;
       renderer.setRenderTarget(nightTarget);
@@ -260,7 +313,9 @@ export function createPost(renderer, { small = false, host, grade = false } = {}
 
   return {
     uniforms,
+    compile,
     setSize,
+    setMultisample,
     render,
     dispose() {
       sceneTarget.dispose();
