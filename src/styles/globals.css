@@ -94,7 +94,7 @@
   /* One step of a list read by scrolling, one item at a time (Six things) → h-step, py-step */
   --spacing-step: 40svh;
   /* The Home hero and Why Zerror, one pinned scroll: the screen plus the story's (storyboard: about
-     400vh, 250vh on phones) and its hold while the halves' key points come up (30% more of it,
+     400vh, 250vh on phones) and its hold while the halves' ideas show (30% more of it,
      src/lib/hero-story.js HOLD) → h-hero-story; the sphere's size on screen at the end of it, its halves'
      buttons → size-sphere; its centre, a little above the screen's middle so the statement fits under
      it (brick-world.js: SPHERE_LIFT) → top-sphere-top; and where a half's card sits beside it →
@@ -103,12 +103,34 @@
   --spacing-sphere: min(52svh, 64vw);
   --spacing-sphere-top: calc(50% - min(4.5svh, 5.6vw));
   --spacing-sphere-side: calc(50% + min(26svh, 32vw) + 1rem);
+  /* Home's What we do, laid out as the IGLOO clone's links room: the shape's larger side on screen
+     (HomeWhatWeDo LANDING: 0.48 of the stage's middle five-sixths — on phones particle-volume.js's
+     LAND.phoneWidth 0.55 — and no more than 0.6 of its height); the arrows beside it, as far out
+     and as long as the clone's (0.3 and 0.065 of its units, by a shape 0.474 across) → left-(…),
+     w-service-arrow; and the names at the foot (its LinkTexts and VisitButton, its mobile layout
+     on phones, its laptop one from md): how high their middle sits → bottom-ticker, the frame round
+     the current one → w-ticker-frame h-ticker-frame-height, one name to the next
+     (--spacing-ticker-step), and where they fade — all there within --spacing-ticker-fade of the
+     middle, gone by --spacing-ticker-fade-out. The room held on screen while the scroll goes
+     through the services — a screen of it for each of src/data/homeServices.js's four → h-what-we-do */
+  --spacing-what-we-do: 400svh;
+  --spacing-service-shape: min(45.8vw, 60svh);
+  --spacing-service-arrow-at: calc(var(--spacing-service-shape) * 0.633);
+  --spacing-service-arrow: calc(var(--spacing-service-shape) * 0.137);
+  --spacing-ticker: 7.5rem;
+  --spacing-ticker-frame: 10.7rem;
+  --spacing-ticker-frame-height: 3.43rem;
+  --spacing-ticker-step: 10.7rem;
+  --spacing-ticker-fade: 3.57rem;
+  --spacing-ticker-fade-out: 11.43rem;
   /* Meet Zcom (eCommerce, from md up): the screen held while the cards ride past → h-zcom-track; the
      room before the first card and after the last, so each can reach the middle → px-zcom-lead */
   --spacing-zcom-track: 360svh;
   --spacing-zcom-lead: 45vw;
-  /* About's walk through the planet world, one pinned scroll → h-walk */
-  --spacing-walk: 800svh;
+  /* About's walk through the planet world, one pinned scroll — about a screen of it for each move
+     between stops, about three at the lake while the scroll lights its four values in turn, the last
+     stop held at its end for the cut into the team → h-walk */
+  --spacing-walk: 890svh;
   /* How a month runs on phones: the phone's card, held under the header as the steps scroll up under it → h-phone-card */
   --spacing-phone-card: 45svh;
   /* A new foundation (eCommerce): the cart lands on its platform in this much of the screen, the
@@ -162,7 +184,14 @@
     --spacing-logo: 3.5rem;
     --spacing-step: 33svh;
     --spacing-hero-story: 620svh;
-    --spacing-walk: 1000svh;
+    --spacing-service-shape: min(40vw, 60svh);
+    --spacing-ticker: 4.0625rem;
+    --spacing-ticker-frame: 11.25rem;
+    --spacing-ticker-frame-height: 3.6rem;
+    --spacing-ticker-step: 10.9375rem;
+    --spacing-ticker-fade: 4.375rem;
+    --spacing-ticker-fade-out: 13.125rem;
+    --spacing-walk: 1100svh;
     --spacing-foundation: 88svh;
     --spacing-work-card: 21rem;
     --spacing-work-info: 5rem;
@@ -366,17 +395,96 @@
   }
 
   /*
-   * What we do on Home, playing on its own: the service in view's bar fills over its 5 seconds —
-   * the timer: full, it brings the next (HomeWhatWeDo pauses it with animation-play-state)
+   * What we do's arrows (the IGLOO clone's Arrows): coming on, the line blinks on and off three
+   * times and holds; going off, the same the other way
    */
-  --animate-fill-bar: fill-bar 5s linear both;
+  --animate-blink-in: blink-in 0.2s step-end both;
+  --animate-blink-out: blink-out 0.1s step-end both;
 
-  @keyframes fill-bar {
-    from {
-      scale: 0 1;
+  @keyframes blink-in {
+    0% {
+      opacity: 0;
     }
-    to {
-      scale: 1 1;
+    16.667% {
+      opacity: 1;
+    }
+    33.333% {
+      opacity: 0;
+    }
+    50% {
+      opacity: 1;
+    }
+    66.667% {
+      opacity: 0;
+    }
+    83.333%,
+    100% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes blink-out {
+    0% {
+      opacity: 1;
+    }
+    16.667% {
+      opacity: 0;
+    }
+    33.333% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0;
+    }
+    66.667% {
+      opacity: 1;
+    }
+    83.333%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  /*
+   * The frame round What we do's current name coming on (the clone's VisitButton): over 0.3 s it
+   * jumps sideways three times, flickering, then holds still
+   */
+  --animate-glitch-in: glitch-in 0.3s step-end both;
+
+  @keyframes glitch-in {
+    0% {
+      opacity: 0.85;
+      translate: 0.25rem 0;
+    }
+    11% {
+      opacity: 1;
+    }
+    22% {
+      opacity: 0.72;
+    }
+    33.333% {
+      opacity: 0.9;
+      translate: -0.2rem 0;
+    }
+    44% {
+      opacity: 1;
+    }
+    55% {
+      opacity: 0.75;
+    }
+    66.667% {
+      opacity: 0.95;
+      translate: 0.1rem 0;
+    }
+    80% {
+      opacity: 0.8;
+    }
+    90% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 1;
+      translate: 0 0;
     }
   }
 

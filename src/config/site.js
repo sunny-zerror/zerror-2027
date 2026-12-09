@@ -191,16 +191,7 @@ export const siteRoutes = [
     schemaType: "AboutPage",
     nav: true,
   },
-  {
-    path: "/expertise/software-and-tools",
-    label: "Software and tools",
-    title: "Software and Tools",
-    description: `The software and tools ${siteConfig.name} builds — shaped around how you work.`,
-    priority: 0.7,
-    changeFrequency: "monthly",
-    nav: "What we do",
-  },
-  {
+    {
     path: "/expertise/websites",
     label: "Websites",
     title: "Websites",
@@ -210,7 +201,7 @@ export const siteRoutes = [
     changeFrequency: "monthly",
     nav: "What we do",
   },
-  {
+    {
     path: "/expertise/ecommerce",
     label: "eCommerce",
     title: "eCommerce",
@@ -220,6 +211,16 @@ export const siteRoutes = [
     changeFrequency: "monthly",
     nav: "What we do",
   },
+  {
+    path: "/expertise/software-and-tools",
+    label: "Software and tools",
+    title: "Software and Tools",
+    description: `The software and tools ${siteConfig.name} builds — shaped around how you work.`,
+    priority: 0.7,
+    changeFrequency: "monthly",
+    nav: "What we do",
+  },
+
   {
     path: "/expertise/branding-marketing-and-seo",
     label: "Branding, marketing and SEO",

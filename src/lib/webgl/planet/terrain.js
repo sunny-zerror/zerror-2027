@@ -85,8 +85,11 @@ function duneProfile(f, crest) {
 /**
  * The land's height at a point of the script's ground plane (x, y): y here is −z in the scene.
  * With `dunes`, the low land is the hero's dune field (DUNES) rather than the script's mounds.
+ * Without `fine`, none of the script's finest lumps (its clouds displacement, under 20 cm): a land
+ * seen close and low, through a mesh too coarse for them, leaves them to its bump map — in the mesh
+ * they'd light up as a crumple of facets
  */
-export function createHeight(seed = 5, { dunes = false } = {}) {
+export function createHeight(seed = 5, { dunes = false, fine = true } = {}) {
   const noise = createNoise3D(seed);
   const hash = (i, j, salt) => {
     let h = (i * 374761393 + j * 668265263 + salt * 2147483647) | 0;
@@ -149,7 +152,7 @@ export function createHeight(seed = 5, { dunes = false } = {}) {
     const low = smooth(3.2, 6.5, r);
     const bumps = 0.05 * fbm(noise, x * 1.5, y * 1.5, 8, 0.8, 2, 4);
     // The script's two displace modifiers: clouds (fine lumps) and a cellular pitting
-    const lumps = 0.035 * fbm(noise, x * 5.5, y * 5.5, 12, 0.6, 2, 3);
+    const lumps = fine ? 0.035 * fbm(noise, x * 5.5, y * 5.5, 12, 0.6, 2, 3) : 0;
     const pits = craters(x, y) * (0.35 + 0.65 * smooth(1.2, 2.6, r));
     if (dunes) {
       // Sand: the dunes over a slow swell, smooth where it lies deep; the crown keeps its rock
@@ -415,7 +418,8 @@ const glslGroundIntroColor = /* glsl */ `
  * `uniforms.uWorld` as the scene falls away into the dark. `color` is the ground's (the hero's,
  * tuned to its moonlight, by default). With `dunes` its bump map is the sand's ripples, turned along
  * the wind; with `wind` (the wind's noise texture) sand drifts over it (WIND; `uniforms.uTime`
- * moves it). With `intro` (the IGLOO clone's triangles and mosaic textures) it can play the clone's
+ * moves it). `bump` is its bump map's strength; `veil` ({ color, range: [near, far], amount }) lays the
+ * night's haze over it with distance — the light it scatters towards the eye, the land's own fading. With `intro` (the IGLOO clone's triangles and mosaic textures) it can play the clone's
  * intro (glslGroundIntroReveal; `uniforms.uIntro`, `uIntro2`, `uIntroNear`, `uIntroFar`, all 1 when it's over).
  * Returns null if cancelled.
  */
@@ -427,6 +431,8 @@ export async function createTerrain({
   dunes = false,
   wind = null,
   intro = null,
+  bump = dunes ? 0.5 : 0.7,
+  veil = null,
   small = false,
   signal,
 }) {
@@ -458,13 +464,24 @@ export async function createTerrain({
     roughness: 0.94,
     metalness: 0,
     bumpMap: relief,
-    bumpScale: dunes ? 0.5 : 0.7,
+    bumpScale: bump,
     transparent: true,
   });
-  material.defines = { ...(wind && { DUST_WIND: "" }), ...(intro && { GROUND_INTRO: "" }) };
+  material.defines = {
+    ...(wind && { DUST_WIND: "" }),
+    ...(intro && { GROUND_INTRO: "" }),
+    ...(veil && { LAND_VEIL: "" }),
+  };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWorld = uniforms.uWorld;
     shader.uniforms.uFogRange = { value: uniforms.uFog.value };
+    if (veil) {
+      Object.assign(shader.uniforms, {
+        uVeilColor: { value: new Color(...veil.color) },
+        uVeilRange: { value: new Vector2(...veil.range) },
+        uVeilAmount: { value: veil.amount },
+      });
+    }
     if (intro) {
       Object.assign(shader.uniforms, {
         uIntro: uniforms.uIntro,
@@ -502,6 +519,11 @@ export async function createTerrain({
         /* glsl */ `#include <common>
         uniform float uWorld;
         uniform vec2 uFogRange;
+        #ifdef LAND_VEIL
+          uniform vec3 uVeilColor;
+          uniform vec2 uVeilRange;
+          uniform float uVeilAmount;
+        #endif
         #if defined(DUST_WIND) || defined(GROUND_INTRO)
           varying vec3 vDustPosition;
         #endif
@@ -551,6 +573,11 @@ export async function createTerrain({
         #endif
         #ifdef GROUND_INTRO
           ${glslGroundIntroColor}
+        #endif
+        #ifdef LAND_VEIL
+          // The night's haze between the eye and the land: its scattered light in, the land's own out
+          float veil = uVeilAmount * smoothstep(uVeilRange.x, uVeilRange.y, length(vViewPosition));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, uVeilColor * gl_FragColor.a, veil);
         #endif
         // The haze: far land fades into the sky behind it; then everything with the world
         float haze = smoothstep(uFogRange.x, uFogRange.y, length(vViewPosition));

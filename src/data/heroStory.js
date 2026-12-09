@@ -1,8 +1,8 @@
 /*
  * The Home hero and Why Zerror (one pinned scroll, docs/home-r83-storyboard.md and the Why Zerror
- * slider, figma_frames/new): the hero's lines, the story's three statements (Business Deck p1–2)
- * each with its accent word and the part of the story it shows in (src/lib/hero-story.js), the key
- * points each half's bricks state while the halves hang apart, and what each half of the sphere
+ * slider, figma_frames/new): the hero's lines, the ideas beside each half while the halves hang
+ * apart, the statement under the sphere once they've locked (Business Deck p2) with its accent word
+ * and when it shows (the story's progress, src/lib/hero-story.js), and what each half of the sphere
  * stands for (its hover card).
  */
 
@@ -14,45 +14,30 @@ export const hero = {
 
 export const whyZerror = {
   label: "Why Zerror",
-  steps: [
-    {
-      from: 0.4,
-      to: 0.55,
-      lines: ["Great ideas get lost", "between design and development."],
-      accent: "development.",
-    },
-    {
-      from: 0.55,
-      to: 0.8,
-      lines: ["Few can do both.", "Fewer still do it fast."],
-      accent: "fast.",
-    },
-    {
-      from: 0.8,
-      to: 1.01,
-      lines: ["We built Zerror", "to erase that gap."],
-      accent: "gap.",
-    },
-  ],
+  // Once the locked sphere has risen (brick-world PATH)
+  statement: {
+    from: 0.85,
+    lines: ["We built Zerror", "to erase that gap."],
+    accent: "gap.",
+  },
 };
 
 /**
- * What goes into each half, point by point: as the gate's two halves hang apart, a brick of each
- * half lights up and states one (brick-world marks a brick for each), two or three at a time —
- * `step` is when each comes up (the steps share that stretch of scroll evenly)
+ * What gets lost between design and development, from each side: as the gate's two halves hang
+ * apart, three ideas beside each — a brick of its half lighting up for each (brick-world marks
+ * one) — all coming up together, one after another in this order, a side at a time. Each at most
+ * two lines in its column (HeroIdeas cuts it there): about 40 characters.
  */
-export const keyPoints = [
-  { half: "design", label: "Wireframing", step: 0 },
-  { half: "design", label: "Colour palette", step: 0 },
-  { half: "development", label: "Front-end build", step: 0 },
-  { half: "design", label: "Typography", step: 1 },
-  { half: "development", label: "Back-end & CMS", step: 1 },
-  { half: "design", label: "Design system", step: 2 },
-  { half: "development", label: "Performance & SEO", step: 2 },
-  { half: "development", label: "Testing & launch", step: 2 },
+export const ideas = [
+  { half: "design", text: "Screens handed off as flat files." },
+  { half: "development", text: "Code that works but misses the design." },
+  { half: "design", text: "Interactions that never get built." },
+  { half: "development", text: "Spacing and type left to guesswork." },
+  { half: "design", text: "A brand that drifts once it's coded." },
+  { half: "development", text: "Weeks lost going back and forth." },
 ];
 
-/** The sphere's halves: its white bricks are design, its dark grey ones development */
+/** The sphere's halves: its white bricks are design, its faded blue ones development */
 export const sphereHalves = {
   design: {
     label: "Design",

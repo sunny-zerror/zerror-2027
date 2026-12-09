@@ -14,7 +14,6 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
-  Quaternion,
   Scene,
   SRGBColorSpace,
   Vector2,
@@ -25,23 +24,32 @@ import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUnifo
 import { walkStops } from "@/data/aboutWalk";
 import { gsap } from "@/lib/gsap";
 import { createLake, ICONS, VIEWPOINT } from "@/lib/webgl/about-world/lake";
+import { createIceCut } from "@/lib/webgl/ice-cut";
 import { createLand, LAKE } from "@/lib/webgl/about-world/land";
 import { createMirror, reflectInMaterial } from "@/lib/webgl/about-world/mirror";
 import { createRoom } from "@/lib/webgl/about-world/room";
 import { createPost } from "@/lib/webgl/planet/post";
-import { createSky } from "@/lib/webgl/planet/sky";
 import { createTerrain } from "@/lib/webgl/planet/terrain";
+import { createUniverse } from "@/lib/webgl/planet/universe";
 
 /*
  * About's world (docs/about-copy-deck.md, "The planet walk"; the designer's scenes in
  * assets/about/planet/): one camera walk on the planet, scrubbed by the scroll. It starts square
  * to the studio's back wall and its glowing sign, glides in to the table, turns to the arched door
- * and goes out through it, down to the lake, where the four values stand in the water and come
- * into focus one by one; then it rises over the water and tilts up into the Milky Way.
+ * and goes out through it, down to the lake, where the four values stand in the water together —
+ * the camera held still while the scroll lights each in turn, or the pointer one (setHover) — then
+ * it rises over the water and tilts up into the universe (the Home hero's: planet/universe.js), holding there while the page's team
+ * scrolls over it.
+ *
+ * The walk is one smooth path through every shot (createPath): the camera never stops on the way —
+ * it slows into each stop, drifting while the words show, and eases out of it — and it follows the
+ * scroll a touch behind (FOLLOW), so an uneven scroll or frame never shows as a jolt.
  *
  * The page drives it with setProgress(0–1, the pinned walk's scroll); the stops' timing is the
- * copy's (src/data/aboutWalk.js `at`), so the camera holds where the words are. With reduced
- * motion it's a still per stop, drawn when the stop changes.
+ * copy's (src/data/aboutWalk.js `at`), so the camera holds where the words are. At the lake it
+ * reports where the icons are on screen (onIcons). Leaving — the team coming up — it cuts away as
+ * the IGLOO clone's scenes do (setCut: the ice cut, src/lib/ice-cut.js). With reduced motion it's a
+ * still per stop, drawn when the stop changes.
  */
 
 /** The renders' 36 mm sensor on a 16:10 frame: a lens's vertical field of view */
@@ -67,10 +75,19 @@ const SHOTS = {
   ],
 };
 
-/** The lake's camera (lake2.py: LK_CH 2.2 over the water, looking LK_TYO 4 m past the icon in focus, LK_TH 1.5 up) */
-const LAKE_VIEW = { height: 2.2, past: 4, look: 1.5, toward: 0.6, lens: 32, step: 0.9, drift: 0.55 };
+/** The lake's camera (lake2.py: LK_CH 2.2 over the water, looking LK_TYO 4 m past the icon in front, LK_TH 1.5 up) */
+const LAKE_VIEW = { height: 2.2, past: 4, look: 1.5, toward: 0.6, lens: 32 };
 
-/** The sky (render_sky.sh): closer over the water, looking up past the heart into the Milky Way */
+/**
+ * The values' view: the lake's (lake2.py stop 4) drawn `back` m, aimed between the four so they all
+ * stand in the frame together — held still while the scroll goes through them (the user, 2026-12-09)
+ */
+const VALUES_VIEW = { back: 0.6 };
+
+/** A value's glow easing to the pointer: this much of the way a 60 fps frame */
+const FOCUS = { follow: 0.15 };
+
+/** The sky (render_sky.sh): closer over the water, looking up past the heart into the sky */
 const SKY_VIEW = { from: [0.4, -2.5], height: 1.4, ahead: 10, up: 10, lens: 24 };
 
 /** Between the arch and the lake: in the doorway, over the threshold, gliding down the slope (frame 3b) */
@@ -79,6 +96,12 @@ const DOOR_PATH = [
   { position: [3.82, 11.2, 1.66], target: [4, 28, -0.9] },
   { position: [3.9, 13.8, 2], target: "bulb" },
 ];
+
+/**
+ * The camera follows the scroll's progress this far behind (s): smooth however the scroll and the
+ * frames come — the time it takes to close most of a jump
+ */
+const FOLLOW = { lag: 0.22 };
 
 /** The look around: up to `yaw`° either way and `pitch`° up and down, following the mouse */
 const LOOK = { yaw: 2.6, pitch: 1.4, follow: 0.04 };
@@ -117,13 +140,57 @@ const DUST = [0.018, 0.019, 0.024];
 const RESOLUTION = { max: 1.75, maxSmall: 1.5, min: 1, fps: 42, step: 0.25 };
 
 const smooth = (a, b, x) => MathUtils.smoothstep(x, a, b);
+
+/**
+ * A smooth curve through `keys` ([x, y], x rising) that never turns back where they don't — a
+ * monotone cubic (Fritsch–Carlson): its slope at each key the weighted harmonic mean of the slopes
+ * either side (none where they disagree), level at both ends — so whatever moves by it speeds and
+ * slows without a jolt and never stops between its keys
+ */
+function monotone(keys) {
+  const xs = keys.map(([x]) => x);
+  const ys = keys.map(([, y]) => y);
+  const n = keys.length;
+  const secants = xs.slice(1).map((x, i) => (ys[i + 1] - ys[i]) / Math.max(1e-9, x - xs[i]));
+  const slopes = xs.map((x, i) => {
+    if (i === 0 || i === n - 1) return 0;
+    const [before, after] = [secants[i - 1], secants[i]];
+    if (before * after <= 0) return 0;
+    const [h0, h1] = [x - xs[i - 1], xs[i + 1] - x];
+    const [w0, w1] = [2 * h1 + h0, h1 + 2 * h0];
+    return (w0 + w1) / (w0 / before + w1 / after);
+  });
+  return (x) => {
+    if (x <= xs[0]) return ys[0];
+    if (x >= xs[n - 1]) return ys[n - 1];
+    let i = 0;
+    while (x > xs[i + 1]) i++;
+    const h = xs[i + 1] - xs[i];
+    const t = (x - xs[i]) / h;
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return (
+      (2 * t3 - 3 * t2 + 1) * ys[i] +
+      (t3 - 2 * t2 + t) * h * slopes[i] +
+      (-2 * t3 + 3 * t2) * ys[i + 1] +
+      (t3 - t2) * h * slopes[i + 1]
+    );
+  };
+}
+
+/** A curve's length up to each of its `count` points (a Catmull-Rom curve passes its points at even steps of its own parameter) */
+function lengthsAtPoints(curve, count) {
+  const steps = 48 * (count - 1);
+  const lengths = curve.getLengths(steps);
+  return Array.from({ length: count }, (_, i) => lengths[i * 48]);
+}
 const lerpFPS = (from, to, amount, frames) => from + (to - from) * (1 - Math.pow(1 - amount, frames));
 const at = ([x, y, h]) => new Vector3(x, h, -y);
 
 const _v = new Vector3();
 const _v2 = new Vector3();
-const _q = new Quaternion();
-const _q2 = new Quaternion();
+const _icon = new Vector3();
+const _iconTop = new Vector3();
 
 let areaLightsReady = false;
 
@@ -134,18 +201,26 @@ function shot({ position, target, lens }) {
 
 class AboutWorld {
   progress = 0;
+  // The progress the camera is at: easing after the scroll's (FOLLOW)
+  eased = 0;
   shown = -1;
   time = 0;
   visible = false;
   pointer = { ndc: new Vector2(), inside: false };
   look = { yaw: 0, pitch: 0 };
   pixelRatio = 1;
+  pixels = [1, 1];
+  size = { width: 1, height: 1 };
   frameTimes = [];
+  active = true;
+  hovered = null;
+  focus = ICONS.map(() => 0);
 
-  constructor(host, { surface, logo, onReady }) {
+  constructor(host, { surface, logo, onReady, onIcons }) {
     this.host = host;
     this.surface = surface ?? host;
     this.onReady = onReady;
+    this.onIcons = onIcons;
     this.small = host.clientWidth < 768;
     this.abort = new AbortController();
 
@@ -167,9 +242,10 @@ class AboutWorld {
     }
 
     this.camera = new PerspectiveCamera(fovOf(32), 1, 0.05, 900);
-    this.skyCamera = new PerspectiveCamera(fovOf(SKY_VIEW.lens), 1, 0.05, 900);
     this.scene = new Scene();
-    this.post = createPost(this.renderer, { small: this.small, host, grade: true });
+    // Its side of the ice cut into the team (setCut)
+    this.iceCut = createIceCut(this.renderer);
+    this.post = createPost(this.renderer, { small: this.small, host, grade: true, cut: this.iceCut });
 
     this.land = createLand();
     this.floorMirror = createMirror({ height: 0, scale: 0.35 });
@@ -187,13 +263,13 @@ class AboutWorld {
     this.createEnvironment();
     this.createPath();
 
-    // Ready once the sky, the land and the room's models are in
-    let waiting = 3;
+    // Ready once the land and the room's models are in
+    let waiting = 2;
     const loaded = () => {
       waiting -= 1;
       if (waiting === 0 && !this.disposed) this.start();
     };
-    this.sky = createSky({ onLoad: loaded, parallax: { turn: 1, zoom: 1 } });
+    this.universe = createUniverse({ small: this.small });
     createTerrain({
       height: this.land.height,
       grids: GRIDS,
@@ -275,17 +351,25 @@ class AboutWorld {
     this.scene.environmentIntensity = 0.35;
   }
 
-  /** The walk: a hold at each stop (the copy's `at`), and the moves between them */
+  /**
+   * The walk as one path: through each stop's two shots — the camera drifting from the first to the
+   * second while the words show (the copy's `at`) — and the doorway's between the arch and the lake,
+   * smooth curves of where it stands and where it looks (Catmull-Rom). The scroll's progress goes
+   * onto each curve by a monotone cubic through the shots' own places along it (spaced by length on
+   * the doorway), so it slows into every stop and eases out again, never stopping in between
+   */
   createPath() {
     const { water, height } = this.land;
     const [cx, cy] = LAKE.center;
     const ground = (x, y) => Math.max(height(x, y), water);
-    const lakeShot = (icon, index, drift) => {
-      const x = cx + VIEWPOINT[0] + icon.x * 0.12;
-      const y = cy + VIEWPOINT[1] + index * LAKE_VIEW.step + drift;
+    const middle = ICONS.reduce((sum, icon) => sum + icon.x / ICONS.length, 0);
+    const bulb = ICONS.find((icon) => icon.key === "bulb");
+    const valuesShot = () => {
+      const x = cx + VIEWPOINT[0] + middle * 0.12;
+      const y = cy + VIEWPOINT[1] - VALUES_VIEW.back;
       return {
         position: [x, y, ground(x, y) + LAKE_VIEW.height],
-        target: [cx + icon.x * LAKE_VIEW.toward, cy + icon.y + LAKE_VIEW.past, water + LAKE_VIEW.look],
+        target: [cx + middle * LAKE_VIEW.toward, cy + bulb.y + LAKE_VIEW.past, water + LAKE_VIEW.look],
         lens: LAKE_VIEW.lens,
       };
     };
@@ -298,19 +382,11 @@ class AboutWorld {
     });
     const shots = {
       ...SHOTS,
-      ...Object.fromEntries(
-        ICONS.map((icon, i) => [icon.key, [lakeShot(icon, i, 0), lakeShot(icon, i, LAKE_VIEW.drift)]]),
-      ),
+      // One shot: the camera holds it from the stop's start to its end
+      values: [valuesShot()],
       sky: [skyShot(0), skyShot(1.2)],
     };
 
-    // The rest view the sky is laid out on: the last stop, looking up into it
-    const restSky = shot(skyShot(0.6));
-    this.skyCamera.position.copy(restSky.position);
-    this.skyCamera.lookAt(restSky.target);
-    this.skyCamera.updateMatrixWorld();
-
-    const bulb = ICONS.find((icon) => icon.key === "bulb");
     const doorway = DOOR_PATH.map((point) => {
       if (point.target !== "bulb") return point;
       const [x, y] = point.position;
@@ -320,34 +396,63 @@ class AboutWorld {
       };
     });
 
-    const legs = [];
-    walkStops.forEach((stop, index) => {
+    // Every shot in order, each stop's at its `at`, the doorway's to be spaced along its move; a stop
+    // with one shot holds it (`hold`: until its end) — one point on the curves, so they never loop on it
+    const points = [];
+    walkStops.forEach((stop) => {
+      if (stop.id === "values") doorway.forEach((point) => points.push({ ...shot(point), at: null }));
       const [a, b] = shots[stop.id].map(shot);
-      if (index > 0) {
-        const last = legs[legs.length - 1];
-        const via = stop.id === "bulb" ? doorway.map(shot) : [];
-        const points = [last.b, ...via, a];
-        legs.push({
-          from: last.to,
-          to: stop.at[0],
-          a: last.b,
-          b: a,
-          positions: new CatmullRomCurve3(
-            points.map((p) => p.position),
-            false,
-            "centripetal",
-          ),
-          targets: new CatmullRomCurve3(
-            points.map((p) => p.target),
-            false,
-            "centripetal",
-          ),
-        });
-      }
-      legs.push({ from: stop.at[0], to: stop.at[1], a, b });
+      if (b) points.push({ ...a, at: stop.at[0] }, { ...b, at: stop.at[1] });
+      else points.push({ ...a, at: stop.at[0], hold: stop.at[1] });
     });
-    this.legs = legs;
-    this.iconStops = ICONS.map((icon) => walkStops.findIndex((stop) => stop.id === icon.key));
+    const positions = new CatmullRomCurve3(
+      points.map((point) => point.position),
+      false,
+      "centripetal",
+    );
+    const targets = new CatmullRomCurve3(
+      points.map((point) => point.target),
+      false,
+      "centripetal",
+    );
+    const along = lengthsAtPoints(positions, points.length);
+    const aimed = lengthsAtPoints(targets, points.length);
+    // The doorway's shots, as far along the move between the arch and the lake as they are along its way
+    points.forEach((point, i) => {
+      if (point.at !== null) return;
+      const before = points.findLastIndex((other, j) => j < i && other.at !== null);
+      const after = points.findIndex((other, j) => j > i && other.at !== null);
+      const share = (along[i] - along[before]) / Math.max(1e-6, along[after] - along[before]);
+      point.at = points[before].at + share * (points[after].at - points[before].at);
+    });
+    // Their lenses likewise: the doorway's between the arch's and the lake's
+    points.forEach((point, i) => {
+      if (point.fov !== null) return;
+      const before = points.findLastIndex((other, j) => j < i && other.fov !== null);
+      const after = points.findIndex((other, j) => j > i && other.fov !== null);
+      const share = (point.at - points[before].at) / Math.max(1e-6, points[after].at - points[before].at);
+      point.fov = MathUtils.lerp(points[before].fov, points[after].fov, share);
+    });
+    const length = along[along.length - 1];
+    const aim = aimed[aimed.length - 1];
+    // Each point's key — twice for a held one, at its start and its end, so the camera stays put between
+    const keys = (value) =>
+      points.flatMap((point, i) =>
+        point.hold === undefined
+          ? [[point.at, value(point, i)]]
+          : [
+              [point.at, value(point, i)],
+              [point.hold, value(point, i)],
+            ],
+      );
+    this.path = {
+      positions,
+      targets,
+      where: monotone(keys((point, i) => along[i] / length)),
+      look: monotone(keys((point, i) => aimed[i] / aim)),
+      fov: monotone(keys((point) => point.fov)),
+    };
+    this.values = walkStops.find((stop) => stop.id === "values");
   }
 
   listen() {
@@ -400,17 +505,18 @@ class AboutWorld {
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(width, height, false);
     const pixels = [Math.round(width * this.pixelRatio), Math.round(height * this.pixelRatio)];
+    this.pixels = pixels;
+    this.size = { width, height };
     this.post.setSize(...pixels);
     this.floorMirror.setSize(...pixels);
     this.waterMirror.setSize(...pixels);
     // Narrow screens see wider, so each stop still holds what it frames
     const aspect = width / height;
+    this.iceCut.set(this.iceCut.progress, { aspect: width / window.innerHeight, tall: height / window.innerHeight });
     this.zoom = Math.min(1, aspect * 1.25);
-    for (const camera of [this.camera, this.skyCamera]) {
-      camera.aspect = aspect;
-      camera.zoom = this.zoom;
-      camera.updateProjectionMatrix();
-    }
+    this.camera.aspect = aspect;
+    this.camera.zoom = this.zoom;
+    this.camera.updateProjectionMatrix();
     this.redraw = true;
   }
 
@@ -418,12 +524,36 @@ class AboutWorld {
   start() {
     this.started = true;
     this.redraw = true;
+    // From where the page is, not flying in from the start; the cut's passes compiled before it's needed
+    this.eased = this.progress;
+    this.post.compileCut().catch(() => {});
     gsap.to(this.post.uniforms.uFade, { value: 1, duration: this.still ? 0 : 1.4, ease: "power2.out" });
     this.onReady?.();
   }
 
   setProgress(progress) {
     this.progress = MathUtils.clamp(progress, 0, 1);
+    this.redraw = true;
+  }
+
+  /**
+   * The ice cut into the team, `progress` of the way (src/lib/ice-cut.js), the stage moved `lift` of
+   * its height up the screen by then (AboutWalk moves it): above the crack only, smeared behind it
+   */
+  setCut(progress, lift = 0) {
+    this.iceCut.set(progress, { top: -lift });
+    this.redraw = true;
+  }
+
+  /** The value the pointer's on (an ICONS key), or none: it glows */
+  setHover(key) {
+    this.hovered = key;
+    this.redraw = true;
+  }
+
+  /** Whether it's drawn while on screen: the page holds it once something covers it (About's call) */
+  setActive(active) {
+    this.active = active;
     this.redraw = true;
   }
 
@@ -437,17 +567,12 @@ class AboutWorld {
     return (from + to) / 2;
   }
 
-  /** The camera at a point of the walk, and the look around */
+  /** The camera at a point of the walk (createPath), and the look around */
   placeCamera(progress, frames) {
-    const { legs } = this;
-    let leg = legs[0];
-    for (const candidate of legs) if (progress >= candidate.from) leg = candidate;
-    const t = smooth(0, 1, (progress - leg.from) / Math.max(1e-6, leg.to - leg.from));
-    const position = leg.positions
-      ? leg.positions.getPointAt(t, _v)
-      : _v.lerpVectors(leg.a.position, leg.b.position, t);
-    const target = leg.targets ? leg.targets.getPointAt(t, _v2) : _v2.lerpVectors(leg.a.target, leg.b.target, t);
-    const fov = MathUtils.lerp(leg.a.fov, leg.b.fov, t);
+    const { path } = this;
+    const position = path.positions.getPointAt(MathUtils.clamp(path.where(progress), 0, 1), _v);
+    const target = path.targets.getPointAt(MathUtils.clamp(path.look(progress), 0, 1), _v2);
+    const fov = path.fov(progress);
 
     // The mouse turns the view a touch, settling back when it leaves
     const active = this.pointer.inside && !this.still;
@@ -475,7 +600,7 @@ class AboutWorld {
   }
 
   /** How far out of the room the camera is (0 inside, 1 past the door), and what that changes */
-  updatePlace(progress) {
+  updatePlace(progress, frames) {
     const outside = smooth(9.2, 12.5, -this.camera.position.z);
     const { room, lake } = PLACES;
     this.skyLight.color.setRGB(...room.sky.map((v, i) => MathUtils.lerp(v, lake.sky[i], outside) * Math.PI));
@@ -485,30 +610,60 @@ class AboutWorld {
     this.post.uniforms.uGradeExposure.value = MathUtils.lerp(room.exposure, lake.exposure, outside);
     this.outside = outside;
 
-    // The icons: each in focus while its words hold, handing over as the camera turns to the next
-    const weights = this.iconStops.map((index) => {
-      const stop = walkStops[index];
-      if (!stop) return 0;
-      const previous = walkStops[index - 1];
-      const next = walkStops[index + 1];
-      const rise = previous ? smooth(previous.at[1], stop.at[0], progress) : 1;
-      const fall = next && next.id !== "sky" ? 1 - smooth(stop.at[1], next.at[0], progress) : 1;
-      return index === this.iconStops[0] ? Math.min(1, fall) : rise * fall;
+    // The values: the one the pointer's on glows (setHover), the others wait, dim
+    const follow = 1 - Math.pow(1 - FOCUS.follow, frames);
+    ICONS.forEach((icon, i) => {
+      const aim = icon.key === this.hovered ? 1 : 0;
+      this.focus[i] += (aim - this.focus[i]) * follow;
     });
-    this.lake.setFocus(weights);
+    this.lake.setFocus(this.focus);
+  }
+
+  /**
+   * Where the values' icons are on screen (onIcons), while the lake's stop is near: each one's centre
+   * and height in CSS px from the canvas's top left — the page's hover targets and names go over
+   * them — and null once it's past
+   */
+  reportIcons(progress) {
+    const [from, to] = this.values?.at ?? [2, 2];
+    if (progress < from - 0.06 || progress > to + 0.06) {
+      if (this.iconsShown) this.onIcons?.(null);
+      this.iconsShown = false;
+      return;
+    }
+    this.iconsShown = true;
+    const { width, height } = this.size;
+    const { water } = this.land;
+    const icons = this.lake.icons.map((icon) => {
+      const [x, y] = icon.foot;
+      _icon.set(x, (water + icon.top) / 2, -y).project(this.camera);
+      _iconTop.set(x, icon.top, -y).project(this.camera);
+      const centre = { x: ((_icon.x + 1) / 2) * width, y: ((1 - _icon.y) / 2) * height };
+      const top = ((1 - _iconTop.y) / 2) * height;
+      return { key: icon.key, ...centre, size: Math.max(0, (centre.y - top) * 2), front: _icon.z < 1 };
+    });
+    this.onIcons?.(icons);
+  }
+
+  /** Whether any of the view reaches below the horizon — the water can only show then (not up in the sky) */
+  seesDown() {
+    const { camera } = this;
+    const pitch = Math.asin(MathUtils.clamp(camera.getWorldDirection(_icon).y, -1, 1));
+    const half = Math.atan(Math.tan(MathUtils.degToRad(camera.fov) / 2) / camera.zoom);
+    return pitch - half < 0.02;
   }
 
   /** The two mirrors: the floor's while the camera is in the room, the water's once the lake can be seen */
   drawMirrors() {
-    const { renderer, sky } = this;
+    const { renderer, universe } = this;
     const draw = (mirror, hidden) => {
       if (!mirror.update(this.camera)) return false;
-      this.aimSky(mirror.camera, 1.6);
+      this.aimUniverse(mirror.camera, 1.6);
       hidden.visible = false;
       renderer.setRenderTarget(mirror.target);
       renderer.setClearColor(0x000000, 1);
       renderer.clear();
-      renderer.render(sky.scene, sky.camera);
+      renderer.render(universe.scene, universe.camera);
       renderer.autoClear = false;
       renderer.clearDepth();
       renderer.render(this.scene, mirror.camera);
@@ -517,24 +672,19 @@ class AboutWorld {
       return true;
     };
     const inside = -this.camera.position.z < 10;
-    const lakeInView = this.progress > walkStops[1].at[1];
+    const lakeInView = this.progress > walkStops[1].at[1] && this.seesDown();
     this.floorReflection.uMirror.value = inside && draw(this.floorMirror, this.room.floor) ? 1 : 0;
     this.lake.uniforms.uMirror.value = lakeInView && draw(this.waterMirror, this.lake.water) ? 1 : 0;
   }
 
-  /** Points the sky's backplate for a camera: fixed in the world, laid out on the last stop's view */
-  aimSky(camera, opacity = 1) {
-    const tan = (c) => {
-      const y = Math.tan(MathUtils.degToRad(c.fov) / 2) / c.zoom;
-      return new Vector2(y * c.aspect, y);
-    };
-    this.sky.update({
-      quaternion: camera.getWorldQuaternion(_q),
-      restQuaternion: this.skyCamera.getWorldQuaternion(_q2),
-      tan: tan(this.camera),
-      restTan: tan(this.skyCamera),
-      pixelRatio: this.pixelRatio,
+  /** The universe as `camera` sees it: the stars and the Milky Way wheeling, now and then a shooting star */
+  aimUniverse(camera, opacity = 1) {
+    this.universe.update({
+      camera,
       time: this.time,
+      pixelRatio: this.pixelRatio,
+      width: this.pixels[0],
+      height: this.pixels[1],
       opacity,
     });
   }
@@ -552,29 +702,36 @@ class AboutWorld {
   }
 
   tick(_time, deltaTime) {
-    if (!this.started || !this.visible) return;
+    if (!this.started || !this.visible || !this.active) return;
     const seconds = Math.min(deltaTime, 100) / 1000;
     this.time += seconds;
     const frames = seconds * 60;
 
-    // With reduced motion: a still for each stop, drawn when it changes
+    // The camera easing after the scroll (FOLLOW) — with reduced motion, a still for each stop,
+    // drawn when it changes. Cutting into the team, every frame (its noise moves on)
     let progress = this.progress;
     if (this.still) {
       progress = this.stillProgress();
       if (!this.redraw && progress === this.shown) return;
+    } else {
+      const gap = this.progress - this.eased;
+      this.eased = Math.abs(gap) < 1e-5 ? this.progress : this.eased + gap * (1 - Math.exp(-seconds / FOLLOW.lag));
+      progress = this.eased;
+      if (this.iceCut.active) this.iceCut.jitter();
     }
     this.shown = progress;
     this.redraw = false;
 
     this.placeCamera(progress, this.still ? 60 : frames);
-    this.updatePlace(progress);
+    this.updatePlace(progress, this.still ? 60 : frames);
+    this.reportIcons(progress);
     this.lake.update(this.still ? 0 : this.time);
 
     this.drawMirrors();
-    this.aimSky(this.camera);
+    this.aimUniverse(this.camera);
     this.post.uniforms.uTime.value = this.time;
     this.post.render({
-      drawSky: () => this.renderer.render(this.sky.scene, this.sky.camera),
+      drawSky: () => this.renderer.render(this.universe.scene, this.universe.camera),
       drawScene: () => this.renderer.render(this.scene, this.camera),
     });
     if (!this.still) this.adapt(deltaTime);
@@ -593,8 +750,9 @@ class AboutWorld {
     this.room.dispose();
     this.lake.dispose();
     this.terrain?.dispose();
-    this.sky.dispose();
+    this.universe.dispose();
     this.post.dispose();
+    this.iceCut.dispose();
     this.floorMirror.dispose();
     this.waterMirror.dispose();
     this.environment.dispose();

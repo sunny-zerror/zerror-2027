@@ -2,10 +2,12 @@
 
 import { RiArrowRightUpLine } from "@remixicon/react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { Link } from "next-view-transitions";
 import { useRef, useState } from "react";
 import { projects } from "@/data/projects";
 import { gsap, useGSAP } from "@/lib/gsap";
+import { cutToPage, plainClick } from "@/lib/page-cut";
 import { cn } from "@/utils/cn";
 import { prefersReducedMotion } from "@/utils/motion";
 
@@ -19,7 +21,9 @@ const PEEK_GAP = 16;
  * The Work list: a row per project (src/data/projects.js) — its name, what the client does, the year
  * and the result, if there's one to show — each a link to its page. Under a mouse, the row lights up
  * with the brand square at its end, and the project's 3:4 cover glides after the pointer, its corner
- * by it. The rows rise in, one after another, as the list opens.
+ * by it. The rows rise in, one after another, as the list opens. Opening one, the page rushes on down
+ * and the project's page comes up through the ice cut (src/lib/page-cut.js) — with reduced motion it
+ * simply opens.
  */
 export default function WorkList() {
   const rootRef = useRef(null);
@@ -27,6 +31,8 @@ export default function WorkList() {
   const movePeekRef = useRef(null);
   const [active, setActive] = useState(null);
   const [peeking, setPeeking] = useState(false);
+  // The cut's own: it sends the page on itself, once the picture covers the screen
+  const cutRouter = useRouter();
 
   useGSAP(
     () => {
@@ -77,6 +83,13 @@ export default function WorkList() {
           <li key={project.slug} data-row>
             <Link
               href={`/work/${project.slug}`}
+              onClick={(event) => {
+                if (!plainClick(event)) return;
+                if (cutToPage(`/work/${project.slug}`, { picture: project.image, router: cutRouter })) {
+                  event.preventDefault();
+                  setPeeking(false);
+                }
+              }}
               onPointerEnter={(event) => {
                 if (event.pointerType !== "mouse") return;
                 // By the pointer straight away — a row can also arrive under a still one, as the page scrolls

@@ -40,8 +40,20 @@ function decodeFloor(buffer) {
   const index = take(Uint16Array, indices);
 
   const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(Float32Array.from(positions, (v) => (v / 32767) * scale), 3));
-  geometry.setAttribute("uv", new BufferAttribute(Float32Array.from(uvs, (v) => v / 65535), 2));
+  geometry.setAttribute(
+    "position",
+    new BufferAttribute(
+      Float32Array.from(positions, (v) => (v / 32767) * scale),
+      3,
+    ),
+  );
+  geometry.setAttribute(
+    "uv",
+    new BufferAttribute(
+      Float32Array.from(uvs, (v) => v / 65535),
+      2,
+    ),
+  );
   geometry.setAttribute("animationmask", new BufferAttribute(Float32Array.from(masks), 1));
   geometry.setAttribute("iteration", new BufferAttribute(Float32Array.from(iterations), 1));
   geometry.setIndex(new BufferAttribute(index, 1));
@@ -172,6 +184,11 @@ const fragmentShader = /* glsl */ `
 export class IglooFloor {
   constructor(geometry, texture) {
     this.radius = FLOOR.scale;
+    // How far it reaches from its middle, in its own units: its far rim shows well above its top
+    // through a near lens (particle-volume.js keeps it drawn while that's on screen)
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox;
+    this.reach = Math.max(-min.x, max.x, -min.z, max.z);
     this.spin = { extra: 0 };
     this.material = new ShaderMaterial({
       uniforms: {

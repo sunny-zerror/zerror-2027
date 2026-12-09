@@ -2,10 +2,12 @@
 
 import { RiArrowRightUpLine } from "@remixicon/react";
 import { getImageProps } from "next/image";
+import { useRouter } from "next/navigation";
 import { Link, useTransitionRouter } from "next-view-transitions";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { projects } from "@/data/projects";
 import { gsap, useGSAP } from "@/lib/gsap";
+import { cutToPage, PAGE_CUT, plainClick, rushSpeed } from "@/lib/page-cut";
 import { cn } from "@/utils/cn";
 import { prefersReducedMotion } from "@/utils/motion";
 
@@ -17,7 +19,9 @@ const LABEL = { x: 16, y: 20, edge: 16 };
  * (src/lib/webgl/work-grid.js), filling the screen. Drag it, swipe it or scroll it; the card under
  * the pointer lifts and a label beside the pointer names it — the project and its result, or what
  * the client does — and a click opens its page. From the keyboard, each project is a link: focused,
- * its card glides to the middle with the label under it. `onFail` hears that WebGL 2 isn't there.
+ * its card glides to the middle with the label under it. Opening one, the grid races on up and the
+ * project's page comes up through the ice cut (src/lib/page-cut.js) — with reduced motion it simply
+ * opens. `onFail` hears that WebGL 2 isn't there.
  */
 export default function WorkGrid({ onFail }) {
   const stageRef = useRef(null);
@@ -25,6 +29,8 @@ export default function WorkGrid({ onFail }) {
   const gridRef = useRef(null);
   const moveLabelRef = useRef(null);
   const router = useTransitionRouter();
+  // The cut's own: it sends the page on itself, once the picture covers the screen
+  const cutRouter = useRouter();
   const [hovered, setHovered] = useState(null);
   const [focused, setFocused] = useState(null);
   // What the label shows — kept while it fades out
@@ -42,7 +48,23 @@ export default function WorkGrid({ onFail }) {
     setHovered(index);
     if (index !== null) setLabelled(index);
   });
-  const open = useEffectEvent((index) => router.push(`/work/${projects[index].slug}`));
+  // The project's page through the cut, the grid racing on — true if it's under way
+  const leave = (index) => {
+    const { slug, image } = projects[index];
+    return cutToPage(`/work/${slug}`, {
+      picture: image,
+      router: cutRouter,
+      drift: "transform",
+      rush: () =>
+        gridRef.current?.rush({
+          speed: rushSpeed(),
+          duration: PAGE_CUT.rush.duration,
+        }) ?? Promise.resolve(),
+    });
+  };
+  const open = useEffectEvent((index) => {
+    if (!leave(index)) router.push(`/work/${projects[index].slug}`);
+  });
   const fail = useEffectEvent(() => onFail?.());
 
   useEffect(() => {
@@ -139,7 +161,12 @@ export default function WorkGrid({ onFail }) {
       <ul className="sr-only">
         {projects.map(({ slug, title, industry, result }, index) => (
           <li key={slug}>
-            <Link href={`/work/${slug}`} onFocus={() => focus(index)} onBlur={() => focus(null)}>
+            <Link
+              href={`/work/${slug}`}
+              onFocus={() => focus(index)}
+              onBlur={() => focus(null)}
+              onClick={(event) => plainClick(event) && leave(index) && event.preventDefault()}
+            >
               {title}: {result ?? industry}
             </Link>
           </li>

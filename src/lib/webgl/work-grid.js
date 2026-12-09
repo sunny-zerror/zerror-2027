@@ -12,7 +12,8 @@
  * focused from the keyboard, brought to the middle. The pointer's place nudges it a hair (PARALLAX).
  * The card under the pointer lifts a little and the page hears which project it is (onHover); a
  * click opens it (onOpen). It opens flat and bends into shape (INTRO). With reduced motion nothing
- * eases or drifts: it moves only with the hand, and stops when let go.
+ * eases or drifts: it moves only with the hand, and stops when let go. Leaving for a project's page
+ * (src/lib/page-cut.js), it races on up the screen, out of the hand's reach (rush).
  */
 import {
   DataArrayTexture,
@@ -220,6 +221,8 @@ class WorkGrid {
   disposed = false;
   /** Covers decoded and waiting to go into the texture, a few a frame */
   pending = [];
+  /** Racing on as the page leaves (rush): the hand and the keyboard let go of */
+  rushing = false;
 
   constructor(host, { covers, onHover, onOpen }) {
     this.host = host;
@@ -311,7 +314,7 @@ class WorkGrid {
   listen() {
     const { host } = this;
     this.onDown = (event) => {
-      if (event.button !== 0 || this.drag) return;
+      if (event.button !== 0 || this.drag || this.rushing) return;
       const point = this.local(event);
       this.drag = { id: event.pointerId, start: point, last: point, moved: false, samples: [] };
       // Caught where it is: a throw or a glide stops under the hand
@@ -320,6 +323,7 @@ class WorkGrid {
       this.press(true);
     };
     this.onMove = (event) => {
+      if (this.rushing) return;
       const point = this.local(event);
       // The nudge and the hover are the mouse's (and a pen's) — a finger has no hover
       if (event.pointerType !== "touch") {
@@ -380,6 +384,7 @@ class WorkGrid {
     };
     this.onWheel = (event) => {
       event.preventDefault();
+      if (this.rushing) return;
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.size.y : 1;
       let dx = event.deltaX * unit;
       let dy = event.deltaY * unit;
@@ -519,10 +524,33 @@ class WorkGrid {
   }
 
   /**
+   * Leaving for a project's page: it races on up the screen, speeding up to `speed` px a second over
+   * `duration` s, nothing lifted — then, let go of, slows as a throw does (THROW) while the cut comes
+   * up over it. Resolves at full speed
+   */
+  rush({ speed, duration }) {
+    this.rushing = true;
+    this.focused = null;
+    this.setHover(null);
+    this.target.copy(this.offset);
+    const push = { value: 0 };
+    return new Promise((resolve) => {
+      gsap.to(push, {
+        value: 1,
+        duration: this.reducedMotion.matches ? 0 : duration,
+        ease: "power2.in",
+        onUpdate: () => this.velocity.set(0, -speed * push.value),
+        onComplete: resolve,
+      });
+    });
+  }
+
+  /**
    * A project focused from the keyboard: the nearest card of it glides to the middle and lifts; null
    * lets it go. Its label's place on the canvas once it's there — under the card — is returned.
    */
   focus(index) {
+    if (this.rushing) return null;
     this.focused = index;
     if (index === null) {
       this.setHover(null, true);
@@ -627,7 +655,7 @@ class WorkGrid {
     }
 
     // Moving under a still pointer changes the card beneath it
-    if (this.hoverDirty && this.focused === null && !this.drag?.moved) {
+    if (this.hoverDirty && this.focused === null && !this.drag?.moved && !this.rushing) {
       this.hoverDirty = false;
       this.setHover(this.pointer ? this.cardAt(this.pointer.x, this.pointer.y) : null);
     }

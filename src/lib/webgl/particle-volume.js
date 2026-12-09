@@ -4,6 +4,7 @@ import {
   EffectComposer,
   EffectPass,
   RenderPass,
+  ShaderPass,
   SMAAEffect,
   SMAAPreset,
 } from "postprocessing";
@@ -35,14 +36,18 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
+import { siteSound } from "@/lib/audio/site-sound";
 import { gsap } from "@/lib/gsap";
+import { ICE_CUT } from "@/lib/ice-cut";
 import { loadBrickPlatform } from "@/lib/webgl/brick-platform";
 import { backdropCovered, setBackdropDrawing, warmUp } from "@/lib/webgl/cover";
 import { loadIglooFloor } from "@/lib/webgl/igloo-floor";
+import { loadIglooRoom } from "@/lib/webgl/igloo-room";
 import { Fluid } from "@/lib/webgl/fluid";
+import { createIceCut, glslIceCut } from "@/lib/webgl/ice-cut";
 import { glslBitangentNoise, glslFit, glslLinearStep, glslRotateY, glslTiming } from "@/lib/webgl/glsl";
 import { DRIFT_SPEED, glslNightGradient, readHex, toOklab } from "@/lib/webgl/night-gradient";
-import { createFullscreenTriangle, createPassMaterial, Pass } from "@/lib/webgl/pass";
+import { createFullscreenTriangle, createPassMaterial, Pass, passVertexShader } from "@/lib/webgl/pass";
 import { shapes } from "@/lib/webgl/shapes";
 import { bakeVoxelVolume, createVoxelVolume } from "@/lib/webgl/voxels";
 
@@ -53,7 +58,10 @@ import { bakeVoxelVolume, createVoxelVolume } from "@/lib/webgl/voxels";
  * face the mouse (TILT) — where the footer's kept turning around Y; and nothing fences the
  * particles in — the footer kept them in a cylinder — so a push can send them anywhere on screen.
  * The camera holds still, and the room around it is a night-blue gradient that drifts on its own
- * instead of the igloo's light room.
+ * instead of the igloo's light room. A page can ask for the footer's own ways back (Home's What we
+ * do): its turn (view.spin), its change of link (view.switch "igloo") — ENTRY — its particles'
+ * sound (view.sound, ROOM_SOUND) and, landed on its floor, the rest of its links room with the
+ * particles kept inside its forcefield (LAND.room).
  *
  * 150k particles live in float textures and move on the GPU every frame: drawn back to where they
  * started and onto the surface of the shape, stirred by curl noise and by a fluid simulation the
@@ -112,10 +120,14 @@ const SHAPE_SIZE = (IGLOO.cubeSize / IGLOO.volumeScale) * IGLOO.volumeFill;
  * down towards the mouse (TILT.x) keeps only `steady` of itself: any more and the floor would show
  * its underside. The platform stands `float` (in the shape's size) below the foot — 0: the shape
  * stands on it — and is `podium` times its usual size; it's the Igloo's bricks, or with `platform`
- * "floor" its footer's floor. With `ride` the shape doesn't wait in the middle for its platform:
- * landed all along, it comes and goes with the target the whole way. A page can change any of these
- * for its own landing (view.landing — Home's What we do floats its shape over the Igloo's floor and
- * rides its section across the page's fixed backdrop).
+ * "floor" its footer's floor — and with `room` the rest of the footer's links room on that floor
+ * (igloo-room.js: its forcefield round the shape, its ring of light over it), the particles kept
+ * inside the forcefield as the footer kept them, and the floor where the footer had it: under the
+ * shape's middle (WALLS.floor) rather than its foot, every shape centred. With `ride` the shape doesn't wait in the middle
+ * for its platform: landed all along, it comes and goes with the target the whole way. A page can
+ * change any of these for its own landing (view.landing — Home's What we do floats its shape in the
+ * Igloo's links room, through the clone's own lens, and rides its section across the page's fixed
+ * backdrop).
  */
 const LAND = {
   width: 0.3,
@@ -128,8 +140,16 @@ const LAND = {
   float: 0,
   podium: 1,
   platform: "bricks",
+  room: false,
   ride: false,
 };
+
+/**
+ * The footer's links room (LAND.room): it kept every particle inside its forcefield — `radius` round
+ * the shape's upright axis, between `bottom` and `top` — over its floor, whose top was `floor` under
+ * the shape's middle (its shapes centred in their volumes, whatever their height), in model units
+ */
+const WALLS = { radius: 0.275, bottom: -0.34, top: 0.35, floor: -0.345 };
 
 /** A landing's shiver (shiver()): a share of a click's */
 const LANDING_SHIVER = 0.6;
@@ -150,6 +170,41 @@ const SWITCH = { noise: 1.4, duration: 0.9 };
  * new shape (`half` s, slowing down). The platform under it holds still.
  */
 const FLIP = { half: 0.55, noise: 0.8 };
+
+/**
+ * The footer's own ways, for a page that asks for them (Home's What we do, laid out as the clone's
+ * links room). The shape turns on its own about its upright axis (view.spin), `spin` radians a
+ * millisecond — a turn every 8.4 s — as the footer's did (LinkVolumes: uRotation −= Time.delta ×
+ * 0.00075): the volume the particles settle on turns, and they flow round with it. And its change of
+ * link (view.switch "igloo" — LinksController.changeLink): the volume changes under the particles
+ * as a burst of `noise` stirs them — the footer's own strength, not MOTION's share — calming over
+ * `duration` s, and the turn starts again at `reset`: face on. (The footer started each of its logos
+ * at 1.5π, its volumes' own front; ours face the camera unturned.)
+ */
+const ENTRY = { spin: 0.00075, noise: 1, duration: 0.5, reset: 0 };
+
+/**
+ * The footer's particles' sound, for a page that plays it (view.sound — Home's What we do; the
+ * clone's ParticlesSoundControl): low while its room's in view, swelling as the pointer moves over
+ * the shape. Over it means within `radius` (model units) of its middle — the clone's unseen ball
+ * round it. Every `tick` s, how far the pointer has moved there adds `gain` × that to a target
+ * that falls by `decay` a tick (a move after it's been still `rest` s, just come over the shape, or
+ * jumped further than `jump`, adds nothing), held within the room's strength (view.soundStrength:
+ * how much of the room is in view); the swell eases `follow` of the way to it; and the sound's level
+ * is `base` × the strength + `swell` × the swell. Each change of service adds `change` to the target.
+ */
+const ROOM_SOUND = {
+  radius: 0.27,
+  tick: 0.015,
+  rest: 0.15,
+  jump: 0.3,
+  gain: 4,
+  decay: 0.97,
+  follow: 0.05,
+  base: 0.04,
+  swell: 0.21,
+  change: 1,
+};
 
 const upAxis = new Vector3(0, 1, 0);
 
@@ -288,7 +343,10 @@ const simulationShader = /* glsl */ `
   uniform float uInteractForce;
   uniform float uShimmer;
   uniform float uMotion;
+  uniform float uBurstMotion;
   uniform float uGather;
+  uniform float uRotation;
+  uniform float uContain;
 
   uniform sampler3D tVolume;
   uniform float uVolumeScale;
@@ -304,6 +362,7 @@ const simulationShader = /* glsl */ `
 
   ${glslTiming}
   ${glslBitangentNoise}
+  ${glslRotateY}
   ${glslSplit}
 
   // The footer read this from an attribute its full-screen quad never had: WebGL's default value
@@ -314,8 +373,11 @@ const simulationShader = /* glsl */ `
     vec4 currentPos = texelFetch(tTexture1, uv, 0);
     vec4 currentVel = texelFetch(tTexture2, uv, 0);
 
-    // sample volume (the shape holds still: the footer turned it around Y here)
-    vec3 samplePos = (currentPos.xyz / uCubeSize) * uVolumeScale + 0.5;
+    // constant rotation — the footer's turn about Y (ENTRY), for a page that spins its shape; 0, face on, otherwise
+    mat3 rotMatrix = rotateY(uRotation);
+
+    // sample volume
+    vec3 samplePos = rotMatrix * (currentPos.xyz / uCubeSize) * uVolumeScale + 0.5;
 
     vec4 volData = texture(tVolume, samplePos);
 
@@ -331,7 +393,7 @@ const simulationShader = /* glsl */ `
       volData = mix(volData, groupData, along);
     }
 
-    vec3 grad = normalize(volData.rgb * 2.0 - 1.0);
+    vec3 grad = normalize(volData.rgb * 2.0 - 1.0) * rotMatrix;
     float dist = (volData.a * 2.0 - 1.0) * 2.0;
 
     // fluid sim interaction — read where the particle is drawn
@@ -352,8 +414,9 @@ const simulationShader = /* glsl */ `
 
     float additionalNoise = max(uAdditionalNoise, uShowNoise);
 
-    // add curl noise (the footer's base was 0.0002; uShimmer halves it), all of it scaled by uMotion
-    float force1 = (uShimmer * (0.7 + 0.3 * vRand.z) + 0.0004 * additionalNoise) * uMotion;
+    // add curl noise (the footer's base was 0.0002; uShimmer halves it), all of it scaled by uMotion —
+    // a burst by uBurstMotion: the same, or the footer's own for its change of link (ENTRY)
+    float force1 = uShimmer * (0.7 + 0.3 * vRand.z) * uMotion + 0.0004 * additionalNoise * uBurstMotion;
     currentVel.xyz += BitangentNoise4D(vec4((currentPos.xyz) * 7.0, time * (1.0 + 0.7 * vRand.y))) * force1 * dtRatio;
 
     // towards the original position
@@ -368,9 +431,14 @@ const simulationShader = /* glsl */ `
     // friction
     currentVel.xyz *= frictionFPS(0.9, dtRatio);
 
-    // add vel to position — no walls: the footer clamped it to a cylinder here, but a push may now
-    // carry it anywhere on screen, and the pulls above bring it back
+    // add vel to position — no walls, unless the page shows the footer's forcefield (uContain, WALLS):
+    // otherwise a push may carry it anywhere on screen, and the pulls above bring it back
     currentPos.xyz += currentVel.xyz * dtRatio;
+    if (uContain > 0.5) {
+      currentPos.y = clamp(currentPos.y, ${WALLS.bottom.toFixed(3)}, ${WALLS.top.toFixed(3)});
+      float reach = length(currentPos.xz);
+      if (reach > ${WALLS.radius.toFixed(3)}) currentPos.xz *= ${WALLS.radius.toFixed(3)} / reach;
+    }
 
     // wrapped diffuse light (GPU Gems 1, ch. 16) plus a little bounce
     vec3 lightPos = toShape * normalize(uLightPos);
@@ -569,6 +637,8 @@ class ParticleVolume {
   introPending = false;
   /** Seen, but the page's hero heading is still on: the entrance waits for it (startIntro) */
   introWaiting = false;
+  /** Formed ahead (view.formed), its particles not yet settled on the shape (settle) */
+  unsettled = false;
   /** The mouse on the page (client px), null while it's off it; the shape's lean towards it (radians about x and y) */
   mouse = null;
   lean = new Vector2();
@@ -589,9 +659,25 @@ class ParticleVolume {
   rise = 0;
   landed = null;
   platform = null;
+  /**
+   * The particles' sound (ROOM_SOUND): where the pointer last was over the shape (model units, from
+   * its middle) and where it was a tick ago, whether it's over it now or has just come over it, when
+   * it last moved there, the last tick, and the swell and its target
+   */
+  roomSound = {
+    at: new Vector2(),
+    last: new Vector2(),
+    over: false,
+    hovered: false,
+    movedAt: 0,
+    tickAt: 0,
+    target: 0,
+    swell: 0,
+  };
   platformRequested = false;
   footWorld = new Vector3();
   platformPosition = new Vector3();
+  rimWorld = new Vector3();
   platformScale = new Vector3();
 
   constructor(host, { shape = "gear", surface, view, landTarget } = {}) {
@@ -708,7 +794,10 @@ class ParticleVolume {
         uInteractForce: { value: 0 },
         uShimmer: { value: SHIMMER },
         uMotion: { value: MOTION },
+        uBurstMotion: { value: MOTION },
         uGather: { value: 1 },
+        uRotation: { value: 0 },
+        uContain: { value: 0 },
         uAdditionalNoise: { value: 0 },
         uShowNoise: { value: 1 },
         time: { value: 0 },
@@ -819,6 +908,17 @@ class ParticleVolume {
         new ParticleBloom(this.bloomSource, { blendFunction: BlendFunction.SCREEN, mipmapBlur: true, ...IGLOO.bloom }),
       ),
     );
+    // Home's What we do (a view with a `cut`): the IGLOO clone's ice cuts (src/lib/ice-cut.js), its
+    // side of each — coming in out of the hero (view.cut), the frame below the crack, jolted and
+    // smeared as the clone's second scene, and the night alone above it, the hero over it there;
+    // leaving for Clients (view.cutOut), the frame above the crack as the clone's first scene, the
+    // night below, Clients over it there. Only while one's under way
+    if ("cut" in this.view) {
+      this.iceCut = createIceCut(this.renderer);
+      this.cutPass = new ShaderPass(this.createCutMaterial());
+      this.cutPass.enabled = false;
+      this.composer.addPass(this.cutPass);
+    }
     const finalPass = new EffectPass(this.camera, new SMAAEffect({ preset: SMAAPreset.HIGH }));
     finalPass.dithering = true;
     this.composer.addPass(finalPass);
@@ -827,14 +927,15 @@ class ParticleVolume {
     this.listen();
 
     // Motion on, the footer as it plays — its entrance the first time the shape is on screen, as a
-    // page may build it ahead of time (the hero's is on screen at once); motion reduced, one settled
-    // still frame
+    // page may build it ahead of time (the hero's is on screen at once), or none for a shape the page
+    // brings in another way (view.formed); motion reduced, one settled still frame
     this.motion = gsap.matchMedia();
     this.motion.add(
       { animate: "(prefers-reduced-motion: no-preference)", reduce: "(prefers-reduced-motion: reduce)" },
       ({ conditions }) => {
         if (conditions.reduce) return this.showStill();
-        if (this.seen) this.startIntro();
+        if (this.view.formed) this.formAhead();
+        else if (this.seen) this.startIntro();
         else this.introPending = true;
         gsap.ticker.add(this.tick);
         return () => {
@@ -861,15 +962,63 @@ class ParticleVolume {
   async warm() {
     await this.platformLoading;
     if (this.disposed) return;
-    const { points, platform } = this;
-    const was = { points: points.visible, platform: platform?.mesh.visible };
+    const { points, platform, room, view } = this;
+    const was = { points: points.visible, platform: platform?.mesh.visible, room: room?.group.visible, cut: view.cut };
     points.visible = true;
     if (platform) platform.mesh.visible = true;
+    if (room) room.group.visible = true;
+    // Half way through the cut, so its pass is compiled too
+    if (this.cutPass) view.cut = 0.5;
     this.fluid.step(this.time, 1, this.aspect ?? 1);
-    this.simulate(1);
+    // Formed ahead: settled on the shape now, unseen, rather than the moment it comes on screen
+    if (this.unsettled) this.settle();
+    else this.simulate(1);
     this.render(0);
     points.visible = was.points;
     if (platform) platform.mesh.visible = was.platform;
+    if (room) room.group.visible = was.room;
+    if (this.cutPass) view.cut = was.cut;
+  }
+
+  /**
+   * The cut over the frame (cutPass): coming in (uIceSecond 1), the frame below the crack — sampled
+   * lower where its blocks haven't jolted yet, smeared ahead of the crack — and the night above it
+   * (backgroundTarget, drawn for it); leaving (0), the frame above the crack — sampled higher where
+   * its blocks have jolted, smeared behind the crack — and the night below
+   */
+  createCutMaterial() {
+    return new ShaderMaterial({
+      uniforms: {
+        ...this.iceCut.uniforms,
+        inputBuffer: { value: null },
+        tBackground: { value: this.backgroundTarget.texture },
+      },
+      vertexShader: passVertexShader,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D inputBuffer;
+        uniform sampler2D tBackground;
+        varying vec2 vUv;
+        ${glslIceCut}
+
+        void main() {
+          vec3 ice = iceCut(vUv);
+          vec4 night = texture2D(tBackground, vUv);
+          // How much of the frame shows here: below the crack coming in, above it leaving
+          float shown = mix(1.0 - ice.x, ice.x, uIceSecond);
+          if (shown <= 0.0) {
+            gl_FragColor = night;
+            return;
+          }
+          vec2 jolt = vec2(0.0, ${ICE_CUT.shift.toFixed(4)} * mix(-ice.z, 1.0 - ice.z, uIceSecond));
+          vec4 noise = iceNoise();
+          float smear = mix(ice.y * noise.r, (1.0 - ice.y) * noise.g, uIceSecond);
+          vec4 room = iceSmear(inputBuffer, vUv + jolt, iceDistortion(vUv), smear);
+          gl_FragColor = mix(night, room, shown);
+        }
+      `,
+      depthTest: false,
+      depthWrite: false,
+    });
   }
 
   createBackground() {
@@ -913,6 +1062,7 @@ class ParticleVolume {
       const y = 1 - (event.clientY - rect.top) / rect.height;
       this.fluid.pointer.position.set(x, y);
       this.stirredAt = this.time;
+      this.trackRoomSound(event, rect);
     };
     this.onClick = () => this.shiver();
     this.surface.addEventListener("pointermove", this.onPointerMove, { passive: true });
@@ -1003,10 +1153,12 @@ class ParticleVolume {
     this.points.visible = presence > 0;
     this.material.uniforms.uPresence.value = MathUtils.clamp(presence, 0, 1);
 
-    // How far into a landing (LAND, with the page's changes), if the page has one under way
+    // How far into a landing (LAND, with the page's changes), if the page has one under way — in
+    // the clone's links room (LAND.room), the particles are kept inside its forcefield
     const target = land > 0 ? this.view.landTarget?.getBoundingClientRect() : null;
     const landing = target ? Math.min(land, 1) : 0;
     const fit = this.landFit;
+    this.simulation.uniforms.uContain.value = target && fit.room ? 1 : 0;
 
     // Turned whole — and leaning to face the mouse — particles and all, so it stays crisp; the
     // simulation reads the turn from matrixWorld
@@ -1048,9 +1200,10 @@ class ParticleVolume {
    * under the shape's foot, turned and leaning with it, as far below that as it still has to come.
    */
   updateLanding(target) {
-    const { platform } = this;
+    const { platform, room } = this;
     this.rise = 0;
     if (platform) platform.mesh.visible = false;
+    if (room) room.group.visible = false;
     if (!target) {
       this.landed = null;
       return;
@@ -1058,12 +1211,17 @@ class ParticleVolume {
 
     const { fullHeight, canvasHeight } = this.box;
     const fit = this.landFit;
-    // The foot, turned and leaning with the shape, and how far below the centre it shows (at its depth)
-    const foot = this.footWorld.copy(this.foot).applyQuaternion(this.baseQuaternion);
+    // The foot, turned and leaning with the shape, and how far below the centre it shows (at its
+    // depth) — a spinning shape's on its upright axis, which it turns about; in the clone's links
+    // room, the room's floor under the shape's middle, as the clone has it (WALLS.floor)
+    const foot = this.footWorld.copy(this.foot);
+    if (this.view.spin) foot.x = 0;
+    if (fit.room) foot.set(0, WALLS.floor, 0);
+    foot.applyQuaternion(this.baseQuaternion);
     const perspective = this.distance / (this.distance + foot.z);
     const footDown = -foot.y * this.pixelsPerUnit * perspective;
     // The gap between the foot and the podium's top, should the shape float over it (model units)
-    const gap = fit.float * SHAPE_SIZE;
+    const gap = fit.room ? 0 : fit.float * SHAPE_SIZE;
 
     // Where the centre rests on the platform (canvas px), and the middle, where it waits till then
     const rest = target.top - this.renderer.domElement.getBoundingClientRect().top + fit.at * target.height;
@@ -1072,20 +1230,39 @@ class ParticleVolume {
     this.landed = fit.ride || rest <= middle;
     if (!platform) return;
 
-    // Its podium's top on screen: drawn from just below the canvas to well above it (its floor reaches down)
-    const top = rest + footDown + gap * this.pixelsPerUnit * perspective;
-    const presence = MathUtils.clamp(this.view.presence ?? 1, 0, 1);
-    platform.mesh.visible = presence > 0 && top < canvasHeight + 2 && top > -0.6 * fullHeight;
-    platform.update(this.time, presence);
     // Under the foot (and the gap), as far below as it's still to come — screen px into model units at the foot's depth
     const below = (rest - middle - this.rise) / (this.pixelsPerUnit * perspective);
     this.platformPosition.copy(foot).y -= below + gap;
+
+    // Its podium's top on screen: drawn from just below the canvas to well above it (its floor reaches
+    // down). A wide floor's far rim (its reach, igloo-floor.js) shows well above its top through a
+    // near lens: drawn as soon as that's on screen, or it would pop in under a room already there
+    const top = rest + footDown + gap * this.pixelsPerUnit * perspective;
+    const rim = this.rimWorld
+      .set(0, 0, (platform.reach ?? 0) * platform.radius * fit.podium)
+      .applyQuaternion(this.baseQuaternion)
+      .add(this.platformPosition);
+    const rimTop = middle + this.rise - rim.y * this.pixelsPerUnit * (this.distance / (this.distance + rim.z));
+    const presence = MathUtils.clamp(this.view.presence ?? 1, 0, 1);
+    platform.mesh.visible = presence > 0 && Math.min(top, rimTop) < canvasHeight + 2 && top > -0.6 * fullHeight;
+    platform.update(this.time, presence);
     platform.mesh.matrix.compose(
       this.platformPosition,
       this.baseQuaternion,
       this.platformScale.setScalar(platform.radius * fit.podium),
     );
     platform.mesh.matrixWorldNeedsUpdate = true;
+
+    // The rest of the room on the floor's top, with it — on screen as soon as any of it is: it rises
+    // well above the floor (canvas px are model units at the foot's depth, times pixelsPerUnit)
+    if (room) {
+      const roomTop = top - room.height * fit.podium * this.pixelsPerUnit * perspective;
+      room.group.visible = presence > 0 && roomTop < canvasHeight + 2 && top > -0.6 * fullHeight;
+      room.group.position.copy(this.platformPosition);
+      room.group.quaternion.copy(this.baseQuaternion);
+      room.group.scale.setScalar(fit.podium);
+      room.update(this.time, presence);
+    }
   }
 
   /** LAND, with whatever the page changes for its own landing (view.landing) */
@@ -1094,8 +1271,9 @@ class ParticleVolume {
   }
 
   /**
-   * The platform (the landing's: brick-platform.js, or igloo-floor.js), loaded once the page has a
-   * landing — at once if it's already under way, else when the browser has a moment after the entrance
+   * The platform (the landing's: brick-platform.js, or igloo-floor.js — and with LAND.room the rest
+   * of the clone's links room on it, igloo-room.js), loaded once the page has a landing — at once if
+   * it's already under way, else when the browser has a moment after the entrance
    */
   preparePlatform() {
     if (this.platformRequested || !this.view.landTarget) return;
@@ -1103,20 +1281,34 @@ class ParticleVolume {
     const load = () => {
       this.cancelPlatformIdle = null;
       const anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+      const fit = this.landFit;
       const loading =
-        this.landFit.platform === "floor"
+        fit.platform === "floor"
           ? loadIglooFloor({ anisotropy })
           : loadBrickPlatform({ size: SHAPE_SIZE, light: IGLOO.light, anisotropy });
-      return loading.then((platform) => {
-        if (!platform) return;
+      const roomLoading = fit.room ? loadIglooRoom({ anisotropy }) : Promise.resolve(null);
+      return Promise.all([loading, roomLoading]).then(([platform, room]) => {
         if (this.disposed) {
-          platform.dispose();
+          platform?.dispose();
+          room?.dispose();
+          return;
+        }
+        // The room stands on its floor: none without one
+        if (!platform) {
+          room?.dispose();
           return;
         }
         this.platform = platform;
         // Its glow blooms; its bricks hide the particles behind them there too
         platform.mesh.layers.enable(BLOOM_LAYER);
         this.scene.add(platform.mesh);
+        if (room) {
+          this.room = room;
+          // Its light blooms, as everything in the clone's room did
+          room.meshes.forEach((mesh) => mesh.layers.enable(BLOOM_LAYER));
+          room.group.visible = false;
+          this.scene.add(room.group);
+        }
       });
     };
     if (this.view.land > 0) this.platformLoading = load();
@@ -1193,9 +1385,13 @@ class ParticleVolume {
     uSplit.value = ready ? MathUtils.clamp(this.view.split ?? 0, 0, 1) : 0;
   }
 
-  /** Turns into another shape (ParticleVolume's morph): updateShape() takes it up on the next frame */
-  morph(name) {
+  /**
+   * Turns into another shape (ParticleVolume's morph) — the page having gone `direction` (1 on, −1
+   * back; else by its order) — updateShape() takes it up on the next frame
+   */
+  morph(name, direction) {
     this.view.shape = name;
+    if (direction) this.view.direction = direction;
   }
 
   /**
@@ -1218,13 +1414,22 @@ class ParticleVolume {
 
   /**
    * Another shape, when the page asks (view.shape): the simulation pulls the particles onto its
-   * volume while a burst of noise scatters them (SWITCH) — or the shape turns round into it (view.switch
-   * "flip": FLIP) — or, with reduced motion, they're settled straight onto it. Asked again while it's
-   * turning round, it becomes the latest shape asked for. Returns whether it changed.
+   * volume while a burst of noise scatters them (SWITCH) — or the footer's own change of link
+   * (view.switch "igloo": ENTRY) — or the shape turns round into it (view.switch "flip": FLIP) — or,
+   * with reduced motion, they're settled straight onto it. Asked again while it's turning round, it
+   * becomes the latest shape asked for. Returns whether it changed.
    */
   updateShape() {
     const name = this.view.shape;
     if (!name || name === this.shapeName || !shapes[name] || this.flipping) return false;
+    if (this.view.switch === "igloo") {
+      this.becomeShape(name, 0);
+      this.burst(ENTRY.noise, ENTRY.duration, 1);
+      if (!this.still) this.simulation.uniforms.uRotation.value = ENTRY.reset;
+      // The particles' sound swells with it (ROOM_SOUND)
+      this.roomSound.target += ROOM_SOUND.change;
+      return true;
+    }
     if (this.view.switch !== "flip" || this.still) {
       this.becomeShape(name, SWITCH.noise);
       return true;
@@ -1242,10 +1447,13 @@ class ParticleVolume {
   }
 
   /**
-   * Becomes `name`, its particles given a burst of `noise` to gather by. It stands where the first
-   * shape stood: the shape moves so its foot meets the first one's, so a landing platform (placed
-   * under that foot) stays put as the shapes change — and stirs, as the Igloo's floor did when its
-   * link changed, on or back with the page's order.
+   * Becomes `name`, its particles given a burst of `noise` to gather by (none: the caller gives
+   * its own). It stands where the first shape stood: the shape moves so its foot meets the first
+   * one's — a spinning shape only up or down, on the axis it turns about; in the clone's links room
+   * not at all, every shape centred as the clone's were — so a landing platform (placed under that
+   * foot) stays put as the shapes change; and that stirs, as the Igloo's floor did when its link
+   * changed, on or back: the way the page says it went (view.direction — past the last shape and
+   * round to the first is still on), or by the page's order.
    */
   becomeShape(name, noise) {
     if (!shapes[name] || name === this.shapeName) return;
@@ -1257,12 +1465,16 @@ class ParticleVolume {
     // The page's order: the first shape, then its others
     const [first] = this.shapeVolumes.keys();
     const order = [first, ...(this.view.shapes ?? [])];
-    const direction = order.indexOf(name) >= order.indexOf(this.shapeName) ? 1 : -1;
+    const direction = this.view.direction ?? (order.indexOf(name) >= order.indexOf(this.shapeName) ? 1 : -1);
     if (!this.still) this.platform?.turn?.(direction);
     this.shapeName = name;
     this.simulation.uniforms.tVolume.value = volume;
     const foot = footOf(shapes[name]);
-    const stand = { x: this.foot.x - foot.x, y: this.foot.y - foot.y };
+    const centred = this.view.land > 0 && this.landFit.room;
+    const stand = {
+      x: this.view.spin || centred ? 0 : this.foot.x - foot.x,
+      y: centred ? 0 : this.foot.y - foot.y,
+    };
     if (this.still) this.points.position.set(stand.x, stand.y, 0);
     else
       gsap.to(this.points.position, {
@@ -1271,13 +1483,29 @@ class ParticleVolume {
         ease: "power2.inOut",
         overwrite: true,
       });
-    if (!this.still) {
-      gsap.fromTo(
-        this.simulation.uniforms.uAdditionalNoise,
-        { value: noise },
-        { value: 0, duration: SWITCH.duration, ease: "power2.inOut", overwrite: true },
-      );
-    }
+    if (noise > 0) this.burst(noise, SWITCH.duration);
+  }
+
+  /**
+   * A burst of noise through the particles: `strength` of the footer's, calming over `duration` s
+   * (power2.inOut) — scaled by MOTION as all their motion is, or by `motion` (the footer's change of
+   * link moves them as much as the footer's did: 1). None with reduced motion.
+   */
+  burst(strength, duration, motion = MOTION) {
+    if (this.still) return;
+    const { uAdditionalNoise, uBurstMotion } = this.simulation.uniforms;
+    uBurstMotion.value = motion;
+    gsap.fromTo(
+      uAdditionalNoise,
+      { value: strength },
+      {
+        value: 0,
+        duration,
+        ease: "power2.inOut",
+        overwrite: true,
+        onComplete: () => (uBurstMotion.value = MOTION),
+      },
+    );
   }
 
   /** Makes the targets' volumes, one after another, off the page's thread (bakeVoxelVolume) */
@@ -1306,6 +1534,32 @@ class ParticleVolume {
   startIntro() {
     if (this.view.holdIntro) this.introWaiting = true;
     else this.playIntro();
+  }
+
+  /**
+   * No entrance (view.formed — Home's What we do, which the ice cut out of the hero reveals): the
+   * shape is all there the first time it's drawn, as the entrance leaves it, its particles settled
+   * on it ahead (settle: behind Home's cover as it warms up, else as it first comes on screen)
+   */
+  formAhead() {
+    const { uVisible, uAlpha, uInitialGlow } = this.material.uniforms;
+    const { uShowNoise, uInteractForce, uGather } = this.simulation.uniforms;
+    uVisible.value = 1;
+    uAlpha.value = 1;
+    uInitialGlow.value = 0;
+    uShowNoise.value = 0;
+    uInteractForce.value = 1;
+    uGather.value = 1;
+    this.unsettled = true;
+  }
+
+  /**
+   * The particles onto the shape at once: SETTLE_FRAMES steps of their simulation — the view as it
+   * stands (never updateCamera here: it would hide what warm() shows for its frame ahead)
+   */
+  settle() {
+    this.unsettled = false;
+    for (let i = 0; i < SETTLE_FRAMES; i++) this.simulate(1);
   }
 
   playIntro() {
@@ -1347,7 +1601,7 @@ class ParticleVolume {
       }
       const { left, width, scale, turn, presence, land = 0, landTarget } = this.view;
       const landAt = land > 0 && landTarget ? Math.round(landTarget.getBoundingClientRect().top) : 0;
-      const place = `${left} ${width} ${scale} ${turn} ${presence} ${land} ${landAt} ${Boolean(this.platform)} ${this.shapeName}`;
+      const place = `${left} ${width} ${scale} ${turn} ${presence} ${land} ${landAt} ${Boolean(this.platform)} ${this.shapeName} ${this.view.cut} ${this.view.cutOut}`;
       if (place === drawn) return;
       drawn = place;
       this.updateCamera();
@@ -1363,12 +1617,7 @@ class ParticleVolume {
 
   /** A click: the burst of noise the footer's particles gave when it switched links — `strength` of it */
   shiver(strength = 1) {
-    if (this.still) return;
-    gsap.fromTo(
-      this.simulation.uniforms.uAdditionalNoise,
-      { value: strength },
-      { value: 0, duration: 0.5, ease: "power2.inOut", overwrite: true },
-    );
+    this.burst(strength, 0.5);
   }
 
   tick(_time, deltaTime) {
@@ -1376,16 +1625,26 @@ class ParticleVolume {
     // says so through cover.js), nothing is simulated or drawn — which cover.js passes on
     const drawing = this.visible && !this.view.hidden && !backdropCovered();
     setBackdropDrawing(this, drawing);
-    if (!drawing) return;
+    if (!drawing) {
+      // Its particles unseen, their sound falls silent
+      if (this.view.sound) siteSound.setLevel("particles", 0);
+      return;
+    }
     // In 60fps frames, capped (as the Igloo engine's) so a long pause doesn't fling the particles
     const ratio = Math.min(deltaTime / (1000 / 60), 5);
     this.time += deltaTime / 1000;
     this.preparePlatform();
     this.updateShape();
+    // The footer's own turn (view.spin), kept within one turn so the shader's angle stays precise
+    if (this.view.spin) {
+      const { uRotation } = this.simulation.uniforms;
+      uRotation.value = (uRotation.value - Math.min(deltaTime, 100) * ENTRY.spin) % (Math.PI * 2);
+    }
     this.updateLean(deltaTime / 1000);
     this.updateCamera();
     this.updateSplit();
     this.updateShimmer(deltaTime / 1000);
+    this.updateRoomSound();
     // Just come down onto the platform (it was coming up a moment ago)
     if (this.landed && this.wasLanded === false && this.platform?.mesh.visible) this.touchDown();
     this.wasLanded = this.landed;
@@ -1397,10 +1656,48 @@ class ParticleVolume {
     // Particles away (view.presence 0), or waiting for their entrance: the background drifts on
     // alone, nothing else is simulated — so the shape still forms when they come
     if (this.points.visible && !this.introWaiting) {
+      if (this.unsettled) this.settle();
       this.fluid.step(this.time, ratio, this.aspect);
       this.simulate(ratio);
     }
     this.render(deltaTime / 1000);
+  }
+
+  /**
+   * The pointer moved (`event`, over the canvas's box `rect`): whether it's over the shape, for its
+   * particles' sound (ROOM_SOUND), and where — only when it moves, as the clone's hits did, so the
+   * page scrolling the shape under a still pointer isn't a move
+   */
+  trackRoomSound(event, rect) {
+    if (!this.view.sound || !this.box) return;
+    const sound = this.roomSound;
+    const x = (event.clientX - (rect.left + this.box.width / 2 + this.offset)) / this.pixelsPerUnit;
+    const y = (event.clientY - (rect.top + this.box.fullHeight / 2 + this.rise)) / this.pixelsPerUnit;
+    const over = Math.hypot(x, y) <= ROOM_SOUND.radius;
+    if (over && !sound.over) sound.hovered = true;
+    sound.over = over;
+    if (over) sound.at.set(x, y);
+  }
+
+  /** The particles' sound, each frame drawn (ROOM_SOUND: the clone's ParticlesSoundControl, line for line) */
+  updateRoomSound() {
+    if (!this.view.sound) return;
+    const sound = this.roomSound;
+    if (this.time - sound.tickAt < ROOM_SOUND.tick) return;
+    sound.tickAt = this.time;
+    const strength = MathUtils.clamp(this.view.soundStrength ?? 0, 0, 1);
+    let distance = sound.at.distanceTo(sound.last);
+    const sinceMove = this.time - sound.movedAt;
+    if (distance > 0) sound.movedAt = this.time;
+    if (sinceMove > ROOM_SOUND.rest || sound.hovered || distance > ROOM_SOUND.jump) {
+      sound.last.copy(sound.at);
+      distance = 0;
+    }
+    sound.hovered = false;
+    sound.target = MathUtils.clamp((sound.target + distance * ROOM_SOUND.gain) * ROOM_SOUND.decay, 0, strength);
+    sound.swell = MathUtils.clamp(MathUtils.lerp(sound.swell, sound.target, ROOM_SOUND.follow), 0, strength);
+    sound.last.copy(sound.at);
+    siteSound.setLevel("particles", ROOM_SOUND.base * strength + sound.swell * ROOM_SOUND.swell);
   }
 
   /** The wander, eased between all of it (the pointer stirring, STIR.hold) and view.calm's share (still) */
@@ -1485,6 +1782,22 @@ class ParticleVolume {
       return;
     }
 
+    // A cut under way — in from the hero (view.cut) or out to Clients (view.cutOut): the night alone,
+    // for the other side of the crack — at half the resolution, as when it's alone — and the noise
+    // moved on for the frame
+    if (this.cutPass) {
+      const into = this.view.cut ?? 0;
+      const out = this.view.cutOut ?? 0;
+      const arriving = into > 0 && into < 1;
+      this.cutPass.enabled = arriving || (out > 0 && out < 1);
+      this.iceCut.set(arriving ? into : out, { aspect: this.aspect, second: arriving });
+      if (this.cutPass.enabled) {
+        if (!this.still) this.iceCut.jitter();
+        renderer.setRenderTarget(this.backgroundTarget);
+        renderer.render(this.background, camera);
+      }
+    }
+
     // The particles alone — and a landing platform's glow — for the bloom to glow from
     camera.layers.set(BLOOM_LAYER);
     platform?.setBloomPass(true);
@@ -1500,11 +1813,13 @@ class ParticleVolume {
   dispose() {
     this.disposed = true;
     setBackdropDrawing(this, false);
+    if (this.view.sound) siteSound.setLevel("particles", 0);
     window.clearTimeout(this.splitTimer);
     window.clearTimeout(this.platformTimer);
     window.clearTimeout(this.shapeTimer);
     this.cancelPlatformIdle?.();
     this.platform?.dispose();
+    this.room?.dispose();
     this.splitVolumes.forEach((volume) => volume.dispose());
     this.shapeVolumes.forEach((volume) => volume !== this.volume && volume.dispose());
     this.motion.revert();
@@ -1519,6 +1834,7 @@ class ParticleVolume {
     this.intersectionObserver.disconnect();
 
     this.composer.dispose();
+    this.iceCut?.dispose();
     this.bloomSource.dispose();
     this.backgroundTarget.dispose();
     this.fluid.dispose();

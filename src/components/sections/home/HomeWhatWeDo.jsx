@@ -1,71 +1,108 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Button from "@/components/ui/Button";
-import DecodeSwap from "@/components/ui/DecodeSwap";
+import WhatWeDoArrows from "@/components/sections/home/what-we-do/WhatWeDoArrows";
+import WhatWeDoNames from "@/components/sections/home/what-we-do/WhatWeDoNames";
 import Eyebrow from "@/components/ui/Eyebrow";
 import ParticleVolume from "@/components/ui/ParticleVolume";
 import { homeServices } from "@/data/homeServices";
-import usePrefersReducedMotion from "@/hooks/usePrefersReducedMotion";
-import { ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { cn } from "@/utils/cn";
-
-const pad = (n) => String(n).padStart(2, "0");
+import { siteSound } from "@/lib/audio/site-sound";
+import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { createCutSnap, CUT_MOTION, cutMask, cutShift } from "@/lib/ice-cut";
 
 /**
  * The object's place (particle-volume.js LAND, as view.landing): its larger side `width` of the
  * stage's middle five-sixths (no more than `height` of its height), its centre `at` of the way down,
- * face on (`tilt` 0), over the IGLOO clone's footer floor (`platform`, igloo-floor.js) at the
- * clone's own size beside it (`podium` 1) and floating as high over it as the clone's shapes do
- * (`float`: their centre 0.345 over the floor's top, half of 0.474 of that their own) — so the
- * floor's rings reach across the screen under it (What we do slider). The engine is fixed behind
- * the page, so object and floor `ride` the section: they scroll in and out with it
+ * face on (`tilt` 0), seen through the IGLOO clone's own lens in its links room (`fov` 30°), over its
+ * footer floor (`platform`, igloo-floor.js) at the clone's own size beside it (`podium` 1), inside
+ * its forcefield and under its ring of light (`room`, igloo-room.js) — every shape centred, floating
+ * where the clone's do, the floor's top 0.345 under its middle — so the room reaches across the
+ * screen round it. The engine is fixed behind the page, so object and room `ride` the stage: they
+ * come in and go with it, and stay while it's held
  */
 const LANDING = {
   width: 0.48,
   height: 0.6,
   at: 0.46,
   tilt: 0,
-  float: 0.23,
+  fov: 30,
   podium: 1,
   platform: "floor",
+  room: true,
   ride: true,
 };
 
-/** It plays on its own while at least `visible` of it is on screen (the bar's fill, 5 s, is the timer: --animate-fill-bar) */
-const AUTOPLAY = { visible: 0.5 };
+/**
+ * The room's controls — its arrows, its names, the keyboard's arrow keys — are on while it's held on
+ * screen: from once the cut in out of the hero is `revealed` of the way through (the crack well past
+ * them) till the cut out to Clients is as far from its end; a finger swiping across the room changes
+ * the service when it's dragged `swipe` px at `speed` px a second (the clone's numbers)
+ */
+const CONTROLS = { revealed: 0.8, swipe: 100, speed: 1000 };
 
 /**
- * What we do (Home chapter 03): one service at a time, its object made of pixel particles floating
- * over the IGLOO clone's footer floor, its rings lit blue. Level with the object's centre, its name
- * on the left and the button to its page on the right — on phones both under the object; on the
- * pedestal the bars, the service in view's blue, and the count.
+ * The room's particles' sound (particle-volume.js ROOM_SOUND) is all there while the room fills the
+ * screen and gone once it's `reach` of a screen out of it either way (the clone's faded with its
+ * room's scroll)
+ */
+const SOUND = { reach: 0.5 };
+
+const count = homeServices.length;
+const clamp = (value) => Math.min(Math.max(value, 0), 1);
+
+/**
+ * What we do (Home chapter 03), laid out as the IGLOO clone's links room: one service at a time,
+ * its object made of pixel particles floating face on over the clone's footer floor, inside its
+ * forcefield and under its ring of light; beside it the clone's two arrows, and at the foot of the
+ * room its names, the current one framed — the way to its page. With the sound on, the particles
+ * play the clone's sound for them, swelling as the pointer moves over them.
  *
- * It plays on its own: every 5 seconds the object turns round about its upright axis, right to left, and comes round as the
- * next service (particle-volume.js FLIP), the name crossfades, and the button's label decodes letter
- * by letter while the button holds still. The current bar fills meanwhile — the timer — and, full,
- * brings the next; past the last, the first again. The bars pick a service too. It holds while less
- * than half of it is on screen, while the pointer is on the bars or the button, and while keyboard
- * focus is inside; with reduced motion nothing plays on its own and the objects simply change.
+ * The room is held on screen while the scroll goes through the services, a screen of scroll for
+ * each (globals.css --spacing-what-we-do, the user, 2026-12-09): the nearest one shows. As it comes,
+ * the object changes as the clone's did — its particles stirred while the shape under them changes
+ * (particle-volume.js ENTRY) — the floor's rings spin on, the names decode into their new places,
+ * the arrow that way blinks, and with the sound on the clone's long blip plays. The arrows (or the
+ * keyboard's arrow keys, or a swipe) scroll to the service before or after — none past the first or
+ * the last. Nothing changes on its own, and the object doesn't turn.
+ *
+ * It comes in out of the hero, and goes on to Clients, as the IGLOO clone's scenes come in out of
+ * each other — its ice cut (src/lib/ice-cut.js): over the screen of scroll in which its top comes up
+ * the screen it shows below a crack climbing the screen on a slant, rising the last of the way into
+ * place; over the one in which its foot does, it drifts off above the next crack as Clients rises
+ * in below it (IceCut). The engine cuts its side of each, the words follow the crack; left resting
+ * part of the way through either, the page eases on to the nearer end.
  *
  * Its particle engine is also the Home page's backdrop: fixed behind the whole page, its drifting
  * night gradient stays put while the sections scroll over it — the hero (see-through once its planet
  * falls away) and this chapter have no background of their own; Clients, the closing call and the
- * footer cover it with theirs. The object and its floor only show while the chapter's on screen,
- * riding it in and out; the entrance waits for it. Past the chapter, the covering sections fill the
+ * footer cover it with theirs. The object and its room only show while the chapter's on screen — all
+ * there from the first, for the crack to reveal. Past the chapter, the covering sections fill the
  * screen and the engine pauses.
  */
 export default function HomeWhatWeDo() {
   const sectionRef = useRef(null);
-  // Where the object lands: the section's middle five-sixths, so it leaves room for the words either side
+  // The room held on screen: its words and the object's landing — what rises into place below the
+  // crack coming in, and drifts off above it leaving
+  const stageRef = useRef(null);
+  // Where the object lands: the stage's middle five-sixths, so it leaves room for the words either side
   const landRef = useRef(null);
-  const calm = usePrefersReducedMotion();
-  const [active, setActive] = useState(0);
-  const [inView, setInView] = useState(false);
-  const [held, setHeld] = useState(false);
-  // The particle engine's view: landed (land 1) over its platform in this section (landRef), floating
-  // (LANDING), turning round into each next shape, and the other shapes, baked ahead so each change is
-  // instant. Until the chapter comes in, the backdrop alone (presence 0), the entrance held
+  // A finger's press on the room: where and when, to tell a swipe
+  const pressRef = useRef(null);
+  // The held scroll through the services (its ScrollTrigger), and the service it has brought
+  const stepsRef = useRef(null);
+  const stepRef = useRef(0);
+  // The service in view, and the way the last change went (1 on, −1 back; 0 none yet)
+  const [{ active, direction }, setStep] = useState({ active: 0, direction: 0 });
+  // The room held on screen, its controls on (CONTROLS)
+  const [live, setLive] = useState(false);
+  // Each arrow's blinks so far (by direction)
+  const [blinks, setBlinks] = useState({});
+  // The particle engine's view: landed (land 1) in its room on the stage (landRef), floating
+  // (LANDING), changing as the clone's did and playing its particles' sound (as loud as the room is
+  // in view, soundStrength), and the other shapes, baked ahead so each change is instant. Until the
+  // chapter comes in, the backdrop alone (presence 0); no entrance — the shape all there, settled
+  // ahead (`formed`), as the floor is, for the crack to reveal (the user, 2026-12-09) — coming in,
+  // cut in out of the hero (`cut`, 0–1), and leaving, cut out to Clients (`cutOut`)
   const [view] = useState(() => ({
     left: 0,
     width: 1,
@@ -74,34 +111,61 @@ export default function HomeWhatWeDo() {
     presence: 0,
     land: 1,
     landing: LANDING,
-    switch: "flip",
-    holdIntro: true,
+    switch: "igloo",
+    sound: true,
+    soundStrength: 0,
+    formed: true,
     hidden: false,
+    cut: 0,
+    cutOut: 0,
     // Steadier while the mouse is still: 30% of the particles' wander (all of it while it moves)
     calm: 0.3,
     shapes: homeServices.slice(1).map((service) => service.shape),
   }));
   const service = homeServices[active];
-  const playing = inView && !held && !calm;
-  // The pointer on the bars or the button: it holds, so what's under the pointer doesn't change
-  const hold = { onPointerEnter: () => setHeld(true), onPointerLeave: () => setHeld(false) };
-  const next = () => setActive((current) => (current + 1) % homeServices.length);
 
+  /** An arrow blinks: the one back (−1) or on (1) */
+  const blink = (way) => setBlinks((current) => ({ ...current, [way]: (current[way] ?? 0) + 1 }));
+
+  /** The service before (−1) or after (1): the page scrolls to its place in the held scroll, which brings it */
+  const change = (way) => {
+    const steps = stepsRef.current;
+    const index = stepRef.current + way;
+    if (!steps || index < 0 || index >= count) return;
+    const y = steps.start + (index / (count - 1)) * (steps.end - steps.start);
+    if (window.lenis) window.lenis.scrollTo(y);
+    else window.scrollTo({ top: y });
+  };
+
+  /** The pointer onto an arrow: it blinks, with the clone's tick */
+  const hoverArrow = (way) => {
+    blink(way);
+    siteSound.play("arrow");
+  };
+
+  // The controls come on with the clone's long blip
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), {
-      threshold: AUTOPLAY.visible,
-    });
-    observer.observe(sectionRef.current);
-    return () => observer.disconnect();
-  }, []);
+    if (live) siteSound.play("switch");
+  }, [live]);
+
+  // The keyboard's arrow keys, while the controls are on (not while typing somewhere)
+  useEffect(() => {
+    if (!live) return undefined;
+    const onKey = (event) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.target.closest?.("input, textarea, select, [contenteditable]")) return;
+      if (event.key === "ArrowRight") change(1);
+      else if (event.key === "ArrowLeft") change(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   useGSAP(
     () => {
-      // The object with the chapter on screen (its first time, the entrance plays); past it, paused
+      // The object with the chapter on screen; past it, paused
       const show = ({ progress }) => {
-        const on = progress > 0 && progress < 1;
-        view.presence = on ? 1 : 0;
-        if (on) view.holdIntro = false;
+        view.presence = progress > 0 && progress < 1 ? 1 : 0;
         view.hidden = progress >= 1;
       };
       ScrollTrigger.create({
@@ -112,25 +176,132 @@ export default function HomeWhatWeDo() {
         onUpdate: show,
         onRefresh: show,
       });
-      return () => Object.assign(view, { presence: 0, hidden: false });
+
+      // The held scroll, a screen of it for each service: the nearest one shows — the arrow its way
+      // blinks and the clone's long blip plays (not for one the page opens on)
+      const showAt = ({ progress }, opening = false) => {
+        const index = Math.round(progress * (count - 1));
+        const was = stepRef.current;
+        if (index === was) return;
+        stepRef.current = index;
+        const way = Math.sign(index - was);
+        setStep({ active: index, direction: way });
+        if (opening) return;
+        blink(way);
+        siteSound.play("switch");
+      };
+      stepsRef.current = ScrollTrigger.create({
+        trigger: sectionRef.current,
+        start: "top top",
+        end: "bottom bottom",
+        onUpdate: (self) => showAt(self),
+        onRefresh: (self) => showAt(self, true),
+      });
+
+      return () => {
+        stepsRef.current = null;
+        Object.assign(view, { presence: 0, hidden: false });
+      };
     },
     { scope: sectionRef },
   );
+
+  // The ice cuts, each over a screen of scroll: in out of the hero as the chapter's top comes up the
+  // screen — the stage rising only the last of the way (cutShift), showing below the crack — and out
+  // to Clients as its foot does — the stage drifting off only a little, showing above the next crack.
+  // The engine cuts its side of each; left resting part of the way through either, the page eases on
+  // (createCutSnap). With reduced motion the chapter scrolls in and out as ever, the crack crossing
+  // it, and nothing moves on its own
+  useGSAP(
+    () => {
+      const stage = stageRef.current;
+      const cuts = { arrive: 0, leave: 0 };
+      const mm = gsap.matchMedia();
+      mm.add(CUT_MOTION, ({ conditions }) => {
+        const snaps = conditions.calm ? [] : [createCutSnap(), createCutSnap()];
+        const apply = () => {
+          const { arrive, leave } = cuts;
+          const width = document.documentElement.clientWidth;
+          const height = window.innerHeight;
+          let transform = "";
+          let mask = "";
+          if (arrive > 0 && arrive < 1) {
+            const { arriving } = cutShift(arrive, conditions.calm);
+            transform = `translate3d(0, ${((arriving - 1 + arrive) * height).toFixed(2)}px, 0)`;
+            mask = cutMask(arrive, { width, height, bottom: -arriving * height }, true);
+          } else if (leave > 0 && leave < 1) {
+            const { leaving } = cutShift(leave, conditions.calm);
+            transform = `translate3d(0, ${((leave - leaving) * height).toFixed(2)}px, 0)`;
+            mask = cutMask(leave, { width, height, bottom: leaving * height });
+          }
+          stage.style.transform = transform;
+          stage.style.maskImage = mask;
+          stage.style.webkitMaskImage = mask;
+          view.cut = arrive;
+          view.cutOut = leave;
+          setLive(arrive >= CONTROLS.revealed && leave <= 1 - CONTROLS.revealed);
+          // The particles' sound, all there while the room's held, easing out as it goes either way
+          const near = clamp((Math.min(arrive, 1 - leave) - (1 - SOUND.reach)) / SOUND.reach);
+          view.soundStrength = near * near * (3 - 2 * near);
+        };
+        const track = (side, snap) => (self) => {
+          cuts[side] = self.progress;
+          apply();
+          snap?.update(self.progress, self.start, self.end);
+        };
+        ScrollTrigger.create({
+          trigger: sectionRef.current,
+          start: "top bottom",
+          end: "top top",
+          onUpdate: track("arrive", snaps[0]),
+          onRefresh: track("arrive"),
+        });
+        ScrollTrigger.create({
+          trigger: sectionRef.current,
+          start: "bottom bottom",
+          end: "bottom top",
+          onUpdate: track("leave", snaps[1]),
+          onRefresh: track("leave"),
+        });
+        return () => {
+          snaps.forEach((snap) => snap.kill());
+          Object.assign(stage.style, { transform: "", maskImage: "", webkitMaskImage: "" });
+          Object.assign(view, { cut: 0, cutOut: 0, soundStrength: 0 });
+        };
+      });
+    },
+    { scope: sectionRef },
+  );
+
+  // A finger swiped across the room, fast and far enough: the service after (swiped left) or before
+  const press = (event) => {
+    pressRef.current = live && event.pointerType === "touch" ? { x: event.clientX, at: performance.now() } : null;
+  };
+  const release = (event) => {
+    const start = pressRef.current;
+    pressRef.current = null;
+    if (!start || event.pointerType !== "touch") return;
+    const dragged = event.clientX - start.x;
+    const speed = Math.abs(dragged) / Math.max((performance.now() - start.at) / 1000, 0.001);
+    if (Math.abs(dragged) > CONTROLS.swipe && speed > CONTROLS.speed) change(dragged < 0 ? 1 : -1);
+  };
 
   return (
     <section
       ref={sectionRef}
       id="what-we-do"
       aria-labelledby="what-we-do-title"
-      onFocus={(event) => event.target.matches(":focus-visible") && setHeld(true)}
-      onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setHeld(false)}
-      className="relative h-svh text-paper"
+      onPointerDown={press}
+      onPointerUp={release}
+      onPointerCancel={() => (pressRef.current = null)}
+      className="relative h-what-we-do touch-pan-y text-paper"
     >
       {/* The page's backdrop: fixed behind everything, taking no room (bg-night-haze till WebGL draws) */}
       <div className="pointer-events-none fixed inset-0 -z-10 bg-night-haze">
         <ParticleVolume
           shape={homeServices[0].shape}
           morph={service.shape}
+          direction={direction}
           view={view}
           surfaceRef={sectionRef}
           landRef={landRef}
@@ -138,81 +309,31 @@ export default function HomeWhatWeDo() {
         />
       </div>
 
-      <div
-        ref={landRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-1/2 w-5/6 -translate-x-1/2"
-      />
+      {/* For screen readers, the service the scroll (or an arrow) has brought */}
+      <p aria-live="polite" className="sr-only">
+        {service.name}
+      </p>
 
-      <Eyebrow as="h2" id="what-we-do-title" className="absolute top-page left-gutter md:top-12">
-        What we do
-      </Eyebrow>
+      {/* The room, held on screen through the services: its words and the object's landing */}
+      <div ref={stageRef} className="pointer-events-none sticky top-0 h-svh">
+        <div ref={landRef} aria-hidden="true" className="absolute inset-y-0 left-1/2 w-5/6 -translate-x-1/2" />
 
-      {/* The name, crossfading as the service changes, and the button, its label decoding — level
-          with the object's centre (LANDING.at), or on phones under it */}
-      <div
-        style={{ "--level": `${LANDING.at * 100}%` }}
-        className="pointer-events-none absolute inset-x-0 bottom-28 flex flex-col items-start gap-5 px-gutter md:top-(--level) md:bottom-auto md:-translate-y-1/2 md:flex-row md:items-center md:justify-between"
-      >
-        <div className="grid">
-          {homeServices.map((item, index) => (
-            <h3
-              key={item.name}
-              aria-hidden={index !== active || undefined}
-              className={cn(
-                "h4 col-start-1 row-start-1 transition-opacity duration-500 ease-out",
-                index === active ? "opacity-100" : "opacity-0",
-              )}
-            >
-              {item.name}
-            </h3>
-          ))}
-        </div>
-        <div {...hold} className="pointer-events-auto">
-          <Button href={service.href}>
-            {/* As wide as the longest label — the decoding one laid over it, out of the flow — so the
-                button never moves as its label changes */}
-            <span className="relative grid">
-              {homeServices.map((item) => (
-                <span key={item.name} aria-hidden="true" className="invisible col-start-1 row-start-1">
-                  {item.cta}
-                </span>
-              ))}
-              <DecodeSwap text={service.cta} className="absolute top-0 left-0" />
-            </span>
-          </Button>
-        </div>
-      </div>
+        <Eyebrow as="h2" id="what-we-do-title" className="absolute top-page left-gutter md:top-12">
+          What we do
+        </Eyebrow>
 
-      {/* On the pedestal: the bars — the current one fills, the timer; each picks its service — and the count */}
-      <div className="absolute inset-x-0 bottom-6 flex flex-col items-center gap-1 md:bottom-8">
-        <ol aria-label="Services" {...hold} className="flex gap-2">
-          {homeServices.map((item, index) => (
-            <li key={item.name}>
-              <button
-                type="button"
-                onClick={() => setActive(index)}
-                aria-current={index === active ? "true" : undefined}
-                aria-label={`Show ${item.name}`}
-                className="group/bar block py-3"
-              >
-                <span className="relative block h-0.75 w-10 overflow-hidden rounded-full bg-paper/20 transition-colors duration-300 group-hover/bar:bg-paper/40">
-                  {index === active && (
-                    <span
-                      key={active}
-                      onAnimationEnd={next}
-                      style={{ animationPlayState: playing ? "running" : "paused" }}
-                      className={cn("absolute inset-0 origin-left rounded-full bg-brand", !calm && "animate-fill-bar")}
-                    />
-                  )}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
-        <p className="text-label text-paper/70" aria-hidden="true">
-          {pad(active + 1)} / {pad(homeServices.length)}
-        </p>
+        {/* Beside the object: the clone's arrows — none past the first service or the last */}
+        <WhatWeDoArrows
+          on={live}
+          ways={{ [-1]: active > 0, 1: active < count - 1 }}
+          level={LANDING.at}
+          blinks={blinks}
+          onChange={change}
+          onHover={hoverArrow}
+        />
+
+        {/* At the foot of the room: the names, the current one framed — its link to the service's page */}
+        <WhatWeDoNames on={live} active={active} services={homeServices} onHover={() => siteSound.play("switch")} />
       </div>
     </section>
   );

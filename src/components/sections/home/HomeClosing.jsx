@@ -3,8 +3,10 @@
 import Image from "next/image";
 import { useEffect, useRef } from "react";
 import Button from "@/components/ui/Button";
+import IceCut from "@/components/ui/IceCut";
 import { createGlitch, GLITCH_SCALE } from "@/lib/glitch";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { warmUp } from "@/lib/webgl/cover";
 
 /**
  * The sentence's four pictures, in reading order — each falls onto the footer letter that names it
@@ -34,12 +36,6 @@ const FALL = { fade: [0, 0.25], dim: 0.3, lift: 40, land: 0.97, size: 1.45, ease
  */
 const GLITCH = { frame: 80, stagger: 90, mixes: [0.3, 0.55, 0.8] };
 
-/**
- * Its world is made this far ahead of the section coming on screen (a margin of the screen's height)
- * — a step a frame, its shaders compiled and its first frames drawn — so it's ready when it does
- */
-const WORLD_AHEAD = "250% 0px";
-
 /** Only where the footer shows its letters (md up), and for those who don't mind motion */
 const MOTION = "(min-width: 48rem) and (prefers-reduced-motion: no-preference)";
 
@@ -63,9 +59,16 @@ function Tile({ index }) {
 /**
  * The closing call (Home chapter 06): one sentence with its four pictures inline — the sphere, the
  * pencil, the browser, the rocket — over the planet at night, and the page's one primary button. The
- * planet is live, as the hero's (src/lib/webgl/closing-world.js): its dunes under the stars, the
- * wind drifting sand over them, crystals of the brand's blue glowing at the bottom — fading in over
- * its still render, which stands in without WebGL.
+ * planet is live (src/lib/webgl/closing-world.js), the designer's render of it come to life — the
+ * dark cratered land falling away into a hazy valley under a plain starfield, clear quartz glowing
+ * blue at the bottom — fading in over that render (its still), which stands in without WebGL.
+ *
+ * It comes in out of Clients as the IGLOO clone's scenes come in out of each other — its ice cut
+ * (src/lib/ice-cut.js): over the screen of scroll in which its top comes up the screen, it rises
+ * only the last of the way into place, showing below a crack climbing the screen on a slant — the
+ * live planet cut and smeared by its own world (closing-world.js setCut), its still and its words
+ * following the crack — Clients drifting off above it (IceCut). Left resting part of the way, the
+ * page eases on to the nearer end.
  *
  * Then the page's end (Closing → Footer slider), scrubbed by the scroll: the words fade back while
  * the pictures grow, lift out of the sentence and fall, each on its own curve, onto the footer's
@@ -82,28 +85,32 @@ export default function HomeClosing() {
   const fallingRefs = useRef([]);
   const glitchRefs = useRef([]);
   const worldRef = useRef(null);
+  // The live planet once it's made, and how far the cut in has gone (0–1), the section's top then (screens)
+  const planetRef = useRef(null);
+  const cutRef = useRef({ progress: 0, top: 0 });
 
-  // The planet: made (three.js downloaded, if the hero hasn't already) as the section comes near
+  // The planet: made as the page loads — behind the hero's black curtain (cover.js), where its long
+  // frames stall nothing anyone sees, so it's live long before anyone scrolls to it; whatever's
+  // left when the curtain lifts, once the hero's intro is over, on frames where the page rests. With
+  // no curtain (the page opened further down) straight away, the same way (closing-world.js BUILD)
   useEffect(() => {
     let world = null;
     let cancelled = false;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        observer.disconnect();
-        import("@/lib/webgl/closing-world")
-          .then(({ createClosingWorld }) => {
-            if (!cancelled) world = createClosingWorld(worldRef.current, { surface: sectionRef.current });
-          })
-          .catch((error) => console.warn("The closing call's world could not load:", error));
-      },
-      { rootMargin: WORLD_AHEAD },
-    );
-    observer.observe(sectionRef.current);
+    const make = () =>
+      import("@/lib/webgl/closing-world")
+        .then(({ createClosingWorld }) => {
+          if (cancelled) return undefined;
+          world = createClosingWorld(worldRef.current, { surface: sectionRef.current });
+          planetRef.current = world;
+          world?.setCut(cutRef.current.progress, cutRef.current.top);
+          return world?.ready;
+        })
+        .catch((error) => console.warn("The closing call's world could not load:", error));
+    if (!warmUp(make)) make();
     return () => {
       cancelled = true;
-      observer.disconnect();
       world?.dispose();
+      planetRef.current = null;
     };
   }, []);
 
@@ -252,33 +259,50 @@ export default function HomeClosing() {
 
   return (
     <>
-      <section
-        ref={sectionRef}
-        aria-labelledby="closing-title"
-        className="relative isolate flex min-h-svh items-center overflow-hidden bg-void text-paper"
+      {/* In out of Clients through the ice cut: the planet cuts its own side, its still and its words follow the crack */}
+      <IceCut
+        arrive
+        snap="arrive"
+        onCut={(progress, top) => {
+          cutRef.current = { progress, top };
+          planetRef.current?.setCut(progress, top);
+        }}
       >
-        <Image
-          src="/images/home/closing/planet.jpg"
-          alt=""
-          fill
-          sizes="100vw"
-          className="-z-10 object-cover object-bottom"
-        />
-        {/* The live planet, over its still */}
-        <div ref={worldRef} aria-hidden="true" className="absolute inset-0 -z-10" />
-        <div ref={wordsRef} className="container flex flex-col items-center gap-stack py-section text-center">
-          <h2 ref={sentenceRef} id="closing-title" className="text-h2 leading-tight md:text-h1" data-reveal="fade">
-            Bring us an idea <Tile index={0} />
-            <br />
-            We design it <Tile index={1} /> build it <Tile index={2} />
-            <br />
-            and launch it, with <em className="secondary-font">intent.</em> <Tile index={3} />
-          </h2>
-          <div data-reveal="fade">
-            <Button href="/contact">Tell us about your project</Button>
+        <section
+          ref={sectionRef}
+          aria-labelledby="closing-title"
+          className="relative isolate flex min-h-svh items-center overflow-hidden text-paper"
+        >
+          {/* Its still render on the night's black: what shows till the live planet's in */}
+          <div data-cut-mask aria-hidden="true" className="absolute inset-0 -z-10 bg-void">
+            <Image
+              src="/images/home/closing/planet.jpg"
+              alt=""
+              fill
+              sizes="100vw"
+              className="object-cover object-bottom"
+            />
           </div>
-        </div>
-      </section>
+          {/* The live planet, over its still */}
+          <div ref={worldRef} aria-hidden="true" className="absolute inset-0 -z-10" />
+          <div
+            ref={wordsRef}
+            data-cut-mask
+            className="container flex flex-col items-center gap-stack py-section text-center"
+          >
+            <h2 ref={sentenceRef} id="closing-title" className="text-h2 leading-tight md:text-h1" data-reveal="fade">
+              Bring us an idea <Tile index={0} />
+              <br />
+              We design it <Tile index={1} /> build it <Tile index={2} />
+              <br />
+              and launch it, with <em className="secondary-font">intent.</em> <Tile index={3} />
+            </h2>
+            <div data-reveal="fade">
+              <Button href="/contact">Tell us about your project</Button>
+            </div>
+          </div>
+        </section>
+      </IceCut>
 
       {/* The falling pictures and their glitches, over the page and the footer (never in the way of a click) */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-30 overflow-hidden max-md:hidden">

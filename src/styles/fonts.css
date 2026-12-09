@@ -3,10 +3,10 @@
  * Imported by globals.css, so Tailwind turns the tokens below into utilities.
  *
  *   1. Brand fonts   @font-face — files in public/fonts/<family>/
- *   2. Families      --font-primary (headings) · --font-secondary (body, UI) · --font-accent (accent words)
+ *   2. Families      --font-primary (headings) · --font-secondary (body, UI) · --font-accent (accent words) · --font-mono (What we do's names)
  *   3. Root size     the html font-size every rem on the site scales from
  *   4. Headings      h1–h6 sizes, mobile then desktop — also .h1–.h6 and text-h1 … text-h6
- *   5. Text styles   text-body-lg · text-body · text-caption · text-eyebrow · text-label · text-statement · text-cta
+ *   5. Text styles   text-body-lg · text-body · text-caption · text-eyebrow · text-label · text-statement · text-cta · text-ticker
  *
  * Breakpoint: 48rem (768px), Tailwind's md — the same one globals.css uses.
  */
@@ -53,6 +53,15 @@
   font-display: swap;
 }
 
+/* IBM Plex Mono (OFL) — medium only. What we do's service names, as the IGLOO clone sets its link titles. */
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("../../public/fonts/IBM-Plex-Mono/IBMPlexMono-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ---------- 2. Families --------------------------------------------------------------- */
 @theme static {
   /* Headings, display → font-primary */
@@ -63,6 +72,8 @@
     "Noto Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   /* A statement's accent word, set in italics → font-accent */
   --font-accent: "Instrument Serif", ui-serif, Georgia, "Times New Roman", serif;
+  /* What we do's service names at the foot of the room → font-mono */
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
 /* The same as classes */
@@ -264,6 +275,22 @@
   @media (width >= 48rem) {
     font-size: 4rem;
     line-height: 1.02;
+  }
+}
+
+/*
+ * What we do's service names at the foot of the room, as the IGLOO clone sets its link titles
+ * (LinkTexts): IBM Plex Mono Medium, on one line — its mobile size on phones, its laptop size from md
+ */
+@utility text-ticker {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 1.03rem;
+  line-height: 1;
+  white-space: nowrap;
+
+  @media (width >= 48rem) {
+    font-size: 0.9625rem;
   }
 }
 

@@ -1,10 +1,12 @@
 import Image from "next/image";
 import ContactForm from "@/components/sections/contact/ContactForm";
+import ContactWorld from "@/components/sections/contact/ContactWorld";
 import { siteConfig } from "@/config/site";
 
 /**
  * The contact page, one screen tall (from md up exactly the screen; phones grow with the form): the
- * planet's land at night with its crystals, the title low on the left, and the brief (ContactForm)
+ * planet's land at night with its crystals — live, the Home and About calls' world (ContactWorld),
+ * over its still till it's in — the title low on the left, and the brief (ContactForm)
  * up on the right just under the header, its buttons at the bottom right, level with the title.
  */
 export default function ContactBrief() {
@@ -18,6 +20,7 @@ export default function ContactBrief() {
         sizes="100vw"
         className="-z-10 object-cover object-bottom"
       />
+      <ContactWorld />
       {/* The form's side darkened a touch, so its lines read over the land */}
       <div
         aria-hidden="true"

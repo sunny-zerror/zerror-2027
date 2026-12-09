@@ -1,10 +1,12 @@
 /*
  * The site's sound — the IGLOO clone's own (igloo.inc's audio, in public/audio/igloo/: its music,
- * its wind, the igloo's hum and its short UI blip), played as the clone's SiteAudio and
- * AudioController play them: the music under every page at 0.2; on Home's hero the wind at 0.4
- * while the planet is there, the igloo's hum at 0.5 while the pointer pushes the gate's bricks,
- * and the blip at 0.3 as each key point comes up on the halves; everything fading in and out over
- * the clone's 0.35 s.
+ * its wind, the igloo's hum and its UI cues), played as the clone's SiteAudio and AudioController
+ * play them: the music under every page at 0.2; on Home's hero the wind at 0.4 while the planet is
+ * there, the igloo's hum at 0.5 while the pointer pushes the gate's bricks, and the short blip at
+ * 0.3 as each idea comes up beside the halves; in What we do the clone's links room — its
+ * particles' sound, low while the room's in view and swelling as the pointer moves over them or the
+ * service changes, and its cues at 0.3: its long blip as the service changes, its logo tick on an
+ * arrow; everything fading in and out over the clone's 0.35 s.
  *
  * These are Igloo Inc.'s recordings: before the site goes live Zerror needs their permission to use
  * them, or other files in their place — change SOUNDS (each file as .ogg, with an .m4a beside it
@@ -16,8 +18,10 @@
  *
  *   siteSound.setOn(true | false)       the toggle
  *   siteSound.subscribe(listener)       for the toggle's state; siteSound.on
- *   siteSound.setLevel("wind" | "hum", 0–1)
- *   siteSound.play("point")             a cue, once (nothing while the sound's off)
+ *   siteSound.setLevel("wind" | "hum" | "particles", 0–1)
+ *   siteSound.play("point" | "switch" | "arrow" | "click")   a cue, once (nothing while the sound's off)
+ *
+ * Every click on something clickable (CLICKABLE) plays "click" by itself — one listener for the page
  */
 
 /**
@@ -28,6 +32,9 @@ const SOUNDS = {
   music: { file: "/audio/igloo/music", volume: 0.2, follow: 0.35 },
   wind: { file: "/audio/igloo/wind", volume: 0.4, follow: 0.1 },
   hum: { file: "/audio/igloo/igloo", volume: 0.5, follow: 0.16 },
+  // What we do's particles, as the clone's links room plays them: its level is the clone's own
+  // volume for them (particle-volume.js ROOM_SOUND), set straight away as the clone sets it
+  particles: { file: "/audio/igloo/particles", volume: 1, follow: 0.01 },
 };
 
 /**
@@ -36,29 +43,19 @@ const SOUNDS = {
  */
 const CUES = {
   point: { file: "/audio/igloo/ui-short", volume: 0.3, gap: 0.08 },
+  // Home's What we do, as the clone's links room: a change of service, and the pointer on an arrow
+  switch: { file: "/audio/igloo/ui-long", volume: 0.3, gap: 0.08 },
+  arrow: { file: "/audio/igloo/logo", volume: 0.3, gap: 0.08 },
+  // Any click on the page's links, buttons and controls (the user, 2026-12-09)
+  click: { file: "/audio/igloo/ui-short", volume: 0.3, gap: 0.05 },
 };
+
+/** What counts as clickable for the click cue; `data-no-click-sound` on an element (or around it) keeps it quiet */
+const CLICKABLE =
+  'a[href], button, [role="button"], [role="tab"], [role="link"], summary, label, select, input:is([type="submit"], [type="button"], [type="checkbox"], [type="radio"], [type="reset"])';
 
 /** The master's fade (the clone's setTargetAtTime time constant, seconds) */
 const FADE = 0.35;
-
-/** Where the choice is kept */
-const STORAGE_KEY = "zerror-sound";
-
-function readChoice() {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) === "on";
-  } catch {
-    return false;
-  }
-}
-
-function saveChoice(on) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, on ? "on" : "off");
-  } catch {
-    // Storage blocked: the choice lasts this visit
-  }
-}
 
 /** The formats to try, the one this browser says it plays first */
 function formats() {
@@ -71,25 +68,25 @@ class SiteSound {
   context = null;
   master = null;
   gains = {};
-  levels = { music: 1, wind: 0, hum: 0 };
+  levels = { music: 1, wind: 0, hum: 0, particles: 0 };
   cues = {};
   played = {};
   listeners = new Set();
 
   constructor() {
     if (typeof window === "undefined") return;
-    this.on = readChoice();
-    // Turned on before: start again at the first click or key (the only way a browser lets it)
-    if (this.on) {
-      const start = () => {
-        window.removeEventListener("pointerdown", start, true);
-        window.removeEventListener("keydown", start, true);
-        if (this.on) this.start();
-      };
-      window.addEventListener("pointerdown", start, true);
-      window.addEventListener("keydown", start, true);
-    }
+    // Every visit opens with the sound off (the user, 2026-12-09) — only the toggle turns it on
     document.addEventListener("visibilitychange", () => this.onVisibility());
+    // A click on anything clickable clicks (play() stays quiet while the sound's off)
+    document.addEventListener(
+      "click",
+      (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target?.closest(CLICKABLE) || target.closest("[data-no-click-sound], :disabled")) return;
+        this.play("click");
+      },
+      true,
+    );
   }
 
   subscribe = (listener) => {
@@ -99,7 +96,6 @@ class SiteSound {
 
   setOn(on) {
     this.on = on;
-    saveChoice(on);
     if (on) this.start();
     else this.fadeTo(0, true);
     this.listeners.forEach((listener) => listener());
