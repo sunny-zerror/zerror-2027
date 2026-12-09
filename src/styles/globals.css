@@ -29,6 +29,12 @@
  */
 @custom-variant on-dark-page (body:has([data-dark-page]) &);
 
+/*
+ * on-footerless:… applies on a page that ends with its own last word (data-no-footer) — the pitch
+ * deck, whose closing slide is the page's end: the footer steps aside there
+ */
+@custom-variant on-footerless (body:has([data-no-footer]) &);
+
 /* ---------- 1. Tokens ------------------------------------------------------------------ */
 /*
  * --color-ink → text-ink, bg-ink, border-ink …   --spacing-section → py-section, mt-section …
@@ -103,10 +109,14 @@
   --spacing-sphere: min(52svh, 64vw);
   --spacing-sphere-top: calc(50% - min(4.5svh, 5.6vw));
   --spacing-sphere-side: calc(50% + min(26svh, 32vw) + 1rem);
+  /* The same 3 problems (eCommerce): the screen held while the shape turns into each of the three → h-problems */
+  --spacing-problems: 440svh;
   /* Meet Zcom (eCommerce, from md up): the screen held while the cards ride past → h-zcom-track; the
-     room before the first card and after the last, so each can reach the middle → px-zcom-lead */
+     room before the first card, clear of the heading → pl-zcom-lead; and after the last, where the
+     cart comes to rest → pr-zcom-tail */
   --spacing-zcom-track: 360svh;
   --spacing-zcom-lead: 45vw;
+  --spacing-zcom-tail: 14rem;
   /* About's walk through the planet world, one pinned scroll → h-walk */
   --spacing-walk: 800svh;
   /* How a month runs on phones: the phone's card, held under the header as the steps scroll up under it → h-phone-card */
@@ -124,6 +134,25 @@
   --spacing-work-tile: 11.05rem;
   --spacing-work-gap: 4rem;
   --spacing-work-peek: 14.3rem;
+  /* The pitch deck (/pitchdeck). From md up its slides are cards stacked on one screen: a card is held
+     under the header, with room above it for the edges of the two cards before it → top-deck-top; over
+     the foot's line, which names the slide in view beside the sound toggle → bottom-deck-foot,
+     h-deck-foot; and left of the dial's strip → right-deck-rail. On phones the deck is a column of
+     cards, each at least this tall → min-h-deck-slide */
+  --spacing-deck-top: calc(var(--spacing-header) + 1.75rem);
+  --spacing-deck-foot: 4rem;
+  --spacing-deck-rail: 8rem;
+  --spacing-deck-slide: 68svh;
+  /* Its dial (PitchdeckDial): a ring of this radius → size-deck-dial-ring across, its centre this far
+     beyond the screen's right edge, so only an arc of it shows → -right-deck-dial-out; a slide's number
+     and name are set outside the ring in this much room → w-deck-dial-fan, the whole reaching this far
+     from the centre → w-deck-dial-reach; and the shade behind the names when they fan out → size-deck-dial-shade */
+  --spacing-deck-dial: 20rem;
+  --spacing-deck-dial-ring: calc(var(--spacing-deck-dial) * 2);
+  --spacing-deck-dial-out: calc(var(--spacing-deck-dial) - 5rem);
+  --spacing-deck-dial-fan: 13rem;
+  --spacing-deck-dial-reach: calc(var(--spacing-deck-dial) + var(--spacing-deck-dial-fan));
+  --spacing-deck-dial-shade: calc(var(--spacing-deck-dial-reach) * 2);
   /* The site's button (Button.jsx): the pixels of its fill, a third of its brick (size-9, md up size-10) → auto-cols-(--spacing-button-pixel) */
   --spacing-button-pixel: 0.75rem;
 
@@ -366,6 +395,40 @@
   }
 
   /*
+   * Meet Zcom's cards under the pointer (EcommerceMeetZcom): the claw swings on its rod and
+   * settles (`rotate`, about its top), and the two signs take turns going dark — a dark sheet over
+   * each screen, the second half a beat after the first
+   */
+  --animate-sway: sway 1.8s ease-in-out both;
+  --animate-sign: sign 1.4s steps(1, end) infinite;
+  --animate-sign-late: sign 1.4s steps(1, end) -0.7s infinite;
+
+  @keyframes sway {
+    20% {
+      rotate: 5deg;
+    }
+    45% {
+      rotate: -3.5deg;
+    }
+    70% {
+      rotate: 2deg;
+    }
+    88% {
+      rotate: -0.8deg;
+    }
+  }
+
+  @keyframes sign {
+    0% {
+      opacity: 0.85;
+    }
+    50%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  /*
    * What we do on Home, playing on its own: the service in view's bar fills over its 5 seconds —
    * the timer: full, it brings the next (HomeWhatWeDo pauses it with animation-play-state)
    */
@@ -437,11 +500,19 @@
 }
 
 /*
- * Scroll-animated elements (src/components/animation/GlobalAnimations.jsx) stay hidden until their
- * animation is ready, so nothing flashes before it starts — and show anyway after 3s.
+ * Scroll-animated elements (src/components/animation/GlobalAnimations.jsx; the pitch deck's own,
+ * data-deck-rise and data-deck-fade — PitchdeckDeck.jsx) stay hidden until their animation is ready,
+ * so nothing flashes before it starts — and show anyway after 3s.
  */
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  :is([data-heading-effect], [data-img-effect], [data-reveal], [data-stage-intro]):not([data-animated]) {
+  :is(
+    [data-heading-effect],
+    [data-img-effect],
+    [data-reveal],
+    [data-stage-intro],
+    [data-deck-rise],
+    [data-deck-fade]
+  ):not([data-animated]) {
     visibility: hidden;
     animation: reveal-fallback 0s 3s forwards;
   }

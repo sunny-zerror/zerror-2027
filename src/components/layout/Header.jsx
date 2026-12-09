@@ -9,7 +9,6 @@ import NavLink from "@/components/ui/NavLink";
 import Button from "@/components/ui/Button";
 import PixelIcon from "@/components/ui/PixelIcon";
 import { navigation, siteConfig } from "@/config/site";
-import { loadCal, openCal as openCalPopup } from "@/lib/cal";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { chromeHeld, onChromeIn } from "@/utils/chrome";
 import { cn } from "@/utils/cn";
@@ -128,11 +127,10 @@ export default function Header() {
   const barRef = useRef(null);
   const toggleRef = useRef(null);
   const dropRef = useRef(null);
-  const calRef = useRef(null);
   const started = useRef(false);
   const switching = useRef(false);
   const lastPath = useRef(pathname);
-  const { pitchDeck, calLink } = siteConfig.menuActions;
+  const { pitchDeck, bookCall } = siteConfig.menuActions;
 
   // The bar drops in a moment after the page opens — or, on a page with an intro of its own (the
   // Home hero), once that lets the site's chrome in, just after the sound toggle shows
@@ -274,27 +272,6 @@ export default function Header() {
     closeMenu();
   }, [pathname, closeMenu]);
 
-  // "Schedule a call" opens Cal.com's popup (src/lib/cal.js), whose script loads the first time the menu opens
-  useEffect(() => {
-    if (!open || !calLink || calRef.current) return;
-    let cancelled = false;
-    loadCal()
-      .then((cal) => {
-        if (!cancelled) calRef.current = cal;
-      })
-      // Blocked or offline: the button stays a plain link to the booking page
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [open, calLink]);
-
-  const openCal = (event) => {
-    if (!calRef.current) return; // not loaded yet: the link opens the booking page in a new tab
-    event.preventDefault();
-    openCalPopup(calRef.current);
-  };
-
   return (
     <>
       {/* Dims the page while the menu is open, and closes it on a click. A sibling of the header, whose transforms would trap it */}
@@ -410,8 +387,8 @@ export default function Header() {
                   </Button>
                 )}
                 <div className="flex gap-1 *:flex-1">
-                  {calLink && (
-                    <Button href={`https://cal.com/${calLink}`} onClick={openCal}>
+                  {bookCall && (
+                    <Button href={bookCall} delay={CLOSE_DELAY} onClick={closeMenu}>
                       Schedule a call
                     </Button>
                   )}

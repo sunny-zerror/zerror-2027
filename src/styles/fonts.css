@@ -6,7 +6,7 @@
  *   2. Families      --font-primary (headings) · --font-secondary (body, UI) · --font-accent (accent words)
  *   3. Root size     the html font-size every rem on the site scales from
  *   4. Headings      h1–h6 sizes, mobile then desktop — also .h1–.h6 and text-h1 … text-h6
- *   5. Text styles   text-body-lg · text-body · text-caption · text-eyebrow · text-label · text-statement · text-cta
+ *   5. Text styles   text-display (the pitch deck) · text-body-lg · text-body · text-caption · text-eyebrow · text-label · text-statement · text-cta
  *
  * Breakpoint: 48rem (768px), Tailwind's md — the same one globals.css uses.
  */
@@ -220,6 +220,21 @@
   --text-phone-lg--line-height: 1.2;
   --text-phone-xl: 1.625rem; /* screen titles */
   --text-phone-xl--line-height: 1.15;
+}
+
+/* The pitch deck's largest lines (/pitchdeck): its divider slide's title and a case study's step numbers → text-display */
+@theme static {
+  /* Phones */
+  --text-display: 3.5rem;
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.02em;
+}
+
+@media (width >= 48rem) {
+  :root {
+    /* Desktop */
+    --text-display: 6rem;
+  }
 }
 
 /* ---------- 5. Text styles --------------------------------------------------------------- */
