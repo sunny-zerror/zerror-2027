@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { createContext, use, useRef, useState } from "react";
 import ParticleVolume from "@/components/ui/ParticleVolume";
 import { gsap, ScrollTrigger, SplitText, useGSAP } from "@/lib/gsap";
 
@@ -27,6 +27,17 @@ const PLACES = {
   // platform comes up with the section, and rides it away (particle-volume.js, updateLanding)
   land: { left: 0, width: 1, scale: 1, turn: 0.45, presence: 1, land: 1 },
 };
+
+/**
+ * The stage a section stands on, for one that directs the shape itself while it's on screen:
+ * `take(direct, shapes)` hands it `direct(view)`, run every frame after the shape's place for the
+ * scroll is worked out — it changes what it wants of the view (left, width, scale, turn, presence,
+ * land, `drop`: the share of the screen's height it sits below the middle, and `shape`: one of
+ * `shapes`, which are baked ahead so each change is instant) and leaves the rest; what it leaves
+ * alone is the page's again the next frame. Returns how to give the shape back. Null off a stage.
+ */
+const StageContext = createContext(null);
+export const useStage = () => use(StageContext);
 
 /** Seconds the gear takes to catch up with the scroll — what makes its glide soft */
 const CATCH_UP = 1.2;
@@ -74,6 +85,9 @@ const apart = (above, below) => below.getBoundingClientRect().top - above.getBou
  * fade it out, till one sends it away (data-shape="none") — after that it's back, unlanded, as on
  * any other page. With reduced motion it's landed at once.
  *
+ * A section can direct the shape itself (useStage — the eCommerce page's three problems, where it
+ * turns into each one's shape on the left as the scroll goes): what it sets holds for the frame.
+ *
  * A hero heading (StageHeading, data-stage-intro) goes first: it plays in the middle of the screen
  * and leaves, and the particles wait for it (view.holdIntro). With reduced motion, or when the page
  * opens further down, the shape shows straight away and the heading only reads to screen readers.
@@ -81,6 +95,15 @@ const apart = (above, below) => below.getBoundingClientRect().top - above.getBou
 export default function ParticleStage({ shape = "gear", children }) {
   const stageRef = useRef(null);
   const [view] = useState(() => ({ ...PLACES.center, hidden: false, split: 0, targets: [], holdIntro: false }));
+  const [stage] = useState(() => ({
+    take(direct, shapes = []) {
+      view.direct = direct;
+      view.shapes = [...new Set([...(view.shapes ?? []), ...shapes])];
+      return () => {
+        if (view.direct === direct) view.direct = null;
+      };
+    },
+  }));
 
   useGSAP(
     () => {
@@ -152,6 +175,13 @@ export default function ParticleStage({ shape = "gear", children }) {
         });
       });
 
+      // The page's own shape, level with the middle — then whatever a section directing it wants (useStage)
+      const direct = () => {
+        view.drop = 0;
+        view.shape = shape;
+        view.direct?.(view);
+      };
+
       const mm = gsap.matchMedia();
       mm.add(
         {
@@ -180,7 +210,7 @@ export default function ParticleStage({ shape = "gear", children }) {
             const at = PLACES[kind(section)] ?? PLACES.center;
             return pastLanding(section) ? { ...PLACES.land, presence: at.presence } : at;
           };
-          const reset = () => Object.assign(view, PLACES.center, { split: 0, targets: [] });
+          const reset = () => Object.assign(view, PLACES.center, { split: 0, targets: [], drop: 0 });
           // With motion, the split plays once its section is far enough in — and back the other way
           // when it's scrolled back above that
           if (splitSection && !conditions.reduce) {
@@ -202,25 +232,31 @@ export default function ParticleStage({ shape = "gear", children }) {
           // once halfway), and its platform does the rest. Landed, it leaves with the platform: the
           // footer sends it away only once it's halfway up, by when the two have gone
           if (conditions.phone) {
+            const base = { presence: 1 };
             sections
               .filter((section, index) => kind(section) === "none" && !afterSplit(index))
               .forEach((section) =>
                 ScrollTrigger.create({
                   trigger: section,
                   start: landIndex >= 0 && sections.indexOf(section) > landIndex ? "top center" : "top bottom",
-                  onToggle: ({ isActive }) => (view.presence = isActive ? 0 : 1),
+                  onToggle: ({ isActive }) => (base.presence = isActive ? 0 : 1),
                 }),
               );
-            if (!landSection) return reset;
-            const range = ScrollTrigger.create({ trigger: landSection, start: "top bottom", end: "clamp(top center)" });
+            const range =
+              landSection &&
+              ScrollTrigger.create({ trigger: landSection, start: "top bottom", end: "clamp(top center)" });
             // Sent away after it (hidden from that section's top halfway up, above), it's unlanded
             const sendAway = sections[landedUntil];
             const gone = sendAway && ScrollTrigger.create({ trigger: sendAway, start: "top center", end: "max" });
             const landing = () => {
-              const eased = conditions.reduce ? Math.round(range.progress) : ease(range.progress);
+              const eased = !range ? 0 : conditions.reduce ? Math.round(range.progress) : ease(range.progress);
               const progress = gone?.progress > 0 ? 0 : eased;
-              view.land = progress;
-              view.turn = PLACES.land.turn * progress;
+              Object.assign(view, PLACES.center, {
+                presence: base.presence,
+                land: progress,
+                turn: PLACES.land.turn * progress,
+              });
+              direct();
             };
             gsap.ticker.add(landing);
             return () => {
@@ -288,6 +324,7 @@ export default function ParticleStage({ shape = "gear", children }) {
             smooth = scroll + (smooth - scroll) * Math.exp((-deltaTime / 1000) * (4 / CATCH_UP));
             if (Math.abs(smooth - scroll) < 0.5) smooth = scroll;
             Object.assign(view, placeAt(scroll, smooth));
+            direct();
           };
           gsap.ticker.add(follow);
           return () => {
@@ -306,7 +343,7 @@ export default function ParticleStage({ shape = "gear", children }) {
       <div className="pointer-events-none fixed inset-0 -z-10 bg-night-haze">
         <ParticleVolume shape={shape} view={view} surfaceRef={stageRef} className="absolute inset-0" />
       </div>
-      {children}
+      <StageContext value={stage}>{children}</StageContext>
     </div>
   );
 }

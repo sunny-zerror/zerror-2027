@@ -7,7 +7,6 @@ import Button from "@/components/ui/Button";
 import ParticleVolume from "@/components/ui/ParticleVolume";
 import { siteConfig, siteRoutes } from "@/config/site";
 import { otherServices } from "@/data/otherServices";
-import { loadCal, openCal } from "@/lib/cal";
 import { cn } from "@/utils/cn";
 
 /**
@@ -20,40 +19,6 @@ const VIEWS = { gear: { ...VIEW, scale: 1.15 } };
 
 /** Milliseconds between the cards' particle shapes starting, so their setup never lands in one frame */
 const STAGGER = 300;
-
-/** "Book a call": Cal.com's popup (src/lib/cal.js), its script fetched as the pointer or focus arrives */
-function BookCall() {
-  const calRef = useRef(null);
-  const { calLink } = siteConfig.menuActions;
-  if (!calLink) return null;
-
-  const prepare = () => {
-    loadCal()
-      .then((cal) => {
-        calRef.current = cal;
-      })
-      .catch(() => {});
-  };
-
-  // Not loaded yet (or blocked): the link opens the booking page in a new tab
-  const book = (event) => {
-    if (!calRef.current) return;
-    event.preventDefault();
-    openCal(calRef.current);
-  };
-
-  return (
-    <Button
-      href={`https://cal.com/${calLink}`}
-      onPointerEnter={prepare}
-      onFocus={prepare}
-      onClick={book}
-      className="shrink-0"
-    >
-      Book a call
-    </Button>
-  );
-}
 
 /** A service: its particle shape over the night haze, then its name and line — a link once its page exists */
 function ServiceCard({ service, live }) {
@@ -119,6 +84,7 @@ function ServiceCard({ service, live }) {
  * after another, and rest while off screen.
  */
 export default function OtherServices({ current }) {
+  const { bookCall } = siteConfig.menuActions;
   const listRef = useRef(null);
   const [live, setLive] = useState(0);
   const services = otherServices.filter((service) => service.path !== current);
@@ -158,7 +124,11 @@ export default function OtherServices({ current }) {
             Other services
           </h2>
           <div data-reveal="fade">
-            <BookCall />
+            {bookCall && (
+              <Button href={bookCall} className="shrink-0">
+                Book a call
+              </Button>
+            )}
           </div>
         </div>
 

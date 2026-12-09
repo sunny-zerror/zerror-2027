@@ -45,6 +45,8 @@ export const siteConfig = {
   logo: "/logo.svg",
   /** White version, for dark backgrounds: the header menu */
   logoLight: "/logo-white.svg",
+  /** The pitch deck as a PDF (a file in public/), offered on the closing slide of /pitchdeck; empty hides the button */
+  pitchDeckPdf: "/pdf/zerror-studios-business-deck.pdf",
   /** 1200×630 social card. "/og" is drawn from this file (src/app/og/route.js); a designed one: public/og.jpg → "/og.jpg" */
   ogImage: "/og",
   /** For the generated favicon, apple icon and social card, and the browser bar — match globals.css */
@@ -118,6 +120,8 @@ export const siteConfig = {
     whatsapp: "", // digits with country code: "919876543210"
     hours: "", // "Mon–Sat, 10:00–19:00 IST"
   },
+  /** The studio's own time zone (IANA): the Book a call page's times when the visitor's own can't be read */
+  timeZone: "Asia/Kolkata",
   address: {
     street: "",
     city: "Mumbai",
@@ -144,8 +148,13 @@ export const siteConfig = {
   /** The buttons under the menu links ("Start a project" is always there); empty hides a button */
   menuActions: {
     /** "Pitch deck": a page, or a file in public/ (opens in a new tab) */
-    pitchDeck: "/pdf/zerror-studios-business-deck.pdf",
-    /** "Schedule a call": a Cal.com booking, "username/event-type", opened in Cal's popup */
+    pitchDeck: "/pitchdeck",
+    /** "Schedule a call" (and Other services' "Book a call"): the Book a call page */
+    bookCall: "/book-a-call",
+    /**
+     * The Cal.com event that page books, "username/event-type": the call's length, the open hours
+     * and the video link are all set in Cal.com (src/lib/booking.js reads them from there)
+     */
     calLink: "zerror-studios-0hosjx/schedule-a-call",
   },
 };
@@ -230,6 +239,23 @@ export const siteRoutes = [
     priority: 0.7,
     changeFrequency: "monthly",
     nav: "What we do",
+  },
+  {
+    path: "/pitchdeck",
+    label: "Pitch deck",
+    title: "Pitch deck",
+    description: `The ${siteConfig.name} pitch deck: why the studio exists, what it does, who it has built for and four case studies.`,
+    priority: 0.6,
+    changeFrequency: "monthly",
+  },
+  {
+    path: "/book-a-call",
+    label: "Book a call",
+    title: "Book a call",
+    description: `Book a video call with the ${siteConfig.name} team: pick a day and a time that suit you.`,
+    priority: 0.6,
+    changeFrequency: "yearly",
+    schemaType: "ContactPage",
   },
   {
     path: "/contact",

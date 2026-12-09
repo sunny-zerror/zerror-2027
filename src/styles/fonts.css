@@ -233,6 +233,21 @@
   --text-phone-xl--line-height: 1.15;
 }
 
+/* The pitch deck's largest lines (/pitchdeck): its divider slide's title and a case study's step numbers → text-display */
+@theme static {
+  /* Phones */
+  --text-display: 3.5rem;
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.02em;
+}
+
+@media (width >= 48rem) {
+  :root {
+    /* Desktop */
+    --text-display: 6rem;
+  }
+}
+
 /* ---------- 5. Text styles --------------------------------------------------------------- */
 @utility text-body-lg {
   font-size: 1.125rem;

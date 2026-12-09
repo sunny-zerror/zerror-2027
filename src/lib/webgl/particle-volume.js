@@ -1143,12 +1143,13 @@ class ParticleVolume {
    * the particles move: the background fills the canvas wherever the shape is. As `view.presence`
    * falls from 1 the particles fade; at 0 they aren't drawn at all — the background alone — and
    * hold still till they're back. As `view.land` rises to 1 it shrinks to its landing size (LAND)
-   * and comes down onto its platform (updateLanding).
+   * and comes down onto its platform (updateLanding). `view.drop` sets it that share of the box's
+   * height below the middle (above, negative) — for a section that wants it level with something of its own.
    */
   updateView() {
     if (!this.box) return;
     const { width, height, fullHeight, canvasHeight } = this.box;
-    const { left = 0, width: share = 1, scale = 1, turn = 0, presence = 1, land = 0 } = this.view;
+    const { left = 0, width: share = 1, scale = 1, turn = 0, presence = 1, land = 0, drop = 0 } = this.view;
 
     this.points.visible = presence > 0;
     this.material.uniforms.uPresence.value = MathUtils.clamp(presence, 0, 1);
@@ -1188,6 +1189,7 @@ class ParticleVolume {
     // down to where it rides its platform
     this.offset = (left + share / 2 - 0.5) * width;
     this.updateLanding(target);
+    this.rise += drop * height;
     this.camera.aspect = width / fullHeight;
     this.camera.setViewOffset(width, fullHeight, -this.offset, -this.rise, width, canvasHeight);
   }
@@ -1599,7 +1601,7 @@ class ParticleVolume {
         this.updateCamera();
         for (let i = 0; i < SETTLE_FRAMES; i++) this.simulate(1);
       }
-      const { left, width, scale, turn, presence, land = 0, landTarget } = this.view;
+      const { left, width, scale, turn, presence, land = 0, drop = 0, landTarget } = this.view;
       const landAt = land > 0 && landTarget ? Math.round(landTarget.getBoundingClientRect().top) : 0;
       const place = `${left} ${width} ${scale} ${turn} ${presence} ${land} ${landAt} ${Boolean(this.platform)} ${this.shapeName} ${this.view.cut} ${this.view.cutOut}`;
       if (place === drawn) return;
