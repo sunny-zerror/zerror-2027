@@ -1,6 +1,6 @@
 "use client";
 
-import { RiAttachment2, RiCloseLine } from "@remixicon/react";
+import { RiArrowDownSLine, RiAttachment2, RiCloseLine } from "@remixicon/react";
 import { useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import NavLink from "@/components/ui/NavLink";
@@ -67,8 +67,10 @@ export default function JoinForm() {
   const privacy = navigation.legal.find((link) => link.href.includes("privacy"));
   const email = siteConfig.contact.email;
 
+  // Opens on the first field (as the design does), not on the cross
   const open = () => {
     dialogRef.current.showModal();
+    formRef.current?.elements.firstName?.focus();
     window.lenis?.stop();
   };
 
@@ -117,7 +119,7 @@ export default function JoinForm() {
         onClose={onClose}
         aria-labelledby="join-title-dialog"
         data-lenis-prevent
-        className="m-auto w-full max-w-4xl overflow-y-auto overscroll-contain rounded-lg bg-paper p-6 text-ink shadow-2xl backdrop:bg-void/70 backdrop:backdrop-blur-sm md:p-10"
+        className="m-auto w-full max-w-4xl overflow-y-auto overscroll-contain rounded-lg bg-paper p-6 text-left text-ink shadow-2xl backdrop:bg-void/70 backdrop:backdrop-blur-sm md:p-10"
       >
         <button
           type="button"
@@ -194,19 +196,26 @@ export default function JoinForm() {
                 />
               </Field>
               <Field name="role" label="Role" required error={errors.role}>
-                <select
-                  name="role"
-                  defaultValue=""
-                  className={cn(FIELD, "cursor-pointer")}
-                  {...describe("role", errors)}
-                >
-                  <option value="" disabled>
-                    Choose one
-                  </option>
-                  {careerRoles.map((role) => (
-                    <option key={role}>{role}</option>
-                  ))}
-                </select>
+                {/* No native padding or arrow, so its text and line sit with the other fields */}
+                <span className="relative">
+                  <select
+                    name="role"
+                    defaultValue=""
+                    className={cn(FIELD, "cursor-pointer appearance-none pr-6")}
+                    {...describe("role", errors)}
+                  >
+                    <option value="" disabled>
+                      Choose one
+                    </option>
+                    {careerRoles.map((role) => (
+                      <option key={role}>{role}</option>
+                    ))}
+                  </select>
+                  <RiArrowDownSLine
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 right-0 size-4 -translate-y-1/2"
+                  />
+                </span>
               </Field>
               <Field name="portfolio" label="Portfolio, GitHub or LinkedIn" required error={errors.portfolio}>
                 <input

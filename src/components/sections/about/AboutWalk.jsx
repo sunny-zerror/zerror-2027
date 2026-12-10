@@ -6,8 +6,9 @@ import Eyebrow from "@/components/ui/Eyebrow";
 import { siteConfig } from "@/config/site";
 import { walkStills, walkStops, walkValues } from "@/data/aboutWalk";
 import { gsap, ScrollTrigger, SplitText, useGSAP } from "@/lib/gsap";
-import { createCutSnap, CUT_MOTION, cutMask, cutShift } from "@/lib/ice-cut";
+import { cutMask, cutShift, PARALLAX_SCROLL } from "@/lib/ice-cut";
 import { cn } from "@/utils/cn";
+import { prefersReducedMotion } from "@/utils/motion";
 
 /** A heading's lines, the accent word — its last appearance, as a whole word — in italics */
 function Heading({ lines, accent }) {
@@ -82,23 +83,23 @@ const LAST = walkStops.length - 1;
  *
  * The camera glides on one smooth path, slowing into each stop and easing out of it (the user,
  * 2026-12-09: no jolts — about-world.js), a screen or so of scroll for each move. The last stop's
- * words — who we build for — stay to the walk's end, and the walk cuts away into the team as the IGLOO
- * clone's scenes cut into each other (its ice cut, src/lib/ice-cut.js): the stage drifting off only a
- * little above a crack climbing the screen, the world cutting its side, the words following the crack,
- * the team rising in below (IceCut). Left resting part of the way, the page eases on to the nearer
- * end. Without WebGL the designer's frames stand in; with reduced motion the camera cuts from stop to
+ * words — who we build for — stay to the walk's end, and the walk cuts away into the team through the
+ * IGLOO clone's ice cut, as Home's What we do does into Clients (src/lib/ice-cut.js, PARALLAX_SCROLL;
+ * the user, 2026-12-10): the stage held, drifting up only a little, above a level crack climbing the
+ * screen — the world cutting its side and its lens opening wide, the words following the crack — the
+ * team rising in below it (IceCut parallax). Without WebGL the designer's frames stand in; with reduced motion the camera cuts from stop to
  * stop and the words fade.
  */
 export default function AboutWalk() {
   const rootRef = useRef(null);
+  // The stage, held as the walk leaves, and its words (and stills, without WebGL), which the crack takes
   const stageRef = useRef(null);
-  // The stage's words (and stills, without WebGL), which the crack takes as the walk leaves
   const overlayRef = useRef(null);
   const hostRef = useRef(null);
   const worldRef = useRef(null);
   const progressRef = useRef(0);
-  // How far the cut into the team has gone (0–1), and the stage with it
-  const cutRef = useRef({ progress: 0, lift: 0 });
+  // How far the cut into the team has gone (0–1), the stage with it, and the lens's opening (0–1)
+  const cutRef = useRef({ progress: 0, lift: 0, wide: 0 });
   const valuesRef = useRef(null);
   const targetRefs = useRef({});
   const [failed, setFailed] = useState(false);
@@ -142,7 +143,7 @@ export default function AboutWalk() {
       else {
         world.setProgress(progressRef.current);
         world.setHover(activeRef.current);
-        world.setCut(cutRef.current.progress, cutRef.current.lift);
+        world.setCut(cutRef.current.progress, cutRef.current.lift, cutRef.current.wide);
       }
     });
     return () => {
@@ -361,41 +362,32 @@ export default function AboutWalk() {
     { scope: rootRef },
   );
 
-  // The ice cut into the team, over the screen of scroll in which the walk's foot goes up the screen:
-  // the stage drifts off only cutShift's way (with reduced motion it scrolls as ever), its words above
-  // the crack, the world cutting its side; left resting part of the way, the page eases on (snap)
+  // The ice cut into the team (PARALLAX_SCROLL), over the screen of scroll in which the walk's foot
+  // comes up: the stage held, drifting up only cutShift's way, its words above the level crack climbing
+  // the screen, the world cutting its side and opening its lens wide — the team rising in below
+  // (IceCut). Scrubbed by the scroll, no snap; with reduced motion the stage scrolls off as ever, the
+  // crack crossing it, the lens as it was
   useGSAP(
     () => {
       const stage = stageRef.current;
       const overlay = overlayRef.current;
-      const mm = gsap.matchMedia();
-      mm.add(CUT_MOTION, ({ conditions }) => {
-        const snap = conditions.calm ? null : createCutSnap();
-        const cut = ({ progress, start, end }) => {
-          const width = document.documentElement.clientWidth;
-          const height = window.innerHeight;
-          const { leaving: lift } = cutShift(progress, conditions.calm);
-          const under = progress > 0 && progress < 1;
-          stage.style.transform = under ? `translate3d(0, ${((progress - lift) * height).toFixed(2)}px, 0)` : "";
-          const mask = cutMask(progress, { width, height, bottom: lift * height });
-          Object.assign(overlay.style, { maskImage: mask, webkitMaskImage: mask });
-          cutRef.current = { progress, lift };
-          worldRef.current?.setCut(progress, lift);
-          snap?.update(progress, start, end);
-        };
-        ScrollTrigger.create({
-          trigger: rootRef.current,
-          start: "bottom bottom",
-          end: "bottom top",
-          onUpdate: cut,
-          onRefresh: cut,
-        });
-        return () => {
-          snap?.kill();
-          stage.style.transform = "";
-          Object.assign(overlay.style, { maskImage: "", webkitMaskImage: "" });
-        };
-      });
+      const cut = ({ progress }) => {
+        const screen = window.innerHeight;
+        const calm = prefersReducedMotion();
+        const { leaving: lift } = cutShift(progress, calm);
+        const cutting = progress > 0 && progress < 1;
+        stage.style.transform = cutting ? `translate3d(0, ${((progress - lift) * screen).toFixed(2)}px, 0)` : "";
+        const mask = cutMask({ leave: progress }, { bottom: lift * screen, screen });
+        Object.assign(overlay.style, { maskImage: mask, webkitMaskImage: mask });
+        const wide = calm ? 0 : progress * progress * (3 - 2 * progress);
+        cutRef.current = { progress, lift, wide };
+        worldRef.current?.setCut(progress, lift, wide);
+      };
+      ScrollTrigger.create({ trigger: rootRef.current, ...PARALLAX_SCROLL.leave, onUpdate: cut, onRefresh: cut });
+      return () => {
+        stage.style.transform = "";
+        Object.assign(overlay.style, { maskImage: "", webkitMaskImage: "" });
+      };
     },
     { scope: rootRef },
   );

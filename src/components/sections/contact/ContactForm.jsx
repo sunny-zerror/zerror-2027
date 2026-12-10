@@ -56,12 +56,12 @@ function Field({ name, label, error, textarea = false, ...props }) {
 }
 
 /**
- * The contact page's brief, three steps (zerrorstudios.com/contact): who you are; what you need
+ * The contact page's "Start a project" (ContactPaths), three steps: who you are; what you need
  * and a little about it; a rough budget and how you found us. Each step's checked before the next;
  * the last sends it to src/app/api/contact/route.js, which emails it. Then a note saying what
  * happens next, and the way to the work.
  */
-export default function ContactForm() {
+export default function ContactForm({ lead }) {
   const formRef = useRef(null);
   const [step, setStep] = useState(1);
   const [values, setValues] = useState({ name: "", brand: "", email: "", phone: "", about: "" });
@@ -155,20 +155,23 @@ export default function ContactForm() {
   }
 
   return (
-    <form ref={formRef} onSubmit={send} noValidate className="flex min-h-full flex-col">
-      {/* Where you are: the step, and three bars */}
-      <div className="flex items-center gap-3">
-        <p className="text-label text-paper/60" aria-live="polite">
-          Step {step} of {STEPS}
-        </p>
-        <span aria-hidden="true" className="flex gap-1">
-          {Array.from({ length: STEPS }, (_, index) => (
-            <span
-              key={index}
-              className={cn("h-0.5 w-6 transition-colors duration-300", index < step ? "bg-brand" : "bg-paper/25")}
-            />
-          ))}
-        </span>
+    <form ref={formRef} onSubmit={send} noValidate className="flex grow flex-col">
+      {/* The switch between the paths (ContactPaths), then where you are: the step, and three bars */}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        {lead}
+        <div className="flex items-center gap-3">
+          <p className="text-label text-paper/60" aria-live="polite">
+            Step {step} of {STEPS}
+          </p>
+          <span aria-hidden="true" className="flex gap-1">
+            {Array.from({ length: STEPS }, (_, index) => (
+              <span
+                key={index}
+                className={cn("h-0.5 w-6 transition-colors duration-300", index < step ? "bg-brand" : "bg-paper/25")}
+              />
+            ))}
+          </span>
+        </div>
       </div>
 
       <div className="mt-6 flex flex-col gap-6">

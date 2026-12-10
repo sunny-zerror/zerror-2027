@@ -7,8 +7,9 @@ import Eyebrow from "@/components/ui/Eyebrow";
 import ParticleVolume from "@/components/ui/ParticleVolume";
 import { homeServices } from "@/data/homeServices";
 import { siteSound } from "@/lib/audio/site-sound";
-import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { createCutSnap, CUT_MOTION, cutMask, cutShift } from "@/lib/ice-cut";
+import { ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { cutMask, cutShift, PARALLAX_SCROLL } from "@/lib/ice-cut";
+import { prefersReducedMotion } from "@/utils/motion";
 
 /**
  * The object's place (particle-volume.js LAND, as view.landing): its larger side `width` of the
@@ -18,7 +19,9 @@ import { createCutSnap, CUT_MOTION, cutMask, cutShift } from "@/lib/ice-cut";
  * its forcefield and under its ring of light (`room`, igloo-room.js) — every shape centred, floating
  * where the clone's do, the floor's top 0.345 under its middle — so the room reaches across the
  * screen round it. The engine is fixed behind the page, so object and room `ride` the stage: they
- * come in and go with it, and stay while it's held
+ * come in and go with it, and stay while it's held. As it cuts away to Clients, the lens opens on to
+ * a `wide` angle (the user, 2026-12-10), along with the cut (view.wide) — the object keeping its
+ * size, the room stretching out round it
  */
 const LANDING = {
   width: 0.48,
@@ -30,12 +33,13 @@ const LANDING = {
   platform: "floor",
   room: true,
   ride: true,
+  wide: 75,
 };
 
 /**
  * The room's controls — its arrows, its names, the keyboard's arrow keys — are on while it's held on
- * screen: from once the cut in out of the hero is `revealed` of the way through (the crack well past
- * them) till the cut out to Clients is as far from its end; a finger swiping across the room changes
+ * screen: from once the chapter has come `revealed` of the way up out of the hero (all but in place)
+ * till the cut out to Clients is as far from its end; a finger swiping across the room changes
  * the service when it's dragged `swipe` px at `speed` px a second (the clone's numbers)
  */
 const CONTROLS = { revealed: 0.8, swipe: 100, speed: 1000 };
@@ -65,12 +69,10 @@ const clamp = (value) => Math.min(Math.max(value, 0), 1);
  * keyboard's arrow keys, or a swipe) scroll to the service before or after — none past the first or
  * the last. Nothing changes on its own, and the object doesn't turn.
  *
- * It comes in out of the hero, and goes on to Clients, as the IGLOO clone's scenes come in out of
- * each other — its ice cut (src/lib/ice-cut.js): over the screen of scroll in which its top comes up
- * the screen it shows below a crack climbing the screen on a slant, rising the last of the way into
- * place; over the one in which its foot does, it drifts off above the next crack as Clients rises
- * in below it (IceCut). The engine cuts its side of each, the words follow the crack; left resting
- * part of the way through either, the page eases on to the nearer end.
+ * It comes up out of the hero as the page scrolls, and goes on to Clients through the IGLOO clone's
+ * ice cut (src/lib/ice-cut.js, PARALLAX_SCROLL; the user, 2026-12-10: Home's only cut): the room held
+ * above a level crack climbing the screen, drifting up only a little, Clients rising in below it
+ * (IceCut) — scrubbed by the scroll, no snap. The engine cuts its side, the words follow the crack.
  *
  * Its particle engine is also the Home page's backdrop: fixed behind the whole page, its drifting
  * night gradient stays put while the sections scroll over it — the hero (see-through once its planet
@@ -81,8 +83,8 @@ const clamp = (value) => Math.min(Math.max(value, 0), 1);
  */
 export default function HomeWhatWeDo() {
   const sectionRef = useRef(null);
-  // The room held on screen: its words and the object's landing — what rises into place below the
-  // crack coming in, and drifts off above it leaving
+  // The room held on screen: its words and the object's landing — what shows below the crack coming
+  // in, and above it leaving
   const stageRef = useRef(null);
   // Where the object lands: the stage's middle five-sixths, so it leaves room for the words either side
   const landRef = useRef(null);
@@ -101,8 +103,8 @@ export default function HomeWhatWeDo() {
   // (LANDING), changing as the clone's did and playing its particles' sound (as loud as the room is
   // in view, soundStrength), and the other shapes, baked ahead so each change is instant. Until the
   // chapter comes in, the backdrop alone (presence 0); no entrance — the shape all there, settled
-  // ahead (`formed`), as the floor is, for the crack to reveal (the user, 2026-12-09) — coming in,
-  // cut in out of the hero (`cut`, 0–1), and leaving, cut out to Clients (`cutOut`)
+  // ahead (`formed`), as the floor is — leaving, cut out to Clients (`cutOut`; `cut`, the way in out of
+  // the hero, has none now: it stays 0)
   const [view] = useState(() => ({
     left: 0,
     width: 1,
@@ -118,6 +120,7 @@ export default function HomeWhatWeDo() {
     hidden: false,
     cut: 0,
     cutOut: 0,
+    wide: 0,
     // Steadier while the mouse is still: 30% of the particles' wander (all of it while it moves)
     calm: 0.3,
     shapes: homeServices.slice(1).map((service) => service.shape),
@@ -206,69 +209,51 @@ export default function HomeWhatWeDo() {
     { scope: sectionRef },
   );
 
-  // The ice cuts, each over a screen of scroll: in out of the hero as the chapter's top comes up the
-  // screen — the stage rising only the last of the way (cutShift), showing below the crack — and out
-  // to Clients as its foot does — the stage drifting off only a little, showing above the next crack.
-  // The engine cuts its side of each; left resting part of the way through either, the page eases on
-  // (createCutSnap). With reduced motion the chapter scrolls in and out as ever, the crack crossing
-  // it, and nothing moves on its own
+  // In out of the hero, the chapter simply scrolls up (`arrive`: its top up the screen, 0–1). Out to
+  // Clients, the clone's ice cut (PARALLAX_SCROLL), over the screen of scroll in which its foot comes
+  // up: the stage held, drifting up only cutShift's way, its words above the level crack climbing the
+  // screen, the engine cutting its side — Clients rising in below (IceCut). Scrubbed by the scroll,
+  // no snap; with reduced motion the stage scrolls off as ever, the crack crossing it
   useGSAP(
     () => {
       const stage = stageRef.current;
       const cuts = { arrive: 0, leave: 0 };
-      const mm = gsap.matchMedia();
-      mm.add(CUT_MOTION, ({ conditions }) => {
-        const snaps = conditions.calm ? [] : [createCutSnap(), createCutSnap()];
-        const apply = () => {
-          const { arrive, leave } = cuts;
-          const width = document.documentElement.clientWidth;
-          const height = window.innerHeight;
-          let transform = "";
-          let mask = "";
-          if (arrive > 0 && arrive < 1) {
-            const { arriving } = cutShift(arrive, conditions.calm);
-            transform = `translate3d(0, ${((arriving - 1 + arrive) * height).toFixed(2)}px, 0)`;
-            mask = cutMask(arrive, { width, height, bottom: -arriving * height }, true);
-          } else if (leave > 0 && leave < 1) {
-            const { leaving } = cutShift(leave, conditions.calm);
-            transform = `translate3d(0, ${((leave - leaving) * height).toFixed(2)}px, 0)`;
-            mask = cutMask(leave, { width, height, bottom: leaving * height });
-          }
-          stage.style.transform = transform;
-          stage.style.maskImage = mask;
-          stage.style.webkitMaskImage = mask;
-          view.cut = arrive;
-          view.cutOut = leave;
-          setLive(arrive >= CONTROLS.revealed && leave <= 1 - CONTROLS.revealed);
-          // The particles' sound, all there while the room's held, easing out as it goes either way
-          const near = clamp((Math.min(arrive, 1 - leave) - (1 - SOUND.reach)) / SOUND.reach);
-          view.soundStrength = near * near * (3 - 2 * near);
-        };
-        const track = (side, snap) => (self) => {
-          cuts[side] = self.progress;
-          apply();
-          snap?.update(self.progress, self.start, self.end);
-        };
+      const apply = () => {
+        const { arrive, leave } = cuts;
+        const screen = window.innerHeight;
+        const cutting = leave > 0 && leave < 1;
+        const calm = prefersReducedMotion();
+        const { leaving: lift } = cutShift(leave, calm);
+        const mask = cutMask({ leave }, { bottom: lift * screen, screen });
+        Object.assign(stage.style, {
+          transform: cutting ? `translate3d(0, ${((leave - lift) * screen).toFixed(2)}px, 0)` : "",
+          maskImage: mask,
+          webkitMaskImage: mask,
+        });
+        view.cutOut = leave;
+        // The lens opening wide with the cut, easing in and out of it (not with reduced motion)
+        view.wide = calm ? 0 : leave * leave * (3 - 2 * leave);
+        setLive(arrive >= CONTROLS.revealed && leave <= 1 - CONTROLS.revealed);
+        // The particles' sound, all there while the room's held, easing out as it goes either way
+        const near = clamp((Math.min(arrive, 1 - leave) - (1 - SOUND.reach)) / SOUND.reach);
+        view.soundStrength = near * near * (3 - 2 * near);
+      };
+      const track = (side) => (self) => {
+        cuts[side] = self.progress;
+        apply();
+      };
+      ["arrive", "leave"].forEach((side) =>
         ScrollTrigger.create({
           trigger: sectionRef.current,
-          start: "top bottom",
-          end: "top top",
-          onUpdate: track("arrive", snaps[0]),
-          onRefresh: track("arrive"),
-        });
-        ScrollTrigger.create({
-          trigger: sectionRef.current,
-          start: "bottom bottom",
-          end: "bottom top",
-          onUpdate: track("leave", snaps[1]),
-          onRefresh: track("leave"),
-        });
-        return () => {
-          snaps.forEach((snap) => snap.kill());
-          Object.assign(stage.style, { transform: "", maskImage: "", webkitMaskImage: "" });
-          Object.assign(view, { cut: 0, cutOut: 0, soundStrength: 0 });
-        };
-      });
+          ...PARALLAX_SCROLL[side],
+          onUpdate: track(side),
+          onRefresh: track(side),
+        }),
+      );
+      return () => {
+        Object.assign(stage.style, { transform: "", maskImage: "", webkitMaskImage: "" });
+        Object.assign(view, { cut: 0, cutOut: 0, wide: 0, soundStrength: 0 });
+      };
     },
     { scope: sectionRef },
   );

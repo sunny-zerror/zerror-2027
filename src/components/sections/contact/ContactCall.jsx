@@ -2,7 +2,7 @@
 
 import { RiCheckLine } from "@remixicon/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import BookACallCalendar from "@/components/sections/book-a-call/BookACallCalendar";
+import ContactCallCalendar from "@/components/sections/contact/ContactCallCalendar";
 import Button from "@/components/ui/Button";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/utils/cn";
@@ -52,13 +52,14 @@ function Field({ name, label, error, textarea = false, ...props }) {
 }
 
 /**
- * Booking a call, three steps: a day (BookACallCalendar), a time, then who's calling. The open
- * times are the studio's Cal.com event's, asked a month at a time from src/app/api/book/slots and
- * shown in the visitor's own time zone (which they can change); the last step books the time
- * through src/app/api/book, and Cal.com emails the invite. Then the confirmation, with the call
- * for their own calendar, and the way to the work.
+ * The contact page's "Schedule a call" (ContactPaths), three steps: a day (ContactCallCalendar), a
+ * time, then who's calling. The open times are the studio's Cal.com event's, asked a month at a
+ * time from src/app/api/book/slots and shown in the visitor's own time zone (which they can
+ * change); the last step books the time through src/app/api/book, and Cal.com emails the invite.
+ * Then the confirmation, with the call for their own calendar, and the way to the work. `lead`
+ * (the switch between the contact page's paths) sits at the start of the step row.
  */
-export default function BookACallForm() {
+export default function ContactCall({ lead }) {
   const formRef = useRef(null);
   const fresh = useRef(false);
   const detected = useSyncExternalStore(subscribe, browserZone, noZone);
@@ -242,28 +243,31 @@ export default function BookACallForm() {
 
   return (
     <form ref={formRef} onSubmit={send} noValidate className="flex grow flex-col">
-      {/* Where you are: the step, and three bars — the one you're on in blue */}
-      <div className="flex items-center gap-3">
-        <p className="text-label text-paper/60" aria-live="polite">
-          Step {step} of {STEPS}
-        </p>
-        <span aria-hidden="true" className="flex gap-1">
-          {Array.from({ length: STEPS }, (_, index) => (
-            <span
-              key={index}
-              className={cn(
-                "h-0.5 w-6 transition-colors duration-300",
-                index + 1 === step ? "bg-brand" : index < step ? "bg-paper/50" : "bg-paper/20",
-              )}
-            />
-          ))}
-        </span>
+      {/* The switch between the paths (ContactPaths), then where you are: the step, three bars, this one blue */}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        {lead}
+        <div className="flex items-center gap-3">
+          <p className="text-label text-paper/60" aria-live="polite">
+            Step {step} of {STEPS}
+          </p>
+          <span aria-hidden="true" className="flex gap-1">
+            {Array.from({ length: STEPS }, (_, index) => (
+              <span
+                key={index}
+                className={cn(
+                  "h-0.5 w-6 transition-colors duration-300",
+                  index + 1 === step ? "bg-brand" : index < step ? "bg-paper/50" : "bg-paper/20",
+                )}
+              />
+            ))}
+          </span>
+        </div>
       </div>
 
       <div className={cn(CARD, "mt-6")}>
         {step === 1 && (
           <>
-            <BookACallCalendar
+            <ContactCallCalendar
               month={shown}
               days={data?.ok ? data.days : undefined}
               today={range?.today}

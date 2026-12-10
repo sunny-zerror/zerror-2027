@@ -38,7 +38,7 @@ import {
 } from "three";
 import { siteSound } from "@/lib/audio/site-sound";
 import { gsap } from "@/lib/gsap";
-import { ICE_CUT } from "@/lib/ice-cut";
+import { cutEdge, ICE_CUT, SECTION_CUT } from "@/lib/ice-cut";
 import { loadBrickPlatform } from "@/lib/webgl/brick-platform";
 import { backdropCovered, setBackdropDrawing, warmUp } from "@/lib/webgl/cover";
 import { loadIglooFloor } from "@/lib/webgl/igloo-floor";
@@ -49,7 +49,7 @@ import { glslBitangentNoise, glslFit, glslLinearStep, glslRotateY, glslTiming } 
 import { DRIFT_SPEED, glslNightGradient, readHex, toOklab } from "@/lib/webgl/night-gradient";
 import { createFullscreenTriangle, createPassMaterial, Pass, passVertexShader } from "@/lib/webgl/pass";
 import { shapes } from "@/lib/webgl/shapes";
-import { bakeVoxelVolume, createVoxelVolume } from "@/lib/webgl/voxels";
+import { bakeVoxelVolume, createVoxelVolume, TONES } from "@/lib/webgl/voxels";
 
 /*
  * The Igloo footer's volumetric particles (LinkVolumes in the IGLOO clone), line for line, with
@@ -89,6 +89,7 @@ const IGLOO = {
   volumeFill: 0.875,
   /** Pixels across a bead 1 unit from the camera, on a 1300px-tall view */
   pointSize: 10,
+  /** The footer's light — still the landing platform's (brick-platform.js); the particles are lit by LIGHT */
   light: [-0.75, 1, -0.1],
   /** The links room's field of view */
   fov: 30,
@@ -124,7 +125,10 @@ const SHAPE_SIZE = (IGLOO.cubeSize / IGLOO.volumeScale) * IGLOO.volumeFill;
  * (igloo-room.js: its forcefield round the shape, its ring of light over it), the particles kept
  * inside the forcefield as the footer kept them, and the floor where the footer had it: under the
  * shape's middle (WALLS.floor) rather than its foot, every shape centred. With `ride` the shape doesn't wait in the middle
- * for its platform: landed all along, it comes and goes with the target the whole way. A page can
+ * for its platform: landed all along, it comes and goes with the target the whole way. With `wide`
+ * (a field of view, °), the lens opens on to it as view.wide goes from 0 to 1 — the camera closing in
+ * as it does, so the shape keeps its size and the room round it stretches out as through a wide
+ * angle (Home's What we do, as it cuts away to Clients). A page can
  * change any of these for its own landing (view.landing — Home's What we do floats its shape in the
  * Igloo's links room, through the clone's own lens, and rides its section across the page's fixed
  * backdrop).
@@ -142,6 +146,7 @@ const LAND = {
   platform: "bricks",
   room: false,
   ride: false,
+  wide: null,
 };
 
 /**
@@ -313,15 +318,47 @@ const glslSplit = /* glsl */ `
   }
 `;
 
-/** CSS custom properties (globals.css) the colours are read from */
+/**
+ * The particles are coloured as the designer's renders coloured theirs (zerror-dev-handoff
+ * shared/zerror_particles.py — the four expertise references), not as the footer's two-tone
+ * beads: each in the stone of the part of the shape it's on (shapes.js `tone`, baked beside the
+ * field: voxel-field.js), lit by LIGHT, in display terms, from `shade` on a face turned away to
+ * shade + `lit` on one turned to it — a white part from `glow` to 1, so it glows whichever way it
+ * faces. Each bead's own grain scatters that between grain[0] and grain[1] (a part's light and dark
+ * specks — the renders' near and far particles and the gaps between them), `whiteGrain` of that on a
+ * white part, and its roundness (the footer's lit bead) keeps `bead` of its shading — near flat, a
+ * speck. Only the white parts glowed in the renders: the footer's bloom glows from them, `glowBloom`
+ * of it, and `bloom` as much from the rest.
+ */
+const TONE = {
+  shade: 0.55,
+  lit: 0.5,
+  glow: 0.8,
+  grain: [0.45, 1.2],
+  whiteGrain: 0.3,
+  bead: 0.15,
+  glowBloom: 0.4,
+  bloom: 0,
+};
+
+/**
+ * Where the light comes from, in the shape's space (the camera looks from −z, screen right is −x):
+ * the designer's renders' — above, to the left and in front — rather than the footer's, so a face
+ * turned to the camera is lit and the tops and left sides more, the undersides and right sides dark
+ */
+const LIGHT = [0.4, 0.7, -0.6];
+
+/** CSS custom properties (globals.css) the colours are read from: the parts' stones (TONES), and the footer's spark and glow */
 const COLOR_TOKENS = {
+  uColorDark: "--color-particle-dark",
+  uColorGrey: "--color-particle-grey",
   uColorLight: "--color-particle",
-  uColorDark: "--color-particle-shade",
+  uColorWhite: "--color-particle-white",
   uColorFast: "--color-particle-spark",
   uColorInitial: "--color-particle-glow",
 };
 
-/** The footer's simulation pass, verbatim but for the turn and the cylinder (lerpFPS, curl noise from the Igloo engine's chunks) */
+/** The footer's simulation pass, verbatim but for the turn, the cylinder and the light (TONE) (lerpFPS, curl noise from the Igloo engine's chunks) */
 const simulationShader = /* glsl */ `
   #define outPos pc_fragColor
   uniform sampler2D tTexture1;
@@ -448,8 +485,10 @@ const simulationShader = /* glsl */ `
     dp = -dp;
     wrapDiffuse += max(0.0, dp) * 0.1;
 
-    // particles inside the volume are dark
-    float targetShadow = mix(wrapDiffuse * 0.2, wrapDiffuse, smoothstep(-0.05, -0.001, dist));
+    // lit as the designer's renders were (TONE): from shade on a face turned away to shade + lit on one
+    // turned to the light — particles inside the volume as one turned away, as the renders' far side
+    // showed between the near particles (the footer's were dark)
+    float targetShadow = ${TONE.shade.toFixed(2)} + ${TONE.lit.toFixed(2)} * wrapDiffuse * smoothstep(-0.05, -0.001, dist);
     currentPos.a = mix(targetShadow, currentPos.a, additionalNoise);
 
     // the length of the velocity, smoothed, for the highlight and motion blur
@@ -460,7 +499,10 @@ const simulationShader = /* glsl */ `
   }
 `;
 
-/** The footer's particle material, verbatim but for the split, which carries each particle on to its group */
+/**
+ * The footer's particle material, verbatim but for the split, which carries each particle on to its
+ * group, and the colour (TONE), each bead in the stone of the part it's on
+ */
 const particleVertexShader = /* glsl */ `
   uniform vec2 resolution;
   uniform sampler2D tTexture1;
@@ -468,12 +510,26 @@ const particleVertexShader = /* glsl */ `
   uniform float uSize;
   uniform float uTexSize;
 
+  // The parts' stones (voxel-field.js), the shape's and the groups' it splits into, read where the
+  // simulation reads their fields
+  uniform sampler3D tTone;
+  uniform sampler3D tToneSplit0;
+  uniform sampler3D tToneSplit1;
+  uniform sampler3D tToneSplit2;
+  uniform sampler3D tToneSplit3;
+  uniform float uRotation;
+  uniform float uCubeSize;
+  uniform float uVolumeScale;
+
   attribute vec2 texuv;
 
   varying float vShadow;
   varying float vVel;
   varying float vY;
+  varying float vGrain;
+  varying float vTone;
 
+  ${glslRotateY}
   ${glslSplit}
 
   void main() {
@@ -489,6 +545,19 @@ const particleVertexShader = /* glsl */ `
     vShadow = posData.w;
     vVel = velData.w;
     vY = posData.y;
+    // The bead's own grain, steady for its life: how far it falls from its part's light (TONE)
+    vGrain = splitHash(ivec2(texuv * uTexSize), 7u);
+
+    // The stone of the part it's on — or, as the shape splits, its group's
+    vec3 samplePos = rotateY(uRotation) * (posData.xyz / uCubeSize) * uVolumeScale + 0.5;
+    vTone = textureLod(tTone, samplePos, 0.0).r;
+    if (along > 0.0) {
+      float groupTone = group == 0 ? textureLod(tToneSplit0, samplePos, 0.0).r
+        : group == 1 ? textureLod(tToneSplit1, samplePos, 0.0).r
+        : group == 2 ? textureLod(tToneSplit2, samplePos, 0.0).r
+        : textureLod(tToneSplit3, samplePos, 0.0).r;
+      vTone = mix(vTone, groupTone, along);
+    }
 
     gl_Position = projectionMatrix * vPos;
     gl_PointSize = size / length(vPos.xyz) * (resolution.y / 1300.0);
@@ -500,8 +569,10 @@ const particleFragmentShader = /* glsl */ `
   ${glslRotateY}
   ${glslLinearStep}
 
-  uniform vec3 uColorLight;
   uniform vec3 uColorDark;
+  uniform vec3 uColorGrey;
+  uniform vec3 uColorLight;
+  uniform vec3 uColorWhite;
   uniform vec3 uColorInitial;
   uniform vec3 uColorFast;
 
@@ -511,10 +582,22 @@ const particleFragmentShader = /* glsl */ `
   uniform float uAlpha;
   uniform float uInitialGlow;
   uniform float uPresence;
+  // Drawn for the bloom to glow from (TONE.bloom): the white parts all there, the others dimmed
+  uniform float uBloomPass;
 
   varying float vShadow;
   varying float vVel;
   varying float vY;
+  varying float vGrain;
+  varying float vTone;
+
+  // A part's stone (vTone: TONES, darkest first, over 0–1) — one between two where parts meet
+  vec3 stoneColor(float tone) {
+    float rank = tone * ${(TONES.length - 1).toFixed(1)};
+    vec3 color = mix(uColorDark, uColorGrey, clamp(rank, 0.0, 1.0));
+    color = mix(color, uColorLight, clamp(rank - 1.0, 0.0, 1.0));
+    return mix(color, uColorWhite, clamp(rank - 2.0, 0.0, 1.0));
+  }
 
   void main() {
     float alpha = step(length(gl_PointCoord.xy - 0.5), 0.5) * uVisible;
@@ -525,12 +608,21 @@ const particleFragmentShader = /* glsl */ `
     vec3 n = vec3(uv, sqrt(1.0 - clamp(dot(uv, uv), 0.0, 1.0)));
     n.y = 1.0 - n.y;
 
-    // calculate light direction
+    // calculate light direction — the bead's roundness, kept a little (TONE.bead)
     float lightShadow = max(0.0, dot(normalize(rotateY(3.1416) * uLightPos), normalize(n)));
-    float ramp = lightShadow * vShadow;
+    float bead = mix(1.0, lightShadow, ${TONE.bead.toFixed(2)});
 
-    // base color
-    vec3 color = mix(uColorDark, uColorLight, ramp);
+    // base color (TONE): the part's stone, lit as its face is — vShadow, from shade to shade + lit, or
+    // a share of it inside the shape; a white part from glow to 1 instead — the bead's grain scattering
+    // it, less on a white part. In display terms, as the renders were drawn: the stones are linear
+    // here, and a display value times level is about the linear one times level^2.2
+    float white = clamp(vTone * ${(TONES.length - 1).toFixed(1)} - ${(TONES.length - 2).toFixed(1)}, 0.0, 1.0);
+    float lit = clamp((vShadow - ${TONE.shade.toFixed(2)}) / ${TONE.lit.toFixed(2)}, 0.0, 1.0);
+    float glowing = vShadow * mix(${TONE.glow.toFixed(2)}, 1.0, lit) / (${TONE.shade.toFixed(2)} + ${TONE.lit.toFixed(2)} * lit);
+    float grain = mix(${TONE.grain[0].toFixed(2)}, ${TONE.grain[1].toFixed(2)}, vGrain);
+    grain = mix(grain, mix(1.0, grain, ${TONE.whiteGrain.toFixed(2)}), white);
+    float level = mix(vShadow, glowing, white) * grain * bead;
+    vec3 color = stoneColor(vTone) * pow(max(level, 0.0), 2.2);
 
     // highlight color for velocity
     color = mix(color, uColorFast, pow(fit(vVel, 0.003, 0.005, 0.0, 1.0), 2.0));
@@ -549,7 +641,10 @@ const particleFragmentShader = /* glsl */ `
     vec3 faded = mix(vec3(1.0), color, uPresence);
     float light = uPresence * dot(color, vec3(1.0)) / max(dot(faded, vec3(1.0)), 0.001);
 
-    gl_FragColor = vec4(faded, alpha * uAlpha * light);
+    // only the white parts glowing, as in the renders — the rest a little (TONE.bloom)
+    float bloom = mix(1.0, mix(${TONE.bloom.toFixed(2)}, ${TONE.glowBloom.toFixed(2)}, white), uBloomPass);
+
+    gl_FragColor = vec4(faded * bloom, alpha * uAlpha * light);
   }
 `;
 
@@ -772,6 +867,14 @@ class ParticleVolume {
     this.splitVolumes = new Map();
     this.splitTimer = window.setTimeout(() => this.makeSplitVolumes(), 3000);
 
+    // Where a particle is in the shape's volume: the simulation reads the field there, the drawing
+    // the parts' stones (TONE)
+    this.volumeUniforms = {
+      uCubeSize: { value: IGLOO.cubeSize },
+      uVolumeScale: { value: IGLOO.volumeScale },
+      uRotation: { value: 0 },
+    };
+
     this.simulation = createPassMaterial({
       uniforms: {
         tTexture1: { value: null },
@@ -781,22 +884,20 @@ class ParticleVolume {
         uViewMatrix: { value: new Matrix4() },
         uModelMatrix: { value: new Matrix4() },
         uProjMatrix: { value: new Matrix4() },
-        uCubeSize: { value: IGLOO.cubeSize },
-        tVolume: { value: this.volume },
-        uVolumeScale: { value: IGLOO.volumeScale },
+        ...this.volumeUniforms,
+        tVolume: { value: this.volume.field },
         // The groups' volumes once made — till then any volume, unread
-        tSplit0: { value: this.volume },
-        tSplit1: { value: this.volume },
-        tSplit2: { value: this.volume },
-        tSplit3: { value: this.volume },
+        tSplit0: { value: this.volume.field },
+        tSplit1: { value: this.volume.field },
+        tSplit2: { value: this.volume.field },
+        tSplit3: { value: this.volume.field },
         ...this.splitUniforms,
-        uLightPos: { value: new Vector3(...IGLOO.light) },
+        uLightPos: { value: new Vector3(...LIGHT) },
         uInteractForce: { value: 0 },
         uShimmer: { value: SHIMMER },
         uMotion: { value: MOTION },
         uBurstMotion: { value: MOTION },
         uGather: { value: 1 },
-        uRotation: { value: 0 },
         uContain: { value: 0 },
         uAdditionalNoise: { value: 0 },
         uShowNoise: { value: 1 },
@@ -821,21 +922,31 @@ class ParticleVolume {
         resolution: { value: new Vector2(1, 1) },
         tTexture1: { value: null },
         tTexture2: { value: null },
+        ...this.volumeUniforms,
+        tTone: { value: this.volume.tone },
+        // The groups' stones once made — till then any, unread
+        tToneSplit0: { value: this.volume.tone },
+        tToneSplit1: { value: this.volume.tone },
+        tToneSplit2: { value: this.volume.tone },
+        tToneSplit3: { value: this.volume.tone },
         // Linear values from the CSS tokens' sRGB hex (read below), as THREE.Color holds them
         uColorInitial: { value: new Color(1, 1, 1) },
-        uColorLight: { value: new Color(1, 1, 1) },
         uColorDark: { value: new Color(1, 1, 1) },
+        uColorGrey: { value: new Color(1, 1, 1) },
+        uColorLight: { value: new Color(1, 1, 1) },
+        uColorWhite: { value: new Color(1, 1, 1) },
         uColorFast: { value: new Color(1, 1, 1) },
         // More particles, smaller beads: as much light in all, finer-grained (updateView keeps
         // them that size on screen when a landing lengthens the lens)
         uSize: { value: IGLOO.pointSize * Math.sqrt(IGLOO.particles / particles) },
         uTexSize: { value: size },
         ...this.splitUniforms,
-        uLightPos: { value: new Vector3(...IGLOO.light) },
+        uLightPos: { value: new Vector3(...LIGHT) },
         uVisible: { value: 0 },
         uAlpha: { value: 0 },
         uInitialGlow: { value: INTRO.glow },
         uPresence: { value: 1 },
+        uBloomPass: { value: 0 },
       },
       vertexShader: particleVertexShader,
       fragmentShader: particleFragmentShader,
@@ -914,7 +1025,7 @@ class ParticleVolume {
     // leaving for Clients (view.cutOut), the frame above the crack as the clone's first scene, the
     // night below, Clients over it there. Only while one's under way
     if ("cut" in this.view) {
-      this.iceCut = createIceCut(this.renderer);
+      this.iceCut = createIceCut(this.renderer, SECTION_CUT);
       this.cutPass = new ShaderPass(this.createCutMaterial());
       this.cutPass.enabled = false;
       this.composer.addPass(this.cutPass);
@@ -983,8 +1094,9 @@ class ParticleVolume {
   /**
    * The cut over the frame (cutPass): coming in (uIceSecond 1), the frame below the crack — sampled
    * lower where its blocks haven't jolted yet, smeared ahead of the crack — and the night above it
-   * (backgroundTarget, drawn for it); leaving (0), the frame above the crack — sampled higher where
-   * its blocks have jolted, smeared behind the crack — and the night below
+   * (backgroundTarget, drawn for it) — black below the chapter's top (uBlackBelow); leaving (0), the
+   * frame above the crack — sampled higher where its blocks have jolted, smeared behind the crack —
+   * and black below
    */
   createCutMaterial() {
     return new ShaderMaterial({
@@ -992,17 +1104,21 @@ class ParticleVolume {
         ...this.iceCut.uniforms,
         inputBuffer: { value: null },
         tBackground: { value: this.backgroundTarget.texture },
+        uBlackBelow: { value: 1 },
       },
       vertexShader: passVertexShader,
       fragmentShader: /* glsl */ `
         uniform sampler2D inputBuffer;
         uniform sampler2D tBackground;
+        uniform float uBlackBelow;
         varying vec2 vUv;
         ${glslIceCut}
 
         void main() {
           vec3 ice = iceCut(vUv);
-          vec4 night = texture2D(tBackground, vUv);
+          // The far side of the crack: black, as the vacant space between the sections is (the user,
+          // 2026-12-10) — but the night above the chapter's top, coming in, where the hero sees through to it
+          vec4 night = vUv.y < uBlackBelow ? vec4(0.0, 0.0, 0.0, 1.0) : texture2D(tBackground, vUv);
           // How much of the frame shows here: below the crack coming in, above it leaving
           float shown = mix(1.0 - ice.x, ice.x, uIceSecond);
           if (shown <= 0.0) {
@@ -1178,8 +1294,11 @@ class ParticleVolume {
       const landed = Math.min(landShare * target.width, fit.height * target.height) / SHAPE_SIZE;
       this.pixelsPerUnit *= (landed / this.pixelsPerUnit) ** landing;
     }
-    // The lens, and the beads kept the size they'd be through the footer's (a bead's size falls with distance)
-    const fov = MathUtils.lerp(IGLOO.fov, fit.fov, landing);
+    // The lens — opening on to `wide` as view.wide goes to 1 — and the beads kept the size they'd be
+    // through the footer's (a bead's size falls with distance)
+    const lens = MathUtils.lerp(IGLOO.fov, fit.fov, landing);
+    const widen = fit.wide ? MathUtils.clamp(this.view.wide ?? 0, 0, 1) : 0;
+    const fov = MathUtils.lerp(lens, fit.wide ?? lens, widen);
     const zoom = Math.tan(MathUtils.degToRad(IGLOO.fov / 2)) / Math.tan(MathUtils.degToRad(fov / 2));
     this.camera.fov = fov;
     this.material.uniforms.uSize.value = this.pointSize * zoom;
@@ -1380,7 +1499,9 @@ class ParticleVolume {
     const ready = targets.every((target) => this.splitVolumes.has(target.shape));
     if (ready) {
       targets.forEach((target, index) => {
-        this.simulation.uniforms[`tSplit${index}`].value = this.splitVolumes.get(target.shape);
+        const volume = this.splitVolumes.get(target.shape);
+        this.simulation.uniforms[`tSplit${index}`].value = volume.field;
+        this.material.uniforms[`tToneSplit${index}`].value = volume.tone;
       });
     }
     uSplitCount.value = ready ? targets.length : 0;
@@ -1470,7 +1591,8 @@ class ParticleVolume {
     const direction = this.view.direction ?? (order.indexOf(name) >= order.indexOf(this.shapeName) ? 1 : -1);
     if (!this.still) this.platform?.turn?.(direction);
     this.shapeName = name;
-    this.simulation.uniforms.tVolume.value = volume;
+    this.simulation.uniforms.tVolume.value = volume.field;
+    this.material.uniforms.tTone.value = volume.tone;
     const foot = footOf(shapes[name]);
     const centred = this.view.land > 0 && this.landFit.room;
     const stand = {
@@ -1630,6 +1752,9 @@ class ParticleVolume {
     if (!drawing) {
       // Its particles unseen, their sound falls silent
       if (this.view.sound) siteSound.setLevel("particles", 0);
+      // Hidden by the page (Home, past What we do) with the shape still in its last frame: the night
+      // alone, once — the vacant spaces between the sections further down show it
+      if (this.visible && this.view.hidden && !this.nightOnly && !backdropCovered()) this.renderNight();
       return;
     }
     // In 60fps frames, capped (as the Igloo engine's) so a long pause doesn't fling the particles
@@ -1770,6 +1895,16 @@ class ParticleVolume {
     }
   }
 
+  /** The background alone, at half the resolution (see backgroundTarget), stretched over the canvas */
+  renderNight() {
+    const { renderer, camera } = this;
+    renderer.setRenderTarget(this.backgroundTarget);
+    renderer.render(this.background, camera);
+    renderer.setRenderTarget(null);
+    renderer.render(this.backgroundCopyScene, camera);
+    this.nightOnly = true;
+  }
+
   render(deltaSeconds = 0) {
     const { renderer, camera, platform } = this;
     this.background.material.uniforms.uTime.value = this.time * DRIFT_SPEED;
@@ -1777,12 +1912,10 @@ class ParticleVolume {
     // No particles drawn (view.presence 0), and no platform: the background alone, at half the
     // resolution (see backgroundTarget)
     if (!this.points.visible && !platform?.mesh.visible) {
-      renderer.setRenderTarget(this.backgroundTarget);
-      renderer.render(this.background, camera);
-      renderer.setRenderTarget(null);
-      renderer.render(this.backgroundCopyScene, camera);
+      this.renderNight();
       return;
     }
+    this.nightOnly = false;
 
     // A cut under way — in from the hero (view.cut) or out to Clients (view.cutOut): the night alone,
     // for the other side of the crack — at half the resolution, as when it's alone — and the noise
@@ -1793,6 +1926,8 @@ class ParticleVolume {
       const arriving = into > 0 && into < 1;
       this.cutPass.enabled = arriving || (out > 0 && out < 1);
       this.iceCut.set(arriving ? into : out, { aspect: this.aspect, second: arriving });
+      // Black below the chapter's top (screens down it: cutEdge) coming in; all of the far side, leaving
+      this.cutPass.fullscreenMaterial.uniforms.uBlackBelow.value = arriving ? 1 - cutEdge.arrive(into) : 1;
       if (this.cutPass.enabled) {
         if (!this.still) this.iceCut.jitter();
         renderer.setRenderTarget(this.backgroundTarget);
@@ -1800,12 +1935,15 @@ class ParticleVolume {
       }
     }
 
-    // The particles alone — and a landing platform's glow — for the bloom to glow from
+    // The particles alone — their white parts glowing most (TONE.bloom) — and a landing platform's
+    // glow, for the bloom to glow from
     camera.layers.set(BLOOM_LAYER);
     platform?.setBloomPass(true);
+    this.material.uniforms.uBloomPass.value = 1;
     renderer.setRenderTarget(this.bloomSource);
     renderer.clear();
     renderer.render(this.scene, camera);
+    this.material.uniforms.uBloomPass.value = 0;
     platform?.setBloomPass(false);
     camera.layers.set(0);
 
@@ -1842,7 +1980,7 @@ class ParticleVolume {
     this.fluid.dispose();
     this.pass.dispose();
     this.targets.forEach((target) => target.dispose());
-    [this.initial?.position, this.initial?.velocity, this.origin, this.volume].forEach((texture) => texture?.dispose());
+    [this.initial?.position, this.initial?.velocity, this.origin, this.volume].forEach((resource) => resource?.dispose());
     [this.points, this.background, this.backgroundCopy].forEach(({ geometry, material }) => {
       geometry.dispose();
       material.dispose();

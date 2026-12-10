@@ -3,6 +3,7 @@ import DevHint from "@/components/ui/DevHint";
 import NavLink from "@/components/ui/NavLink";
 import { navigation, siteConfig } from "@/config/site";
 import { cn } from "@/utils/cn";
+import { blink } from "@/utils/motion";
 
 /** The logo's letters — white SVGs in public/images/common/footer/ — and their drawn sizes */
 const LETTERS = {
@@ -71,12 +72,6 @@ const SOCIALS = [
   { key: "instagram", label: "Instagram" },
   { key: "linkedin", label: "LinkedIn" },
 ];
-
-/** Offsets for the blink (seconds), so no two pieces blink together — fixed, so every render matches */
-const BLINK_DELAYS = [
-  6.2, 1.4, 8.7, 3.9, 0.5, 7.3, 2.8, 9.6, 4.4, 5.8, 1.9, 7.9, 3.1, 6.8, 0.9, 8.2, 2.3, 5.1, 9.1, 4.8,
-];
-const blink = (n) => ({ animationDelay: `${BLINK_DELAYS[n % BLINK_DELAYS.length]}s` });
 
 const LABEL = "text-label font-light";
 const EASE = "duration-500 ease-out-expo";

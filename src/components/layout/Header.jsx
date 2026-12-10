@@ -64,7 +64,7 @@ function MenuGroup({ id, item, open, onToggle, pathname, onNavigate }) {
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={id}
-        className="group flex h-14 w-full items-center justify-between px-6 transition-colors hover:bg-paper/10"
+        className="group flex h-11 w-full items-center justify-between px-5 transition-colors hover:bg-paper/10"
       >
         <span className="flex items-center">
           <PixelIcon
@@ -97,7 +97,7 @@ function MenuGroup({ id, item, open, onToggle, pathname, onNavigate }) {
                 delay={CLOSE_DELAY}
                 onClick={onNavigate}
                 aria-current={isActivePath(pathname, link.href) ? "page" : undefined}
-                className="group flex items-center gap-1 py-3 pl-6 transition-colors hover:bg-paper/10"
+                className="group flex items-center gap-1 py-2 pl-5 transition-colors hover:bg-paper/10"
               >
                 <span className="relative flex size-4 items-center">
                   <span className="size-1 bg-paper transition-opacity duration-300 group-hover:opacity-0 group-aria-[current=page]:opacity-0" />
@@ -302,9 +302,9 @@ export default function Header() {
             onClick={() => (open ? closeMenu() : openMenu())}
             aria-expanded={open}
             aria-controls="site-menu"
-            className="group flex h-header-bar w-full items-center justify-between px-6"
+            className="group flex h-header-bar w-full items-center justify-between px-5"
           >
-            <span className="flex w-25">
+            <span className="flex w-20">
               <Image
                 src={siteConfig.logoLight}
                 alt=""
@@ -312,13 +312,13 @@ export default function Header() {
                 height={44}
                 loading="eager"
                 unoptimized
-                className="h-auto w-20"
+                className="h-auto w-16"
               />
             </span>
             <span className="relative h-3.5 flex-1 overflow-hidden text-center">
               <span
                 className={cn(
-                  "absolute inset-x-0 top-0 text-cta transition-transform duration-300",
+                  "absolute inset-x-0 top-0 text-menu tracking-wider uppercase transition-transform duration-300",
                   open && "-translate-y-full",
                 )}
               >
@@ -328,12 +328,12 @@ export default function Header() {
             <span
               aria-hidden="true"
               className={cn(
-                "flex w-25 flex-col items-end transition-[gap] duration-150",
+                "flex w-20 flex-col items-end transition-[gap] duration-150",
                 open ? "gap-0" : "gap-1.5 group-hover:gap-2",
               )}
             >
-              <span className="h-px w-6 bg-paper" />
-              <span className="h-px w-6 bg-paper" />
+              <span className="h-px w-5 bg-paper" />
+              <span className="h-px w-5 bg-paper" />
             </span>
           </button>
 
@@ -350,7 +350,7 @@ export default function Header() {
                 panel !== "menu" && "pointer-events-none absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0",
               )}
             >
-              <nav aria-label="Main">
+              <nav aria-label="Main" className="text-menu">
                 <ul>
                   {navigation.main.map((item, index) => (
                     <li key={item.label} className="border-b border-paper/20 first:border-t">
@@ -369,7 +369,7 @@ export default function Header() {
                           delay={CLOSE_DELAY}
                           onClick={closeMenu}
                           aria-current={isActivePath(pathname, item.href) ? "page" : undefined}
-                          className="group flex h-14 items-center px-6 transition-colors hover:bg-paper/10"
+                          className="group flex h-11 items-center px-5 transition-colors hover:bg-paper/10"
                         >
                           <PixelIcon className={LINK_ICON} />
                           <MenuLabel>{item.label}</MenuLabel>
@@ -380,19 +380,21 @@ export default function Header() {
                 </ul>
               </nav>
 
-              <div className="flex flex-col gap-2 px-6 pt-2 pb-6">
+              <div className="flex flex-col gap-1.5 px-5 pt-3 pb-5">
                 {pitchDeck && (
-                  <Button href={pitchDeck} delay={CLOSE_DELAY} onClick={closeMenu}>
+                  <Button href={pitchDeck} size="sm" delay={CLOSE_DELAY} onClick={closeMenu}>
                     Pitch deck
                   </Button>
                 )}
                 <div className="flex gap-1 *:flex-1">
                   {bookCall && (
-                    <Button href={bookCall} delay={CLOSE_DELAY} onClick={closeMenu}>
+                    <Button href={bookCall} size="sm" delay={CLOSE_DELAY} onClick={closeMenu}>
                       Schedule a call
                     </Button>
                   )}
-                  <Button onClick={() => switchPanel("project")}>Start a project</Button>
+                  <Button size="sm" onClick={() => switchPanel("project")}>
+                    Start a project
+                  </Button>
                 </div>
               </div>
             </div>

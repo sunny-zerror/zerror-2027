@@ -79,11 +79,12 @@ const apart = (above, below) => below.getBoundingClientRect().top - above.getBou
  * reduced motion it doesn't split — that section shows the backdrop alone, and the cards draw
  * their own shapes (OtherServices).
  *
- * data-shape="land" (the eCommerce page's foundation) brings it down onto a platform of the Igloo's
- * ice bricks: it shrinks and turns as that section scrolls in — on phones too — waits in the middle
+ * data-shape="land" (the eCommerce page's foundation) brings it down onto a platform (the Igloo's
+ * ice bricks, unless `landing` asks for another): it shrinks and turns as that section scrolls in — on phones too — waits in the middle
  * while the platform comes up with the section, lands, and leaves with it; sections after it only
  * fade it out, till one sends it away (data-shape="none") — after that it's back, unlanded, as on
- * any other page. With reduced motion it's landed at once.
+ * any other page. With reduced motion it's landed at once. `landing` changes how it lands
+ * (particle-volume.js LAND, as view.landing) — the eCommerce page's lands in Home's What we do room.
  *
  * A section can direct the shape itself (useStage — the eCommerce page's three problems, where it
  * turns into each one's shape on the left as the scroll goes): what it sets holds for the frame.
@@ -92,9 +93,9 @@ const apart = (above, below) => below.getBoundingClientRect().top - above.getBou
  * and leaves, and the particles wait for it (view.holdIntro). With reduced motion, or when the page
  * opens further down, the shape shows straight away and the heading only reads to screen readers.
  */
-export default function ParticleStage({ shape = "gear", children }) {
+export default function ParticleStage({ shape = "gear", landing = null, children }) {
   const stageRef = useRef(null);
-  const [view] = useState(() => ({ ...PLACES.center, hidden: false, split: 0, targets: [], holdIntro: false }));
+  const [view] = useState(() => ({ ...PLACES.center, landing, hidden: false, split: 0, targets: [], holdIntro: false }));
   const [stage] = useState(() => ({
     take(direct, shapes = []) {
       view.direct = direct;

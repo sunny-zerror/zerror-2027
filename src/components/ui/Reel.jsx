@@ -3,38 +3,33 @@
 import { RiVolumeMuteLine, RiVolumeUpLine } from "@remixicon/react";
 import { useEffect, useRef, useState } from "react";
 
-/** How much of the reel must be on screen for it to play with sound */
+/** How much of the reel must be on screen for it to play */
 const IN_VIEW = 0.25;
 
 /**
  * A reel (`src`: a video in public/videos/<page>/), the width of the container. It plays on a
- * loop from the start, muted; on screen it turns its sound on, scrolled (mostly) away it mutes
- * and pauses. The button bottom right turns the sound off (or back on) for good.
- *
- * Browsers only allow sound after the visitor has clicked, tapped or typed somewhere on the page:
- * until then it stays muted, and the sound comes on with their first click.
+ * loop, muted; scrolled (mostly) away it pauses. The button bottom right turns the sound on (or
+ * back off) — it stays muted until the visitor asks for it.
  */
 export default function Reel({ src }) {
   const videoRef = useRef(null);
   // What the visitor wants (the button), and whether it's audible right now (the icon)
-  const soundRef = useRef(true);
+  const soundRef = useRef(false);
   const [audible, setAudible] = useState(false);
   const applyRef = useRef(() => {});
-  const buttonRef = useRef(null);
 
   useEffect(() => {
     const video = videoRef.current;
     let inView = false;
 
-    // Sound on only in view, wanted, and allowed; if the browser still refuses, play on muted
+    // Plays only in view; sound only when wanted — if the browser still refuses, play on muted
     const apply = () => {
       if (!inView) {
         video.muted = true;
         video.pause();
         return;
       }
-      const allowed = navigator.userActivation?.hasBeenActive ?? true;
-      video.muted = !(soundRef.current && allowed);
+      video.muted = !soundRef.current;
       video.play().catch(() => {
         video.muted = true;
         video.play().catch(() => {});
@@ -51,31 +46,18 @@ export default function Reel({ src }) {
     );
     observer.observe(video);
 
-    // The first click, tap or key anywhere lets the sound on — but one on the sound button is that button's own
-    const unlock = (event) => {
-      if (buttonRef.current?.contains(event.target)) return;
-      window.removeEventListener("pointerdown", unlock);
-      window.removeEventListener("keydown", unlock);
-      apply();
-    };
-    window.addEventListener("pointerdown", unlock);
-    window.addEventListener("keydown", unlock);
-
     const sync = () => setAudible(!video.muted);
     video.addEventListener("volumechange", sync);
     applyRef.current = apply;
 
     return () => {
       observer.disconnect();
-      window.removeEventListener("pointerdown", unlock);
-      window.removeEventListener("keydown", unlock);
       video.removeEventListener("volumechange", sync);
     };
   }, []);
 
   function toggleSound() {
-    const video = videoRef.current;
-    soundRef.current = video.muted;
+    soundRef.current = videoRef.current.muted;
     applyRef.current();
   }
 
@@ -88,7 +70,6 @@ export default function Reel({ src }) {
           <video ref={videoRef} src={src} autoPlay muted loop playsInline preload="auto" className="cover" />
 
           <button
-            ref={buttonRef}
             type="button"
             onClick={toggleSound}
             aria-label={audible ? "Turn the sound off" : "Turn the sound on"}

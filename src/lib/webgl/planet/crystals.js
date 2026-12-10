@@ -18,6 +18,7 @@ import {
   SphereGeometry,
   Vector3,
 } from "three";
+import { glslFogBody } from "@/lib/webgl/planet/fog";
 import { seededRandom } from "@/lib/webgl/noise";
 
 /*
@@ -32,7 +33,7 @@ import { seededRandom } from "@/lib/webgl/noise";
  */
 
 /** Clusters: where (x, z in front of the gate), how big, how many crystals — the hero script's three */
-const CLUSTERS = [
+export const CLUSTERS = [
   { x: -1.25, z: 0.5, size: 1.45, count: 6 },
   { x: 1.4, z: 0.6, size: 1.05, count: 5 },
   { x: -0.4, z: 1.5, size: 0.65, count: 3 },
@@ -42,7 +43,7 @@ const CLUSTERS = [
 export const CRYSTAL_LIGHT = { color: [0.1, 0.3, 1.0], intensity: 1.6, distance: 3.2, lift: 0.08 };
 
 /** The hero's moon, which glints on the facets */
-const MOON = new Vector3(0.269, 0.218, -0.937).normalize();
+export const MOON = new Vector3(0.269, 0.218, -0.937).normalize();
 
 function crystalGeometry(random, clusters, ground, spread = 1) {
   const positions = [];
@@ -159,7 +160,7 @@ const GLASS = { metalness: 0.3, roughness: 0.08, clearcoat: 1, clearcoatRoughnes
  * of a facet gets an upright one rather than none: a NaN would spread through the bloom) — and
  * their inner light, strongest at the foot (aHeight)
  */
-function createGlassMaterial(geometry, { color, envMap }, uniforms) {
+function createGlassMaterial(geometry, { color, envMap, fog }, uniforms) {
   geometry.computeVertexNormals();
   const normal = geometry.attributes.normal;
   for (let i = 0; i < normal.count; i++) {
@@ -192,13 +193,25 @@ function createGlassMaterial(geometry, { color, envMap }, uniforms) {
         totalEmissiveRadiance *= 0.25 + 1.6 * pow(max(1.0 - vCrystalHeight, 0.0), 2.0);`,
       )
       .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a *= uWorld;");
+    if (!fog) return;
+    // In the night's fog (planet/fog.js: the hero land's)
+    Object.assign(shader.uniforms, fog);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vFogAt;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFogAt = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying vec3 vFogAt;\n${glslFogBody}`)
+      .replace(
+        "#include <dithering_fragment>",
+        "#include <dithering_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uFogLight * fogGlow(vFogAt), fogThrough(vFogAt, 1.0));",
+      );
   };
   return material;
 }
 
 /**
  * The crystals and their lights. `ground(x, y)` (y is −z) puts each cluster on the land; `glass`
- * ({ color, envMap }) polishes them (the Home hero's); `clear` makes them the script's clear quartz
+ * ({ color, envMap, fog? } — fog: planet/fog.js's uniforms) polishes them (the Home hero's); `clear` makes them the script's clear quartz
  * (Home's closing call); `spread` scatters each cluster's crystals that many times wider (the script's
  * Join us land: 2.2)
  */

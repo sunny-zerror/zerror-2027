@@ -1,7 +1,7 @@
 import { createBooking } from "@/lib/booking";
 import { clip, isEmail } from "@/utils/validate";
 
-/* The Book a call page's last step → a booking on the studio's Cal.com event (src/lib/booking.js) */
+/* The contact page's "Schedule a call", its last step → a booking on the studio's Cal.com event (src/lib/booking.js) */
 
 const LIMITS = { start: 40, timeZone: 80, name: 200, email: 200, brand: 200, topic: 2000 };
 

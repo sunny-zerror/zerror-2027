@@ -24,6 +24,7 @@ import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUnifo
 import { walkStops } from "@/data/aboutWalk";
 import { gsap } from "@/lib/gsap";
 import { createLake, ICONS, VIEWPOINT } from "@/lib/webgl/about-world/lake";
+import { SECTION_CUT } from "@/lib/ice-cut";
 import { createIceCut } from "@/lib/webgl/ice-cut";
 import { createLand, LAKE } from "@/lib/webgl/about-world/land";
 import { createMirror, reflectInMaterial } from "@/lib/webgl/about-world/mirror";
@@ -102,6 +103,12 @@ const DOOR_PATH = [
  * frames come — the time it takes to close most of a jump
  */
 const FOLLOW = { lag: 0.22 };
+
+/**
+ * Cutting into the team, the lens opens to this field of view (°) — Home's What we do's wide angle
+ * (particle-volume LANDING.wide; the user, 2026-12-10: "that wide angle effect" here too)
+ */
+const WIDE = { fov: 75 };
 
 /** The look around: up to `yaw`° either way and `pitch`° up and down, following the mouse */
 const LOOK = { yaw: 2.6, pitch: 1.4, follow: 0.04 };
@@ -189,6 +196,7 @@ const at = ([x, y, h]) => new Vector3(x, h, -y);
 
 const _v = new Vector3();
 const _v2 = new Vector3();
+const _toward = new Vector3();
 const _icon = new Vector3();
 const _iconTop = new Vector3();
 
@@ -244,7 +252,7 @@ class AboutWorld {
     this.camera = new PerspectiveCamera(fovOf(32), 1, 0.05, 900);
     this.scene = new Scene();
     // Its side of the ice cut into the team (setCut)
-    this.iceCut = createIceCut(this.renderer);
+    this.iceCut = createIceCut(this.renderer, SECTION_CUT);
     this.post = createPost(this.renderer, { small: this.small, host, grade: true, cut: this.iceCut });
 
     this.land = createLand();
@@ -538,10 +546,12 @@ class AboutWorld {
 
   /**
    * The ice cut into the team, `progress` of the way (src/lib/ice-cut.js), the stage moved `lift` of
-   * its height up the screen by then (AboutWalk moves it): above the crack only, smeared behind it
+   * its height up the screen by then: above the crack only, smeared behind it — the lens opening
+   * `wide` (0–1) of the way to WIDE as it goes
    */
-  setCut(progress, lift = 0) {
+  setCut(progress, lift = 0, wide = 0) {
     this.iceCut.set(progress, { top: -lift });
+    this.wide = MathUtils.clamp(wide, 0, 1);
     this.redraw = true;
   }
 
@@ -589,12 +599,21 @@ class AboutWorld {
       frames,
     );
 
+    // Cutting into the team, the lens opening wide (setCut) as What we do's does on Home — the camera
+    // closing in on what it looks at as it does, so that keeps its size and the world round it stretches
+    const widen = this.wide ?? 0;
+    const lens = MathUtils.lerp(fov, WIDE.fov, widen);
+    if (widen > 0) {
+      const near = Math.tan(MathUtils.degToRad(fov / 2)) / Math.tan(MathUtils.degToRad(lens / 2));
+      position.addScaledVector(_toward.copy(target).sub(position), 1 - near);
+    }
+
     const { camera } = this;
     camera.position.copy(position);
     camera.lookAt(target);
     camera.rotateOnWorldAxis(_v.set(0, 1, 0), this.look.yaw);
     camera.rotateX(this.look.pitch);
-    camera.fov = fov;
+    camera.fov = lens;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }

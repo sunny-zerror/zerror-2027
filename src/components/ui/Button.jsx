@@ -45,17 +45,13 @@ function PixelArrow({ className }) {
  * The label: text a letter at a time, each turning white as the blue reaches it (read whole by
  * screen readers); anything else turns at once, as the blue gets halfway
  */
-function Label({ children }) {
+function Label({ pad, children }) {
   if (typeof children !== "string") {
-    return (
-      <span className={cn("px-2.5 md:px-3", FLIP, "group-hover:delay-200 group-focus-visible:delay-200")}>
-        {children}
-      </span>
-    );
+    return <span className={cn(pad, FLIP, "group-hover:delay-200 group-focus-visible:delay-200")}>{children}</span>;
   }
   const letters = [...children];
   return (
-    <span className="px-2.5 md:px-3">
+    <span className={pad}>
       <span className="sr-only">{children}</span>
       <span aria-hidden="true">
         {letters.map((letter, index) => (
@@ -85,15 +81,36 @@ function Label({ children }) {
  *   <Button type="submit">Send</Button>                  no href → <button>
  *
  * `tone="dark"` on a white section: an ink frame and a white label, the same blue brick and pixels.
+ * `size="sm"` (the header menu): the same button, smaller — a 14px label and a smaller brick.
  */
 const TONES = {
   light: "bg-paper text-brand ring-ink/10",
   dark: "bg-ink text-paper ring-paper/10",
 };
 
-export default function Button({ href, tone = "light", delay, className, children, ...props }) {
+/** The frame, the pixels' room inside it, the brick, its arrow and the label's room, at each size */
+const SIZES = {
+  md: {
+    frame: "p-1.5 text-caption md:p-2",
+    fill: "inset-1.5 auto-cols-(--spacing-button-pixel) md:inset-2",
+    brick: "size-9 md:size-10",
+    arrow: "h-3.5 w-4.5",
+    label: "px-2.5 md:px-3",
+  },
+  sm: {
+    frame: "p-1 text-menu md:p-1.5",
+    fill: "inset-1 auto-cols-(--spacing-button-pixel-sm) md:inset-1.5",
+    brick: "size-7 md:size-8",
+    arrow: "h-2.75 w-3.5",
+    label: "px-2 md:px-2.5",
+  },
+};
+
+export default function Button({ href, tone = "light", size = "md", delay, className, children, ...props }) {
+  const sized = SIZES[size];
   const classes = cn(
-    "group relative isolate inline-flex items-center justify-between gap-2 rounded-md p-1.5 text-left text-caption font-medium whitespace-nowrap ring-1 transition-transform duration-200 active:scale-97 disabled:pointer-events-none disabled:opacity-50 md:p-2",
+    "group relative isolate inline-flex items-center justify-between gap-2 rounded-md text-left font-medium whitespace-nowrap ring-1 transition-transform duration-200 active:scale-97 disabled:pointer-events-none disabled:opacity-50",
+    sized.frame,
     TONES[tone],
     className,
   );
@@ -104,19 +121,32 @@ export default function Button({ href, tone = "light", delay, className, childre
       <span
         aria-hidden="true"
         dir="rtl"
-        className="absolute inset-1.5 -z-10 grid auto-cols-(--spacing-button-pixel) grid-flow-col grid-rows-3 overflow-hidden rounded-sm *:bg-brand *:opacity-0 *:transition-opacity *:delay-(--out) *:duration-75 group-hover:*:opacity-100 group-hover:*:delay-(--in) group-focus-visible:*:opacity-100 group-focus-visible:*:delay-(--in) motion-reduce:*:transition-none md:inset-2"
+        className={cn(
+          "absolute -z-10 grid grid-flow-col grid-rows-3 overflow-hidden rounded-sm *:bg-brand *:opacity-0 *:transition-opacity *:delay-(--out) *:duration-75 group-hover:*:opacity-100 group-hover:*:delay-(--in) group-focus-visible:*:opacity-100 group-focus-visible:*:delay-(--in) motion-reduce:*:transition-none",
+          sized.fill,
+        )}
       >
         {CELLS.map((style, index) => (
           <span key={index} style={style} />
         ))}
       </span>
-      <Label>{children}</Label>
+      <Label pad={sized.label}>{children}</Label>
       <span
         aria-hidden="true"
-        className="relative center size-9 shrink-0 overflow-hidden rounded-sm bg-brand text-paper md:size-10"
+        className={cn("relative center shrink-0 overflow-hidden rounded-sm bg-brand text-paper", sized.brick)}
       >
-        <PixelArrow className="h-3.5 w-4.5 transition-transform duration-300 ease-pixel group-hover:translate-x-10 group-focus-visible:translate-x-10 motion-reduce:transition-none" />
-        <PixelArrow className="absolute h-3.5 w-4.5 -translate-x-10 transition-transform duration-300 ease-pixel group-hover:translate-x-0 group-focus-visible:translate-x-0 motion-reduce:transition-none" />
+        <PixelArrow
+          className={cn(
+            sized.arrow,
+            "transition-transform duration-300 ease-pixel group-hover:translate-x-10 group-focus-visible:translate-x-10 motion-reduce:transition-none",
+          )}
+        />
+        <PixelArrow
+          className={cn(
+            sized.arrow,
+            "absolute -translate-x-10 transition-transform duration-300 ease-pixel group-hover:translate-x-0 group-focus-visible:translate-x-0 motion-reduce:transition-none",
+          )}
+        />
       </span>
     </>
   );

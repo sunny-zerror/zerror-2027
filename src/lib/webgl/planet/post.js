@@ -109,7 +109,7 @@ const glslAgX = /* glsl */ `
  * crack, jolted and smeared as the clone's first scene is, leaving (Home's hero: from the cut's start,
  * none of it once it's through) — or only below it as its second, coming in (Home's closing call:
  * while it's under way). The canvas stands where the page has it on the screen by then (cut.top,
- * cut.tall: the drift), so the crack stays where it is on the screen.
+ * cut.tall), so the crack stays where it is on the screen.
  */
 export function createPost(
   renderer,
@@ -277,7 +277,7 @@ export function createPost(
   // This canvas's side of the cut: the finished frame only above the crack, leaving — jolted down
   // where its blocks have jolted, smeared behind the crack, as the clone's first scene — or only below
   // it, coming in — sampled lower where its blocks haven't jolted yet, smeared ahead of the crack, as
-  // its second. uIceScreen: the canvas's height on the screen and its foot's height up it (screens)
+  // its second; black beyond it. uIceScreen: the canvas's height on the screen and its foot's height up it (screens)
   const cutMaterial =
     cut &&
     new ShaderMaterial({
@@ -293,16 +293,18 @@ export function createPost(
           vec2 screen = vec2(vUv.x, vUv.y * uIceScreen.x + uIceScreen.y);
           vec3 ice = iceCut(screen);
           float shown = mix(1.0 - ice.x, ice.x, uIceSecond);
+          // The far side of the crack is black, as the vacant space between the sections is (the
+          // user, 2026-12-10: black, not the night behind the page)
           if (shown <= 0.0) {
-            gl_FragColor = vec4(0.0);
+            gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
             return;
           }
           vec4 noise = iceNoise();
           vec2 jolt = vec2(0.0, ${ICE_CUT.shift.toFixed(4)} * mix(-ice.z, 1.0 - ice.z, uIceSecond) / uIceScreen.x);
           float smear = mix(ice.y * noise.r, (1.0 - ice.y) * noise.g, uIceSecond);
           vec4 color = iceSmear(tFinish, vUv + jolt, iceDistortion(screen), smear);
-          // Premultiplied, as the canvas is: the crack takes what isn't shown
-          gl_FragColor = color * shown;
+          // Premultiplied, as the canvas is: over black where the crack takes it
+          gl_FragColor = color * shown + vec4(0.0, 0.0, 0.0, 1.0 - shown);
         }
       `,
       depthTest: false,

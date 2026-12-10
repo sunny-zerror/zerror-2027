@@ -309,6 +309,12 @@
   }
 }
 
+/* The header: "Menu", its links and its buttons — 14px on every screen, not growing with it as rem does */
+@utility text-menu {
+  font-size: 14px;
+  line-height: 1;
+}
+
 /* Buttons and menu links */
 @utility text-cta {
   font-size: 0.875rem;

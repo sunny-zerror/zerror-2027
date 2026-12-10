@@ -120,7 +120,7 @@ export const siteConfig = {
     whatsapp: "", // digits with country code: "919876543210"
     hours: "", // "Mon–Sat, 10:00–19:00 IST"
   },
-  /** The studio's own time zone (IANA): the Book a call page's times when the visitor's own can't be read */
+  /** The studio's own time zone (IANA): the contact page's call times when the visitor's own can't be read */
   timeZone: "Asia/Kolkata",
   address: {
     street: "",
@@ -149,10 +149,10 @@ export const siteConfig = {
   menuActions: {
     /** "Pitch deck": a page, or a file in public/ (opens in a new tab) */
     pitchDeck: "/pitchdeck",
-    /** "Schedule a call" (and Other services' "Book a call"): the Book a call page */
-    bookCall: "/book-a-call",
+    /** "Schedule a call" (and Other services' "Book a call"): the contact page with its call picked */
+    bookCall: "/contact?type=call",
     /**
-     * The Cal.com event that page books, "username/event-type": the call's length, the open hours
+     * The Cal.com event the contact page's "Schedule a call" books, "username/event-type": the call's length, the open hours
      * and the video link are all set in Cal.com (src/lib/booking.js reads them from there)
      */
     calLink: "zerror-studios-0hosjx/schedule-a-call",
@@ -200,7 +200,7 @@ export const siteRoutes = [
     schemaType: "AboutPage",
     nav: true,
   },
-    {
+  {
     path: "/expertise/websites",
     label: "Websites",
     title: "Websites",
@@ -210,7 +210,7 @@ export const siteRoutes = [
     changeFrequency: "monthly",
     nav: "What we do",
   },
-    {
+  {
     path: "/expertise/ecommerce",
     label: "eCommerce",
     title: "eCommerce",
@@ -249,19 +249,10 @@ export const siteRoutes = [
     changeFrequency: "monthly",
   },
   {
-    path: "/book-a-call",
-    label: "Book a call",
-    title: "Book a call",
-    description: `Book a video call with the ${siteConfig.name} team: pick a day and a time that suit you.`,
-    priority: 0.6,
-    changeFrequency: "yearly",
-    schemaType: "ContactPage",
-  },
-  {
     path: "/contact",
     label: "Contact",
     title: "Contact",
-    description: `Tell ${siteConfig.name} about your brand: what you need, a rough budget, and we will be in touch.`,
+    description: `Start a project with ${siteConfig.name}, what you need and a rough budget, or book a video call with the team at a day and a time that suit you.`,
     priority: 0.7,
     changeFrequency: "yearly",
     schemaType: "ContactPage",

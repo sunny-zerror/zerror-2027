@@ -1,6 +1,15 @@
 /**
+ * How the cart lands (particle-volume.js LAND, as ParticleStage's `landing`): in the same room as
+ * Home's What we do (its LANDING) — the IGLOO clone's footer floor (`platform`) at its own size
+ * (`podium` 1), its forcefield and ring of light (`room`), seen face level (`tilt` 0) through the
+ * clone's lens (`fov` 30°), the floor under the cart's middle as the clone has it
+ */
+export const FOUNDATION_LANDING = { fov: 30, tilt: 0, podium: 1, platform: "floor", room: true };
+
+/**
  * A new foundation for your store: the statement top left, Zcom's line top right, and under them
- * the hero's cart landing on a round platform of the Igloo's ice bricks, its rings glowing. The
+ * the hero's cart landing in Home's What we do room — the IGLOO clone's floor, forcefield and ring
+ * of light (FOUNDATION_LANDING). The
  * page's stage draws both behind (ParticleStage, data-shape="land"): the cart shrinks and turns as
  * the section scrolls in, waits in the middle while the platform comes up with it, and leaves with
  * it — so the section itself is see-through, the client logos showing under the platform.

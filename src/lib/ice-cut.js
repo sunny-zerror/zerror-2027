@@ -1,29 +1,31 @@
-import { CustomEase } from "@/lib/gsap";
-
 /*
  * The IGLOO clone's ice cut (its webgl/compositor/CompositeMaterial.js, driven by MainController.js):
- * the transition between two sections over the one screen of scroll in which the second's top comes
- * up from the bottom of the screen to its top — `progress` 0 → 1. A crack climbs the screen on a
- * slant, higher on the left: frosted along its edge by a texture of ice, its blocks jolted sideways,
- * bent by a slow noise. Above it the first section drifts up 0.4 of a screen as the cut goes on
- * (easing in); below it the second rises the last 0.4 of a screen into place (easing out) — both
- * smeared with chromatic aberration about the crack. Left resting part of the way through, the page
- * eases on to whichever end is nearer (the clone's auto-centre).
+ * the crack between two scenes — frosted along its edge by a texture of ice, its blocks jolted
+ * sideways, both sides smeared with chromatic aberration about it. The clone's crack climbs the
+ * screen on a slant, its first scene drifting up only a little above it, its second rising the last
+ * of the way into place below it: the Work page's page cut keeps that (src/lib/page-cut.js, cutShift).
  *
- * Here: Home's hero → What we do. Each one's WebGL cuts its own side (src/lib/webgl/ice-cut.js);
- * their words follow the crack with a soft-edged mask (cutMask), and the drift is a transform
- * (cutShift). With reduced motion the sections scroll as they always do and nothing eases on its
- * own; the crack still follows the scroll. Nothing of three.js here: the page reads it as well as
- * the worlds.
+ * Home keeps one cut, What we do → Clients, the clone's own with the crack level (PARALLAX_SCROLL);
+ * the rest of Home has none (the user, 2026-12-10).
+ *
+ * About's sections (the user, 2026-12-10: "don't make it diagonally … perfectly
+ * horizontal"; the older section "will normally scroll", a vacant space between the two for the
+ * transition, then the next section): the crack is level, and nothing is held or drifts — each
+ * section scrolls as the page does, a gap between them (globals.css --spacing-cut-gap: the night
+ * behind the page shows there), and each one's own edge is cut as it crosses the screen. Leaving, its
+ * foot: the crack's band runs along it, the section frosted away into it (CUT_SCROLL.leave). Coming
+ * in, its top: the band runs along that, the section frosted in out of it (CUT_SCROLL.arrive). A
+ * section's WebGL cuts its own side (src/lib/webgl/ice-cut.js, SECTION_CUT); its words follow the
+ * crack with a soft-edged mask (cutMask). Nothing of three.js here: the page reads it as well as the
+ * worlds.
  */
 
 /**
  * The clone's numbers: the slant (up `slope` px for each px leftwards), the reach of its bend (the
- * noise's, as a share of the slant), how far each section travels (`parallax` screens, cubic), the
+ * noise's, as a share of the slant), how far each scene travels (`parallax` screens, cubic), the
  * blocks' jolt (`shift` screens), the aberration's strength (`distort`); the falloffs' margins — the
  * smear's (`blur`), the jolt's along the slant (`jolt`) and through the blocks (`blocks`), the
- * slant's (`cut`) and the ice's (`ice`); the auto-centre: once the scroll has rested `idle` s, over
- * `duration` s, on the clone's inOut3 curve
+ * slant's (`cut`: the crack's band, screens) and the ice's (`ice`)
  */
 export const ICE_CUT = {
   slope: 0.2,
@@ -32,29 +34,52 @@ export const ICE_CUT = {
   shift: 0.025,
   distort: 12,
   margins: { blur: 2, jolt: 0.9, blocks: 1, cut: 0.2, ice: 2 },
-  snap: { idle: 1.4, duration: 2, ease: "M0,0 C0.6,0 0,1 1,1" },
 };
 
-/** For gsap.matchMedia: the cut as the clone has it, or — reduced motion — without its drift or its snap */
-export const CUT_MOTION = {
-  motion: "(prefers-reduced-motion: no-preference)",
-  calm: "(prefers-reduced-motion: reduce)",
-};
+/** Home's and About's section cuts: the clone's, the crack level */
+export const SECTION_CUT = { slope: 0 };
 
-/** The textures' means (public/images/home/transition): the ice's grey, the bend's — where the words' mask puts the crack */
-const MEAN = { ice: 0.4, bend: 0.32 };
+/** The textures' means (public/images/home/transition): the ice's grey — where the words' mask puts the crack */
+const MEAN = { ice: 0.4 };
 
-/** Nearer than this to either end, the cut is at rest (a scroll a fraction of a pixel short) */
-const EDGE = 0.002;
-
-/** The slant as a CSS gradient's angle (0deg points up, turning clockwise) */
-const ANGLE = Math.atan(ICE_CUT.slope);
-const DEGREES = `${((ANGLE * 180) / Math.PI).toFixed(3)}deg`;
+const BAND = ICE_CUT.margins.cut;
 
 /**
- * How far each section has travelled `progress` into the cut, in screens: the first up (`leaving`),
- * the second still to rise (`arriving`). With reduced motion (`calm`) they move with the page, as
- * ever — only the crack crosses them
+ * The scroll a section's edge is cut over (ScrollTrigger start and end) — its progress is the cut's:
+ * coming in, from its top at the screen's foot till the crack's band, along it, is off the top;
+ * leaving, from the band coming up from below the screen, along its foot, till that's at the top
+ */
+export const CUT_SCROLL = {
+  arrive: { start: "top bottom", end: `top ${-100 * BAND}%` },
+  leave: { start: `bottom ${100 * (1 + BAND)}%`, end: "bottom top" },
+};
+
+/**
+ * Where a section's edge is `progress` into its cut (screens): coming in, its top down from the
+ * screen's top; leaving, its foot up from the screen's foot
+ */
+export const cutEdge = {
+  arrive: (progress) => 1 - (1 + BAND) * progress,
+  leave: (progress) => (1 + BAND) * progress - BAND,
+};
+
+/**
+ * The clone's own cut between two sections that meet (Home's What we do → Clients, the user,
+ * 2026-12-10: "with the parallax effect my old section will be there and with the parallax effect my
+ * client section will appear", no snap): over the one screen of scroll in which the second's top
+ * comes up the screen — the first's foot with it — the level crack climbs the screen, the first held
+ * above it, drifting up only cutShift's way, the second below it, rising the last of the way into
+ * place. Scrubbed by the scroll itself, so it moves with Lenis's ease and nothing else
+ */
+export const PARALLAX_SCROLL = {
+  arrive: { start: "top bottom", end: "top top" },
+  leave: { start: "bottom bottom", end: "bottom top" },
+};
+
+/**
+ * How far each section has travelled `progress` into the clone's cut, in screens: the first up
+ * (`leaving`), the second still to rise (`arriving`) — the Work page's page cut, and Home's What we do
+ * → Clients. With reduced motion (`calm`) they move with the page, as ever — only the crack crosses them
  */
 export function cutShift(progress, calm = false) {
   if (calm) return { leaving: progress, arriving: 1 - progress };
@@ -62,46 +87,31 @@ export function cutShift(progress, calm = false) {
 }
 
 /**
- * The mask for a section's words `progress` into the cut — "" at rest. Their box spans the screen
- * (`width` × `height` px), its bottom edge `bottom` px above the screen's; the first section's show
- * above the crack, the second's (`second`) below it. The crack is soft: all cut below one line, not
- * at all above another parallel to it — where the shaders' cut is 1 and 0, the ice and the bend at
- * their means.
+ * The mask for a section's words as its edges are cut — "" at rest: `arrive` and `leave`, how far
+ * the cut at its top and at its foot have gone (0–1); its box's bottom edge `bottom` px above the
+ * screen's, the screen `screen` px tall. It shows below the crack at its top and above the one at its
+ * foot. The crack is soft: all cut past one line, not at all short of another parallel to it — where
+ * the shaders' cut is 1 and 0, the ice at its mean
  */
-export function cutMask(progress, { width, height, bottom }, second = false) {
-  if (progress <= 0 || progress >= 1) return "";
-  const { slope, bend, margins } = ICE_CUT;
-  const slant = slope * (width / height);
-  // How far the slant's falloff has climbed (screen heights), and the bend's mean push on it
-  const climb = -margins.cut + (1 + margins.cut) * progress * (1 + slant);
-  const push = slant * (2 * MEAN.bend - 1) * bend;
-  const cut = climb + (margins.cut * (1 - MEAN.ice)) / (1 + margins.ice);
-  const clear = climb + margins.cut * (1 - MEAN.ice / (1 + margins.ice));
-  // Along the gradient, in px from the box's bottom left corner
-  const along = (at) => (((at - push) * height - bottom) * Math.cos(ANGLE)).toFixed(1);
-  const [below, above] = second ? ["#000", "transparent"] : ["transparent", "#000"];
-  return `linear-gradient(${DEGREES}, ${below} ${along(cut)}px, ${above} ${along(clear)}px)`;
-}
-
-/**
- * The clone's auto-centre for a cut: `update(progress, start, end)` with every scroll through it
- * (`start` and `end`: the cut's two ends, as scroll positions). Left resting part of the way through
- * for `snap.idle` s, the page eases on to the nearer end — not while a finger's on the screen. Only
- * for those who don't mind motion (Lenis would jump otherwise)
- */
-export function createCutSnap() {
-  const { idle, duration, ease } = ICE_CUT.snap;
-  const easing = CustomEase.create("igloo-inOut3", ease, { precision: 2 });
-  let timer = 0;
-  const update = (progress, start, end) => {
-    window.clearTimeout(timer);
-    if (progress <= EDGE || progress >= 1 - EDGE) return;
-    timer = window.setTimeout(() => {
-      const { lenis } = window;
-      if (!lenis || lenis.isStopped) return;
-      if (lenis.isTouching) update(progress, start, end);
-      else lenis.scrollTo(progress < 0.5 ? start : end, { duration, easing });
-    }, idle * 1000);
+export function cutMask({ arrive = 0, leave = 0 }, { bottom, screen }) {
+  const arriving = arrive > 0 && arrive < 1;
+  const leaving = leave > 0 && leave < 1;
+  if (!arriving && !leaving) return "";
+  const { ice } = ICE_CUT.margins;
+  // The band's two lines up the screen (screens), as px from the box's foot
+  const lines = (progress) => {
+    const band = -BAND + (1 + BAND) * progress;
+    const at = (line) => `${(line * screen - bottom).toFixed(1)}px`;
+    return { cut: at(band + (BAND * (1 - MEAN.ice)) / (1 + ice)), clear: at(band + BAND * (1 - MEAN.ice / (1 + ice))) };
   };
-  return { update, kill: () => window.clearTimeout(timer) };
+  const stops = [];
+  if (leaving) {
+    const { cut, clear } = lines(leave);
+    stops.push(`transparent ${cut}`, `#000 ${clear}`);
+  }
+  if (arriving) {
+    const { cut, clear } = lines(arrive);
+    stops.push(`#000 ${cut}`, `transparent ${clear}`);
+  }
+  return `linear-gradient(to top, ${stops.join(", ")})`;
 }
