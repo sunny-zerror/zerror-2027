@@ -185,6 +185,8 @@
   --container-menu: 30rem; /* the header menu from md up → md:w-menu */
   --container-demo: 64rem; /* the sample dashboard's window from md up → md:max-w-demo */
   --container-demo-phone: 24rem; /* …and its phone screen below md → max-w-demo-phone */
+  --container-demo-wide: 72rem; /* Zcom's dashboard in its window (eCommerce, One place) → max-w-demo-wide */
+  --blur-poster: 0.125rem; /* …the picture there, just out of focus under its play button → backdrop-blur-poster */
   /* Why brands choose Zcom: the comparison table never narrower than this — on phones it scrolls sideways → min-w-compare */
   --container-compare: 40rem;
   /* How it usually runs (Websites): the week planner never narrower than this — on phones it scrolls sideways → min-w-timeline */

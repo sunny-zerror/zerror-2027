@@ -19,7 +19,7 @@ export default function EcommerceOnePlace() {
       </div>
 
       <div className="container mt-stack md:mt-section">
-        <div className="mx-auto max-w-demo rounded-xl bg-paper/90 p-1.5 shadow-2xl shadow-void/50" data-img-effect>
+        <div className="mx-auto max-w-demo-wide rounded-xl bg-paper/90 p-1.5 shadow-2xl shadow-void/50" data-img-effect>
           <EcommerceOnePlaceDemo />
         </div>
       </div>
