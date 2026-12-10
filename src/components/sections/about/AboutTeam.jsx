@@ -64,12 +64,13 @@ function cardPluses(person, index) {
  * edge to edge, four across, the black showing in the cells between them, a white/30 hairline along every cell, a white plus on each card's
  * corners as in the Home's Clients (the reveal moves the portraits, the pluses stay on the grid) —
  * on phones, two across and the people only. It comes in out of the walk through the IGLOO clone's
- * ice cut, rising into place below the crack, and drifts off a little as the call to join cuts in
- * over it (IceCut)
+ * ice cut, as Home's Clients does out of What we do (IceCut parallax; the user, 2026-12-10): below a
+ * level crack climbing the screen, rising the last of the way into place, the walk held above it.
+ * The call to join simply scrolls up after it
  */
 export default function AboutTeam() {
   return (
-    <IceCut arrive leave>
+    <IceCut arrive parallax>
       <section aria-labelledby="team-title" className="relative bg-void py-section text-paper">
         <div className="container flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
           <Eyebrow data-reveal="fade">The team</Eyebrow>

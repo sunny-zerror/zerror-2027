@@ -1,12 +1,12 @@
-import { ClampToEdgeWrapping, Data3DTexture, LinearFilter, RGBAFormat, UnsignedByteType } from "three";
-import { bakeVoxelField, DISTANCE_RANGE } from "@/lib/webgl/voxel-field";
+import { ClampToEdgeWrapping, Data3DTexture, LinearFilter, RedFormat, RGBAFormat, UnsignedByteType } from "three";
+import { bakeVoxelField, DISTANCE_RANGE, TONES } from "@/lib/webgl/voxel-field";
 
-export { DISTANCE_RANGE };
+export { DISTANCE_RANGE, TONES };
 
-/** A shape's baked bytes (voxel-field.js) as the 3D texture the particles settle onto */
-function volumeTexture(data, n) {
+/** n³ texels of baked bytes as a 3D texture, filtered between texels */
+function texture3D(data, n, format) {
   const texture = new Data3DTexture(data, n, n, n);
-  texture.format = RGBAFormat;
+  texture.format = format;
   texture.type = UnsignedByteType;
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
@@ -19,12 +19,28 @@ function volumeTexture(data, n) {
 }
 
 /**
- * Bakes a pixel-art voxel shape (see shapes.js) into the 3D texture the particles settle onto, on
- * the spot: rgb is the outward surface normal, a the signed distance (voxel-field.js). The shape
- * fills `fill` of the cube; the rest is margin.
+ * A shape's baked bytes (voxel-field.js) as its two 3D textures: `field`, what the particles settle
+ * onto, and `tone`, the stone of the part nearest each texel, what they're drawn in
+ */
+class VoxelVolume {
+  constructor({ field, tone }, n) {
+    this.field = texture3D(field, n, RGBAFormat);
+    this.tone = texture3D(tone, n, RedFormat);
+  }
+
+  dispose() {
+    this.field.dispose();
+    this.tone.dispose();
+  }
+}
+
+/**
+ * Bakes a pixel-art voxel shape (see shapes.js) into the 3D textures the particles settle onto and
+ * take their tones from, on the spot: the field's rgb is the outward surface normal, its a the signed
+ * distance (voxel-field.js). The shape fills `fill` of the cube; the rest is margin.
  */
 export function createVoxelVolume(shape, { resolution = 64, fill = 0.875 } = {}) {
-  return volumeTexture(bakeVoxelField(shape, { resolution, fill }), resolution);
+  return new VoxelVolume(bakeVoxelField(shape, { resolution, fill }), resolution);
 }
 
 /**
@@ -71,7 +87,7 @@ function bakingWorker() {
 
 /**
  * The same, baked off the page's thread (voxel-field.js, run as a worker) — a few hundred ms that would
- * otherwise stall whatever's animating — resolving with the texture; on the spot where workers
+ * otherwise stall whatever's animating — resolving with the textures; on the spot where workers
  * can't run
  */
 export function bakeVoxelVolume(shape, { resolution = 64, fill = 0.875 } = {}) {
@@ -79,7 +95,7 @@ export function bakeVoxelVolume(shape, { resolution = 64, fill = 0.875 } = {}) {
   if (!baker) return Promise.resolve(createVoxelVolume(shape, { resolution, fill }));
   return new Promise((resolve, reject) => {
     const id = nextId++;
-    pending.set(id, { resolve: (data) => resolve(volumeTexture(data, resolution)), reject });
+    pending.set(id, { resolve: (data) => resolve(new VoxelVolume(data, resolution)), reject });
     const request = { id, shape, options: { resolution, fill } };
     if (ready) baker.postMessage(request);
     else queue.push(request);

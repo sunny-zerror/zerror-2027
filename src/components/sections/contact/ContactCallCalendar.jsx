@@ -11,12 +11,12 @@ const ARROW =
   "center size-8 rounded-sm border border-paper/15 text-paper transition-colors duration-200 hover:border-paper/50 disabled:pointer-events-none disabled:opacity-30";
 
 /**
- * Step one of booking a call: a month, weeks from Monday. Days with open times (`days`, by their
+ * Step one of scheduling a call (ContactCall): a month, weeks from Monday. Days with open times (`days`, by their
  * "YYYY-MM-DD") are bright with a blue dot and can be picked — the picked one a blue disc; the rest
  * are dimmed; today is ringed. The arrows step through the months that can be booked. Before the
  * first month's known (`month` empty), and while one loads, the grid holds its place.
  */
-export default function BookACallCalendar({
+export default function ContactCallCalendar({
   month,
   days = {},
   today,

@@ -1,22 +1,28 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { createCutSnap, CUT_MOTION, cutMask, cutShift } from "@/lib/ice-cut";
+import { ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { CUT_SCROLL, cutEdge, cutMask, cutShift, PARALLAX_SCROLL } from "@/lib/ice-cut";
+import { cn } from "@/utils/cn";
+import { prefersReducedMotion } from "@/utils/motion";
 
 /**
- * A section in the IGLOO clone's ice cuts (src/lib/ice-cut.js), the sections either side cutting
- * their own sides. `arrive`: over the screen of scroll in which its top comes up the screen, it shows
- * below the crack, rising the last of the way into place, the pointer let through to what's still
- * above meanwhile — the whole of it masked, or only what's marked `data-cut-mask` in it (each by its
- * own box) when a canvas in it cuts its own side: `onCut(progress, top)` tells it how far the cut has
- * gone and where the section's top is on the screen (screens down it). `leave`: over the one in which
- * its foot goes up the screen, it drifts off only a little, easing in, the section after it (over it)
- * cutting it away. `snap` ("arrive" or "leave"): this section's end of that cut owns the clone's
- * auto-centre (one end of each cut does). With reduced motion it scrolls in and out as ever, the
- * crack crossing it.
+ * A section in Home's and About's ice cuts (src/lib/ice-cut.js): it scrolls as the page does, and
+ * each of its edges is cut by the level crack as it crosses the screen — the whole of it masked, or
+ * only what's marked `data-cut-mask` in it (each by its own box) when a canvas in it cuts its own
+ * side. `arrive`: the vacant space before it (h-cut-gap, on `gap`'s backdrop — bg-void on Home and
+ * About: the user, 2026-12-10, wants them black), then its top frosted in out of the crack's band, `onCut(progress, top)` telling a
+ * canvas in it how far that cut has gone and where the section's top is on the screen (screens down
+ * it). `leave`: its foot frosted away into the band as it goes up the screen, the gap before the next
+ * section below it.
+ *
+ * `parallax` (Home's Clients, coming in out of What we do): the clone's own cut instead, coming in —
+ * no gap, the crack climbing the screen over the one screen of scroll in which its top comes up, the
+ * section showing below it and rising the last of the way into place (cutShift), the pointer let
+ * through to what's still above meanwhile. Scrubbed by the scroll, no snap; with reduced motion it
+ * scrolls in as ever, the crack crossing it.
  */
-export default function IceCut({ arrive = false, leave = false, snap = null, onCut, children }) {
+export default function IceCut({ arrive = false, leave = false, parallax = false, gap, onCut, children }) {
   const ref = useRef(null);
   // The latest onCut, for the scroll's callbacks (they're made once)
   const onCutRef = useRef(onCut);
@@ -28,8 +34,7 @@ export default function IceCut({ arrive = false, leave = false, snap = null, onC
     () => {
       const element = ref.current;
       const cuts = { arrive: 0, leave: 0 };
-      // Its height and its masked parts' boxes (offset from its top, height), measured as the page is
-      // laid out — its transform taken off for that (refreshInit)
+      // Its height and its masked parts' boxes (offset from its top, height), measured as the page is laid out
       let tall = element.offsetHeight;
       let parts = [];
       const measure = () => {
@@ -40,68 +45,67 @@ export default function IceCut({ arrive = false, leave = false, snap = null, onC
           return { part, top: box.top - top, tall: box.height };
         });
       };
+      const setMask = (node, mask) => Object.assign(node.style, { maskImage: mask, webkitMaskImage: mask });
+      // Coming in with the parallax, it's moved: laid out where it stands for the page to be measured
       const reset = () => {
         element.style.transform = "";
       };
-      ScrollTrigger.addEventListener("refreshInit", reset);
+      if (parallax) ScrollTrigger.addEventListener("refreshInit", reset);
 
-      const mm = gsap.matchMedia();
-      mm.add(CUT_MOTION, ({ conditions }) => {
-        const snaps = { arrive: null, leave: null };
-        if (!conditions.calm && snap) snaps[snap] = createCutSnap();
-        const setMask = (node, mask) => Object.assign(node.style, { maskImage: mask, webkitMaskImage: mask });
-
-        const apply = () => {
-          const width = document.documentElement.clientWidth;
-          const height = window.innerHeight;
-          let transform = "";
-          let top = 0;
-          const arriving = cuts.arrive > 0 && cuts.arrive < 1;
-          if (arriving) {
-            top = cutShift(cuts.arrive, conditions.calm).arriving;
-            transform = `translate3d(0, ${((top - 1 + cuts.arrive) * height).toFixed(2)}px, 0)`;
-          } else if (cuts.leave > 0 && cuts.leave < 1) {
-            const { leaving } = cutShift(cuts.leave, conditions.calm);
-            transform = `translate3d(0, ${((cuts.leave - leaving) * height).toFixed(2)}px, 0)`;
-          }
-          element.style.transform = transform;
-          element.style.pointerEvents = arriving ? "none" : "";
-          // Each mask from its box's bottom edge, above the screen's — the section's top `top` of a screen down
-          const maskOf = (offset, size) =>
-            arriving
-              ? cutMask(cuts.arrive, { width, height, bottom: height - top * height - offset - size }, true)
-              : "";
-          if (parts.length) parts.forEach(({ part, top: offset, tall: size }) => setMask(part, maskOf(offset, size)));
-          else setMask(element, maskOf(0, tall));
-          if (arrive) onCutRef.current?.(cuts.arrive, top);
+      const apply = () => {
+        const screen = window.innerHeight;
+        const arriving = cuts.arrive > 0 && cuts.arrive < 1;
+        // Its top down the screen (screens): where the page has it, or — the parallax — still rising
+        const top = parallax ? cutShift(cuts.arrive, prefersReducedMotion()).arriving : cutEdge.arrive(cuts.arrive);
+        if (parallax) {
+          const shift = arriving ? `translate3d(0, ${((top - 1 + cuts.arrive) * screen).toFixed(2)}px, 0)` : "";
+          Object.assign(element.style, { transform: shift, pointerEvents: arriving ? "none" : "" });
+        }
+        // Its foot's height up the screen (px), from whichever edge is being cut
+        const foot = arriving ? (1 - top) * screen - tall : cutEdge.leave(cuts.leave) * screen;
+        const maskOf = (offset, size) => cutMask(cuts, { bottom: foot + tall - offset - size, screen });
+        if (parts.length) parts.forEach(({ part, top: offset, tall: size }) => setMask(part, maskOf(offset, size)));
+        else setMask(element, maskOf(0, tall));
+        if (arrive) onCutRef.current?.(cuts.arrive, top);
+      };
+      const track = (side) => {
+        const update = (self) => {
+          cuts[side] = self.progress;
+          apply();
         };
-        const track = (side) => ({
-          onUpdate: (self) => {
-            cuts[side] = self.progress;
-            apply();
-            snaps[side]?.update(self.progress, self.start, self.end);
-          },
+        return {
+          onUpdate: update,
           onRefresh: (self) => {
             measure();
-            cuts[side] = self.progress;
-            apply();
+            update(self);
           },
-        });
-        if (arrive) ScrollTrigger.create({ trigger: element, start: "top bottom", end: "top top", ...track("arrive") });
-        if (leave)
-          ScrollTrigger.create({ trigger: element, start: "bottom bottom", end: "bottom top", ...track("leave") });
-        return () => {
-          Object.values(snaps).forEach((one) => one?.kill());
-          Object.assign(element.style, { transform: "", pointerEvents: "" });
-          setMask(element, "");
-          parts.forEach(({ part }) => setMask(part, ""));
         };
-      });
+      };
+      if (arrive)
+        ScrollTrigger.create({
+          trigger: element,
+          ...(parallax ? PARALLAX_SCROLL : CUT_SCROLL).arrive,
+          ...track("arrive"),
+        });
+      if (leave) ScrollTrigger.create({ trigger: element, ...CUT_SCROLL.leave, ...track("leave") });
 
-      return () => ScrollTrigger.removeEventListener("refreshInit", reset);
+      return () => {
+        ScrollTrigger.removeEventListener("refreshInit", reset);
+        Object.assign(element.style, { transform: "", pointerEvents: "" });
+        setMask(element, "");
+        parts.forEach(({ part }) => setMask(part, ""));
+      };
     },
     { scope: ref },
   );
 
-  return <div ref={ref}>{children}</div>;
+  return (
+    <>
+      {arrive && !parallax && <div aria-hidden="true" className={cn("h-cut-gap", gap)} />}
+      {/* Under it, `gap`'s backdrop too: what the crack takes shows that, as the gap does */}
+      <div className={gap}>
+        <div ref={ref}>{children}</div>
+      </div>
+    </>
+  );
 }

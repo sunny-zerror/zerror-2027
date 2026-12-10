@@ -1,6 +1,6 @@
 /*
- * The voxel shapes' distance fields, worked out — pure arithmetic, nothing of three.js — so they can
- * be baked on the page (voxels.js) or off it, this file itself running as a worker (below).
+ * The voxel shapes' distance fields and tones, worked out — pure arithmetic, nothing of three.js — so
+ * they can be baked on the page (voxels.js) or off it, this file itself running as a worker (below).
  */
 
 /**
@@ -8,6 +8,14 @@
  * the encoding of the Igloo footer's volumes (decoded in the shader as (a * 2 - 1) * 2)
  */
 export const DISTANCE_RANGE = 2;
+
+/**
+ * The stones a shape's parts are drawn in (shapes.js `tone`), darkest first; a part not named is
+ * DEFAULT_TONE. Baked a byte a texel, 0 to 255 up the list, so where two parts meet the tone
+ * filtered between them is one between theirs.
+ */
+export const TONES = ["dark", "grey", "light", "white"];
+const DEFAULT_TONE = "light";
 
 /** "No texel of that kind on this line yet": far, but finite, so the sums below never turn NaN */
 const FAR = 1e20;
@@ -67,64 +75,103 @@ function transformLine(f, n, result, sites, bounds) {
 }
 
 /**
- * Bakes a pixel-art voxel shape (see shapes.js) into the bytes of the 3D texture the particles
- * settle onto (resolution³ texels, RGBA), in the format of the Igloo footer's volume textures: rgb
- * is the outward surface normal (the gradient of the signed distance), a the signed distance
- * itself, negative inside. The shape fills `fill` of the cube (the footer's logos filled 0.875);
- * the rest is margin.
+ * Bakes a pixel-art voxel shape (see shapes.js) into the bytes of its two 3D textures (resolution³
+ * texels). `field` (RGBA) is what the particles settle onto, in the format of the Igloo footer's
+ * volume textures: rgb is the outward surface normal (the gradient of the signed distance), a the
+ * signed distance itself, negative inside. `tone` (a byte a texel, TONES) is the stone of the part
+ * nearest each texel, what the particles there are drawn in. The shape fills `fill` of the cube (the
+ * footer's logos filled 0.875); the rest is margin.
  */
-export function bakeVoxelField({ rows, depth }, { resolution = 64, fill = 0.875 } = {}) {
+export function bakeVoxelField({ rows, depth, tone = {} }, { resolution = 64, fill = 0.875 } = {}) {
   const n = resolution;
+  const plane = n * n;
   const height = rows.length;
   const width = Math.max(...rows.map((row) => row.length));
   const extent = Math.max(width, height) / fill; // the cube's side, in voxels
   const at = (i) => ((i + 0.5) / n - 0.5) * extent; // texel → voxels from the centre
 
-  // Each character is a layer: a 2D signed distance field, extruded to its depth below. Columns run
-  // right to left in x: the camera looks from the shape's −z side, where world −x is screen right,
-  // so a drawing reads on screen as it's drawn
+  // The texels in the drawing's cells of the given characters. Columns run right to left in x: the
+  // camera looks from the shape's −z side, where world −x is screen right, so a drawing reads on
+  // screen as it's drawn
   const charAt = (row, col) => rows[row]?.[col] ?? ".";
-  const texel = extent / n; // a texel's width, in voxels
-  const layers = Object.entries(depth).map(([char, voxels]) => {
-    const inside = new Uint8Array(n * n);
+  const cellsOf = (chars) => {
+    const inside = new Uint8Array(plane);
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
-        inside[i + j * n] = charAt(Math.floor(height / 2 - at(j)), Math.floor(width / 2 - at(i))) === char ? 1 : 0;
+        inside[i + j * n] = chars.includes(charAt(Math.floor(height / 2 - at(j)), Math.floor(width / 2 - at(i)))) ? 1 : 0;
       }
     }
-    // From each texel to the nearest of the other kind, the edge half a texel short of it —
-    // corners stay square, to within half a texel
+    return inside;
+  };
+  // Their 2D signed distance field: from each texel to the nearest of the other kind, the edge half
+  // a texel short of it — corners stay square, to within half a texel
+  const texel = extent / n; // a texel's width, in voxels
+  const fieldOf = (inside) => {
     const toInside = distanceTransform(inside, n, 1);
     const toOutside = distanceTransform(inside, n, 0);
-    const field = new Float32Array(n * n);
-    for (let index = 0; index < n * n; index++) {
+    const field = new Float32Array(plane);
+    for (let index = 0; index < plane; index++) {
       field[index] = (inside[index] ? 0.5 - toOutside[index] : toInside[index] - 0.5) * texel;
     }
-    return { field, half: voxels / 2 };
+    return field;
+  };
+
+  // Each depth is a layer: its characters' 2D field, extruded to that depth below — characters as
+  // deep as each other one solid, so parting a face into tones leaves no seam in it. And the layer's
+  // tones, texel by texel: the stone of whichever of its parts is nearest (inside one, that one)
+  const toneByte = (char) => Math.round((Math.max(TONES.indexOf(tone[char] ?? DEFAULT_TONE), 0) / (TONES.length - 1)) * 255);
+  const charsAt = new Map();
+  Object.entries(depth).forEach(([char, voxels]) => charsAt.set(voxels, [...(charsAt.get(voxels) ?? []), char]));
+  const layers = [...charsAt].map(([voxels, chars]) => {
+    const stones = new Map();
+    chars.forEach((char) => stones.set(toneByte(char), [...(stones.get(toneByte(char)) ?? []), char]));
+    const tones = new Uint8Array(plane).fill(toneByte(chars[0]));
+    if (stones.size > 1) {
+      const closest = new Float32Array(plane).fill(Infinity);
+      stones.forEach((part, byte) => {
+        const field = fieldOf(cellsOf(part));
+        for (let index = 0; index < plane; index++) {
+          if (field[index] < closest[index]) {
+            closest[index] = field[index];
+            tones[index] = byte;
+          }
+        }
+      });
+    }
+    return { field: fieldOf(cellsOf(chars)), tones, half: voxels / 2 };
   });
 
   // 3D: the union of the extruded layers, in widths of the volume. A layer's distance at depth z is
   // its 2D one while z is within it (or the nearer face, inside), the straight line to its face
-  // beyond. The same either side of z = 0, so each slice is worked out once for both
-  const plane = n * n;
+  // beyond. A texel's tone is the nearest layer's there. The same either side of z = 0, so each
+  // slice is worked out once for both
   const distances = new Float32Array(plane * n);
+  const tones = new Uint8Array(plane * n);
   const slice = new Float32Array(plane);
+  const nearest = new Uint8Array(plane);
   for (let k = 0; k < n / 2; k++) {
     const z = Math.abs(at(k));
     slice.fill(Infinity);
-    for (const { field, half } of layers) {
+    for (let layer = 0; layer < layers.length; layer++) {
+      const { field, half } = layers[layer];
       const b = z - half;
       const bb = b * b;
       for (let index = 0; index < plane; index++) {
         const a = field[index];
         const distance = b <= 0 ? (a >= 0 ? a : Math.max(a, b)) : a > 0 ? Math.sqrt(a * a + bb) : b;
-        if (distance < slice[index]) slice[index] = distance;
+        if (distance < slice[index]) {
+          slice[index] = distance;
+          nearest[index] = layer;
+        }
       }
     }
     for (let index = 0; index < plane; index++) {
       const value = slice[index] / extent;
       distances[index + k * plane] = value;
       distances[index + (n - 1 - k) * plane] = value;
+      const stone = layers[nearest[index]].tones[index];
+      tones[index + k * plane] = stone;
+      tones[index + (n - 1 - k) * plane] = stone;
     }
   }
 
@@ -156,7 +203,7 @@ export function bakeVoxelField({ rows, depth }, { resolution = 64, fill = 0.875 
     }
   }
 
-  return data;
+  return { field: data, tone: tones };
 }
 
 // Loaded as a worker (voxels.js bakeVoxelVolume): it says it's ready, then bakes what it's sent, off
@@ -167,7 +214,7 @@ const { WorkerGlobalScope } = globalThis;
 if (typeof WorkerGlobalScope === "function" && globalThis instanceof WorkerGlobalScope) {
   globalThis.onmessage = ({ data: { id, shape, options } }) => {
     const data = bakeVoxelField(shape, options);
-    globalThis.postMessage({ id, data }, [data.buffer]);
+    globalThis.postMessage({ id, data }, [data.field.buffer, data.tone.buffer]);
   };
   globalThis.postMessage({ ready: true });
 }

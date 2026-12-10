@@ -1,5 +1,5 @@
 export { default as EcommerceHero } from "./EcommerceHero";
-export { default as EcommerceFoundation } from "./EcommerceFoundation";
+export { default as EcommerceFoundation, FOUNDATION_LANDING } from "./EcommerceFoundation";
 export { default as EcommerceClients } from "./EcommerceClients";
 export { default as EcommerceWhyZcom } from "./EcommerceWhyZcom";
 export { default as EcommerceWork } from "./EcommerceWork";

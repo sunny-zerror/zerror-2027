@@ -4,6 +4,7 @@ import IceCut from "@/components/ui/IceCut";
 import PlusMark from "@/components/ui/PlusMark";
 import { homeClients } from "@/data/homeClients";
 import { cn } from "@/utils/cn";
+import { blink } from "@/utils/motion";
 
 /** A logo's box: its size at 1x (rem, the 1440 design's px / 16), never wider than most of its cell */
 const logoBox = ({ width }) => ({ width: `min(${width / 16}rem, 80%)` });
@@ -48,14 +49,15 @@ function plusesOf(index, count) {
  * fills the cells, so as it comes into view there's only the grid — a plus on every crossing of its
  * lines — then the logos come in one by one, row by row (the reveal moves the logos alone). Hovered,
  * a cell fills with the brand blue, its particles settle into the real logo and the client's name
- * appears bottom left (300 ms ease-out). The logos are the proof — no heading, the label only.
- * It comes in out of What we do's room through the IGLOO clone's ice cut (IceCut), rising into
- * place below the crack, and goes on to the closing call through the next, drifting off a little as
- * that comes in over it.
+ * appears bottom left (300 ms ease-out). Otherwise each logo blinks on its own beat, as the footer's
+ * pieces do (animate-flicker). The logos are the proof — no heading, the label only.
+ * It comes in out of What we do's room through the IGLOO clone's ice cut (IceCut, parallax): below a
+ * level crack climbing the screen, rising the last of the way into place as the room drifts off
+ * above it — scrubbed by the scroll, no snap. It goes on to the closing call as the page scrolls.
  */
 export default function HomeClients() {
   return (
-    <IceCut arrive leave>
+    <IceCut arrive parallax>
       <section aria-labelledby="clients-title" className="section bg-void text-paper">
         <div className="container">
           <Eyebrow as="h2" id="clients-title" data-reveal="fade">
@@ -74,23 +76,26 @@ export default function HomeClients() {
                 {plusesOf(index, homeClients.length).map(({ corner, shown }) => (
                   <PlusMark key={corner} className={cn(CORNERS[corner], shown)} />
                 ))}
-                <span data-reveal-item className="relative block" style={logoBox(client)}>
-                  <Image
-                    src={`/images/home/clients/${client.key}-particles.png`}
-                    alt={client.name}
-                    width={client.width * 2}
-                    height={client.height * 2}
-                    sizes="(min-width: 48rem) 17rem, 40vw"
-                    className="h-auto w-full transition-opacity duration-300 ease-out group-hover:opacity-0"
-                  />
-                  <Image
-                    src={`/images/home/clients/${client.key}.png`}
-                    alt=""
-                    width={client.width * 2}
-                    height={client.height * 2}
-                    sizes="(min-width: 48rem) 17rem, 40vw"
-                    className="absolute inset-0 h-auto w-full opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100"
-                  />
+                <span data-reveal-item className="block" style={logoBox(client)}>
+                  {/* Blinking as the footer does, each on its own beat; steady while hovered, so the real logo shows clean */}
+                  <span style={blink(index)} className="relative block animate-flicker group-hover:animate-none">
+                    <Image
+                      src={`/images/home/clients/${client.key}-particles.png`}
+                      alt={client.name}
+                      width={client.width * 2}
+                      height={client.height * 2}
+                      sizes="(min-width: 48rem) 17rem, 40vw"
+                      className="h-auto w-full transition-opacity duration-300 ease-out group-hover:opacity-0"
+                    />
+                    <Image
+                      src={`/images/home/clients/${client.key}.png`}
+                      alt=""
+                      width={client.width * 2}
+                      height={client.height * 2}
+                      sizes="(min-width: 48rem) 17rem, 40vw"
+                      className="absolute inset-0 h-auto w-full opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100"
+                    />
+                  </span>
                 </span>
                 <span
                   aria-hidden="true"

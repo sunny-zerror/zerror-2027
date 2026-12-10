@@ -38,14 +38,14 @@ function loadImages() {
 }
 
 const f = (value) => value.toFixed(4);
-const { slope, bend, distort, margins } = ICE_CUT;
+const { bend, distort, margins } = ICE_CUT;
 
 /**
  * The cut for a canvas's shaders (its uniforms: createIceCut). In screen uv — 0–1 from the screen's
  * bottom left — iceCut() gives the cut (1 below the crack, 0 above it), the smear (1 well behind the
  * crack, falling away ahead of it) and the blocks' jolt (1 where they've jolted), as x, y and z.
  * uIceSecond says which side the canvas is: 0 the first scene, shown above the crack; 1 the second,
- * below it
+ * below it. uIceSlope: the crack's slant (the clone's, or none: SECTION_CUT)
  */
 export const glslIceCut = /* glsl */ `
   uniform sampler2D tIceCrack;
@@ -55,6 +55,7 @@ export const glslIceCut = /* glsl */ `
   uniform float uIceProgress;
   uniform float uIceAspect;
   uniform float uIceSecond;
+  uniform float uIceSlope;
 
   ${glslFalloff}
 
@@ -97,7 +98,7 @@ export const glslIceCut = /* glsl */ `
     float ice = texture2D(tIceCrack, uvTex).r;
     vec2 tech = texture2D(tIceTech, uvTex).gb;
 
-    float slope = ${f(slope)} * uIceAspect;
+    float slope = uIceSlope * uIceAspect;
     float slant = screen.y + (screen.x + (tech.y * 2.0 - 1.0) * ${f(bend)}) * slope;
     float progress = uIceProgress * (1.0 + slope);
 
@@ -131,9 +132,10 @@ export const glslIceCut = /* glsl */ `
  * screen), where the canvas stands on it for one that doesn't fill it — its top `top` of a screen
  * down, `tall` screens tall — and which side of the cut it's on (`second`: coming in, below the
  * crack; else leaving, above it). `jitter()` moves the noise on for a frame; `active` while the
- * cut's under way; `ready` settles once its textures are in (or have failed)
+ * cut's under way; `ready` settles once its textures are in (or have failed). `slope`: the crack's
+ * slant — the clone's, or none for Home's and About's sections (SECTION_CUT)
  */
-export function createIceCut(renderer) {
+export function createIceCut(renderer, { slope = ICE_CUT.slope } = {}) {
   let disposed = false;
   const textures = Object.fromEntries(
     Object.keys(TEXTURES).map((name) => {
@@ -165,6 +167,7 @@ export function createIceCut(renderer) {
     uIceProgress: { value: 0 },
     uIceAspect: { value: 1 },
     uIceSecond: { value: 0 },
+    uIceSlope: { value: slope },
   };
 
   return {

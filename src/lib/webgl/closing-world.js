@@ -14,6 +14,7 @@ import {
 } from "three";
 import { gsap } from "@/lib/gsap";
 import { backdropDrawing, curtainDown, quietHeld } from "@/lib/webgl/cover";
+import { SECTION_CUT } from "@/lib/ice-cut";
 import { createIceCut } from "@/lib/webgl/ice-cut";
 import { createCrystals } from "@/lib/webgl/planet/crystals";
 import { createNightLights, WIND_URL } from "@/lib/webgl/planet/night";
@@ -260,7 +261,7 @@ class ClosingWorld {
     this.camera = new PerspectiveCamera(FRAME_FOV, VIEW.frame, 0.1, 600);
     this.scene = new Scene();
     // Its side of the ice cut in out of Clients (setCut): the second scene's, below the crack
-    this.iceCut = createIceCut(this.renderer);
+    this.iceCut = createIceCut(this.renderer, SECTION_CUT);
     this.iceCut.set(0, { second: true });
     this.post = createPost(this.renderer, { small: this.small, host: this.host, cut: this.iceCut, look: LOOK });
     this.resize();
@@ -399,7 +400,7 @@ class ClosingWorld {
 
   /**
    * The ice cut in out of Clients, `progress` of the way (src/lib/ice-cut.js), the section's top `top`
-   * of a screen down it by then (HomeClosing moves it): while it's under way, the world shows only
+   * of a screen down it by then (as the page has it): while it's under way, the world shows only
    * below the crack, sampled lower where its blocks haven't jolted yet and smeared ahead of the crack
    */
   setCut(progress, top = 0) {

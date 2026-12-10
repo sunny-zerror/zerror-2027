@@ -5,11 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import HeroIdeas from "@/components/sections/home/hero/HeroIdeas";
 import Eyebrow from "@/components/ui/Eyebrow";
 import { siteConfig } from "@/config/site";
-import { hero, ideas, sphereHalves, whyZerror } from "@/data/heroStory";
+import { hero, pairs, sphereHalves, whyZerror } from "@/data/heroStory";
 import usePrefersReducedMotion from "@/hooks/usePrefersReducedMotion";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { storyAt } from "@/lib/hero-story";
-import { CUT_MOTION, cutMask, cutShift } from "@/lib/ice-cut";
+import { pairAt, storyAt } from "@/lib/hero-story";
 import { liftCurtain, lowerCurtain } from "@/lib/webgl/cover";
 import { releaseChrome } from "@/utils/chrome";
 import { cn } from "@/utils/cn";
@@ -54,15 +53,20 @@ const CORNERS = [
   "-right-2 -bottom-2 border-r-2 border-b-2",
 ];
 
-const phaseAt = (progress) => ({
-  hero: progress < MARKS.heroOut,
-  why: progress >= MARKS.why,
-  statement: progress >= whyZerror.statement.from,
-  sphere: progress >= MARKS.sphere,
-});
+/** The story's phase for the scroll's progress — and which pair of paragraphs shows beside the halves (hero-story.js) */
+const phaseAt = (scroll) => {
+  const { story: progress, held } = storyAt(scroll);
+  return {
+    hero: progress < MARKS.heroOut,
+    why: progress >= MARKS.why,
+    pair: pairAt(held, pairs.length),
+    statement: progress >= whyZerror.statement.from,
+    sphere: progress >= MARKS.sphere,
+  };
+};
 
 const samePhase = (a, b) =>
-  a.hero === b.hero && a.why === b.why && a.statement === b.statement && a.sphere === b.sphere;
+  a.hero === b.hero && a.why === b.why && a.pair === b.pair && a.statement === b.statement && a.sphere === b.sphere;
 
 /** A statement's lines, its accent word — the last time it appears — in the accent italics */
 function Statement({ lines, accent }) {
@@ -110,16 +114,15 @@ function HalfCard({ half }) {
  * then its intro; the site's chrome (the sound toggle, the header) waits for the hero's words. Over
  * it, level with each other, the hero's heading on the left — rising in as the intro reaches it —
  * and its line on the right. While the gate's two halves hang apart, the story holds
- * (src/lib/hero-story.js) and their ideas come up beside them, three a side, a pair at a time, each
- * with a blip (HeroIdeas; the world says which show and where) — no statement under them then. Once
- * the halves have locked, the statement rises in at the bottom centre; the whole sphere can be
+ * (src/lib/hero-story.js) and paragraphs stand beside them in large type, one each side, level
+ * with them — the next scroll lifting the pair away for the next, with a blip (HeroIdeas; the world
+ * says where the halves are) — no statement under them then. Once the halves have locked, the
+ * statement rises in at the bottom centre; the whole sphere can be
  * dragged round, and each half shows its card: under the pointer, or beside the sphere for keyboard
  * focus or a tap. Without WebGL the hero's render stands in.
  *
- * Then it cuts into What we do as the IGLOO clone's scenes cut into each other — its ice cut
- * (src/lib/ice-cut.js): over the screen of scroll in which the stage leaves, it drifts up only a
- * little, easing in, while a crack climbs the screen on a slant and takes it — the world cutting its
- * side (setCut), its words following the crack — What we do coming in under it.
+ * Then the stage scrolls off as the page does, What we do coming up under it — no cut between them
+ * (the user, 2026-12-10: Home's only cut is What we do → Clients).
  */
 export default function HeroStage() {
   const sectionRef = useRef(null);
@@ -134,9 +137,6 @@ export default function HeroStage() {
   const headingRefs = useRef([]);
   const headingRef = useRef({ shown: false });
   const ideasRef = useRef(null);
-  // The stage's words, which the crack takes as it climbs; how far the cut has gone (0–1), the stage with it
-  const overlayRef = useRef(null);
-  const cutRef = useRef({ progress: 0, lift: 0 });
   const calm = usePrefersReducedMotion();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -144,7 +144,7 @@ export default function HeroStage() {
   const [phase, setPhase] = useState(() => phaseAt(0));
   const [hovered, setHovered] = useState(null);
   const [chosen, setChosen] = useState(null);
-  // The cut into What we do has begun: the sphere's halves rest
+  // The stage has begun to leave for What we do: the sphere's halves rest
   const [leaving, setLeaving] = useState(false);
   // The intro has reached the hero's words (or there's no world, and the render stands in): they can come
   const lit = introduced || failed;
@@ -160,11 +160,10 @@ export default function HeroStage() {
         if (cancelled) return;
         world = createBrickWorld(hostRef.current, {
           surface: sectionRef.current,
-          ideas,
           onReady: () => setReady(true),
           onIntro: () => setIntroduced(true),
           onHover: setHovered,
-          onIdeas: (shown, layout) => ideasRef.current?.place(shown, layout),
+          onApart: (layout) => ideasRef.current?.place(layout),
         });
         worldRef.current = world;
         if (!world) {
@@ -172,7 +171,6 @@ export default function HeroStage() {
           liftCurtain(0);
         } else {
           world.setProgress(progressRef.current);
-          world.setCut(cutRef.current.progress, cutRef.current.lift);
         }
       })
       .catch((error) => {
@@ -193,7 +191,7 @@ export default function HeroStage() {
       const update = (progress) => {
         progressRef.current = progress;
         worldRef.current?.setProgress(progress);
-        const next = phaseAt(storyAt(progress).story);
+        const next = phaseAt(progress);
         setPhase((current) => (samePhase(current, next) ? current : next));
       };
       ScrollTrigger.create({
@@ -207,39 +205,16 @@ export default function HeroStage() {
     { scope: sectionRef },
   );
 
-  // The ice cut into What we do, over the screen of scroll in which the stage leaves: it drifts up
-  // only cutShift's way (with reduced motion, it scrolls as ever), its words showing above the
-  // crack; the world cuts its side of it
+  // The stage leaving, as its foot goes up the screen: the sphere's halves rest
   useGSAP(
     () => {
-      const stage = stageRef.current;
-      const overlay = overlayRef.current;
-      const mm = gsap.matchMedia();
-      mm.add(CUT_MOTION, ({ conditions }) => {
-        const cut = ({ progress }) => {
-          const width = document.documentElement.clientWidth;
-          const height = window.innerHeight;
-          const { leaving: lift } = cutShift(progress, conditions.calm);
-          const under = progress > 0 && progress < 1;
-          stage.style.transform = under ? `translate3d(0, ${((progress - lift) * height).toFixed(2)}px, 0)` : "";
-          const mask = cutMask(progress, { width, height, bottom: lift * height });
-          overlay.style.maskImage = mask;
-          overlay.style.webkitMaskImage = mask;
-          cutRef.current = { progress, lift };
-          worldRef.current?.setCut(progress, lift);
-          setLeaving(progress > 0);
-        };
-        ScrollTrigger.create({
-          trigger: sectionRef.current,
-          start: "bottom bottom",
-          end: "bottom top",
-          onUpdate: cut,
-          onRefresh: cut,
-        });
-        return () => {
-          stage.style.transform = "";
-          Object.assign(overlay.style, { maskImage: "", webkitMaskImage: "" });
-        };
+      const leave = ({ progress }) => setLeaving(progress > 0);
+      ScrollTrigger.create({
+        trigger: sectionRef.current,
+        start: "bottom bottom",
+        end: "bottom top",
+        onUpdate: leave,
+        onRefresh: leave,
       });
     },
     { scope: sectionRef },
@@ -361,8 +336,8 @@ export default function HeroStage() {
           />
         )}
 
-        {/* The stage's words, cut by the crack as the stage leaves */}
-        <div ref={overlayRef} className="pointer-events-none absolute inset-0">
+        {/* The stage's words */}
+        <div className="pointer-events-none absolute inset-0">
           {/* The story's label, top left, once the gate has fallen */}
           <Eyebrow
             as="h2"
@@ -414,8 +389,8 @@ export default function HeroStage() {
             </p>
           </div>
 
-          {/* The ideas, while the halves hang apart: beside them, or under them where there's no room */}
-          <HeroIdeas ref={ideasRef} />
+          {/* While the halves hang apart, a pair of paragraphs a scroll: beside them, or under them where there's no room */}
+          <HeroIdeas ref={ideasRef} pair={phase.pair} />
 
           {/* Under the pointer */}
           <div
