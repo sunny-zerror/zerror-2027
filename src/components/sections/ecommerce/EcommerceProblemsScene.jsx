@@ -1,141 +1,233 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { useStage } from "@/components/ui/ParticleStage";
+import { useRef } from "react";
+import EcommerceProblemsArt, { ART, problemBuilds } from "@/components/sections/ecommerce/EcommerceProblemsArt";
 import { storeProblems } from "@/data/zcom";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { cn } from "@/utils/cn";
 
 const pad = (n) => String(n).padStart(2, "0");
 
-/** Where in the held screen's run the second and the third problem take over */
-const SWAP = [1 / 3, 2 / 3];
+/**
+ * The held screen's run, in screens of scroll — one for each problem. A problem's picture is built
+ * by the scroll from `lead` before its screen starts, over `build` of a screen, then holds. Over the
+ * last `move` of its screen it rides up and away (gone `gone` before the end) while the next one's
+ * canvas comes up from below. `early` before a screen starts, its problem counts as the shown one.
+ */
+const RUN = { move: 0.3, gone: 0.1, lead: 0.2, build: 0.82, early: 0.1 };
 
 /**
- * The shape's coming and going, as ScrollTrigger positions of the track: it fades in from `appear`
- * till the screen holds, and out from where the screen lets go till `gone`
+ * The first picture has no screen before it: it starts being built as the section scrolls in — from
+ * where its top is `from` of a screen down, by when the bracket is coming into view — and is done
+ * `settle` of a screen after the screen holds, so the store lands with everything in place
  */
-const RANGE = { appear: "top 55%", gone: "bottom 45%" };
+const ARRIVE = { from: 0.6, settle: 0.25 };
+
+/** Everything trails the scroll by this many seconds: the motion has weight, and a wheel's steps don't show */
+const SCRUB = 0.6;
+
+/** While it's on screen a picture never stands quite still: the scroll pushes in on it, from and to these sizes */
+const PUSH = [0.97, 1.03];
+
+/** The assistant opens its eyes once this much of its picture is built */
+const AWAKE = 0.55;
+
+/** How far (px) the nearest layers lean to the pointer; the others by their depth */
+const LEAN = { x: 16, y: 10 };
 
 /**
- * Its size: the larger side `height` of the bracket's height, no more than `width` of its width.
- * The stage sizes a shape by the screen — at scale 1, `unit` of its height (particle-volume.js FRAME)
+ * The number and the words changing place, as shares of a screen of scroll before the next problem's
+ * starts: the shown one's lines rise away over `out`, the next one's rise in over `in` — each line
+ * `step` after the last
  */
-const FIT = { height: 0.7, width: 0.8, unit: 0.66 };
-
-/**
- * Its turn about its upright axis (radians, + towards the words on the right): `rest`, swung
- * `sweep` either way by the scroll — from one side to the other over each problem, so it's seen
- * in the round on its way to the next
- */
-const TURN = { rest: 0.5, sweep: 0.2 };
-
-/**
- * Text that changes place with its neighbours, as the site's headings come in: the shown one's
- * line rises into its mask, the ones before it have risen on out, the ones after wait below
- */
-function Rise({ index, active, late = false, children }) {
-  return (
-    <span className="-mb-1 block overflow-hidden">
-      <span
-        className={cn(
-          "block pb-1 transition-transform duration-700 ease-out motion-reduce:transition-none",
-          index === active ? "translate-y-0" : index < active ? "-translate-y-full" : "translate-y-full",
-          index === active && (late ? "delay-300" : "delay-200"),
-        )}
-      >
-        {children}
-      </span>
-    </span>
-  );
-}
+const WORDS = { out: [0.3, 0.2], in: [0.16, 0.02], step: 0.03 };
 
 /**
  * The three problems on one held screen (storeProblems, src/data/zcom.js). The track is several
- * screens tall and the screen sticks for its length. In the middle of the left side stands the
- * page's particle shape (ParticleStage, taken over here with useStage): a 3D model that the scroll
- * turns, and that turns into the next problem's as the scroll gets there — the store, the card
- * terminal feeding out its bill, the assistant over its pedestal — its particles scattering and
- * gathering again. It comes in with the screen as the store, rides away with it at the end, and
- * leans to the pointer as it does everywhere on the page.
+ * screens tall and the screen sticks for its length — a screen of scroll for each problem. In the
+ * bracket on the left stand the problems' pictures (EcommerceProblemsArt), one under another on a
+ * strip that the scroll rides up: the store between its boxes, the terminal feeding out its bill,
+ * the assistant over its pedestal.
  *
- * The number on the left, the rule's fill and the problem written on the right follow along. The
- * shape is the page's one WebGL canvas, already running: nothing new is drawn for this section.
- * With reduced motion the shapes simply change; without WebGL the bracket stays empty and the
- * words carry it.
+ * All of it is the scroll's: each picture is built layer by layer as the scroll goes (the boxes
+ * land, the bill feeds out, the assistant settles and speaks), the number on the left and the
+ * problem written on the right change with it, the rule fills — and scrolling back takes it apart
+ * again. The scroll is followed with a little weight (SCRUB), so it never jerks. Only the small
+ * life of the shown picture runs by itself: the store floats, the card taps, the assistant blinks
+ * and looks at the pointer.
+ *
+ * Flat pictures moved by transform and opacity, and one small 2D canvas for the assistant's ball:
+ * nothing here needs WebGL, and what isn't the shown picture stands still. With reduced motion the
+ * pictures and the words simply change.
  */
 export default function EcommerceProblemsScene({ children }) {
   const trackRef = useRef(null);
   const screenRef = useRef(null);
-  const frameRef = useRef(null);
+  const stripRef = useRef(null);
   const fillRef = useRef(null);
-  const stage = useStage();
-  const [active, setActive] = useState(0);
+  const orbRef = useRef(null);
 
   useGSAP(
     () => {
       const track = trackRef.current;
-      const ease = gsap.parseEase("power2.out");
-      const fill = gsap.quickSetter(fillRef.current, "scaleY");
-      let current = 0;
-      // The bracket in the screen, as the stage wants it: shares of the screen, measured on every refresh
-      let box = null;
+      const select = gsap.utils.selector(track);
+      const scenes = select("[data-scene]");
+      const lines = select("[data-problem]").map((item) => [...item.querySelectorAll("[data-line]")]);
+      const counts = select("[data-count]");
+      const last = scenes.length - 1;
+      const orbAt = storeProblems.findIndex((problem) => problem.key === "unread");
+      // The shown problem for a point in the run (in screens of scroll)
+      const shownAt = (at) => gsap.utils.clamp(0, last, Math.floor(at + RUN.early));
 
-      const measure = () => {
-        const screen = screenRef.current.getBoundingClientRect();
-        const frame = frameRef.current.getBoundingClientRect();
-        box = {
-          left: (frame.left - screen.left) / screen.width,
-          width: frame.width / screen.width,
-          // The bracket's middle, px down the screen
-          middle: frame.top - screen.top + frame.height / 2,
-          scale: Math.min(frame.height * FIT.height, frame.width * FIT.width) / (window.innerHeight * FIT.unit),
-        };
-      };
-
-      // Which problem is the shown one — worked out from the scroll, so a jump lands right too
-      const show = (self) => {
-        fill(self.progress);
-        const next = self.progress < SWAP[0] ? 0 : self.progress < SWAP[1] ? 1 : 2;
-        if (next === current) return;
-        current = next;
-        setActive(next);
-      };
-
-      const held = ScrollTrigger.create({
-        trigger: track,
-        start: "top top",
-        end: "bottom bottom",
-        onUpdate: show,
-        onRefresh: (self) => {
-          measure();
-          show(self);
+      const mm = gsap.matchMedia();
+      mm.add(
+        {
+          motion: "(prefers-reduced-motion: no-preference)",
+          reduce: "(prefers-reduced-motion: reduce)",
+          pointer: "(hover: hover) and (pointer: fine)",
         },
-      });
-      measure();
-      const arrive = ScrollTrigger.create({ trigger: track, start: RANGE.appear, end: "top top" });
-      const leave = ScrollTrigger.create({ trigger: track, start: "bottom bottom", end: RANGE.gone });
+        ({ conditions }) => {
+          // Each picture's build: a timeline the scroll moves through, never played
+          const builds = scenes.map((scene, index) =>
+            problemBuilds[storeProblems[index].key]((name) => scene.querySelectorAll(`[data-part="${name}"]`)),
+          );
+          // Every problem's number and words are in the page: only the shown one's are in view (till
+          // here the others are hidden outright — from here on, by their masks)
+          gsap.set(select("[data-swap]"), { visibility: "inherit" });
+          const words = (index) => [counts[index], ...lines[index]];
+          let shown = 0;
 
-      // The shape, every frame it's this section's: in the bracket — riding the screen in and out
-      // with it — turned by the scroll, and the shown problem's
-      return stage?.take(
-        (view) => {
-          if (!box || arrive.progress <= 0 || leave.progress >= 1) return;
-          const scroll = held.scroll();
-          // The screen's top on the page's screen: below it on the way in, above it on the way out
-          const top = scroll < held.start ? held.start - scroll : scroll > held.end ? held.end - scroll : 0;
-          Object.assign(view, {
-            left: box.left,
-            width: box.width,
-            scale: box.scale,
-            drop: (box.middle + top) / window.innerHeight - 0.5,
-            turn: TURN.rest + TURN.sweep * Math.cos(held.progress * storeProblems.length * Math.PI),
-            presence: ease(arrive.progress) * (1 - leave.progress),
-            land: 0,
-            shape: storeProblems[current].shape,
+          // With reduced motion: the pictures whole, and the shown one — with its words — simply there
+          if (conditions.reduce) {
+            builds.forEach((build) => build.progress(1));
+            const show = (self) => {
+              shown = shownAt(self.progress * scenes.length);
+              gsap.set(fillRef.current, { scaleY: self.progress });
+              gsap.set(stripRef.current, { yPercent: -100 * shown });
+              scenes.forEach((scene, index) => {
+                gsap.set(scene, { autoAlpha: Number(index === shown) });
+                gsap.set(words(index), { yPercent: index === shown ? 0 : 105 });
+              });
+            };
+            show(
+              ScrollTrigger.create({
+                trigger: track,
+                start: "top top",
+                end: "bottom bottom",
+                onUpdate: show,
+                onRefresh: show,
+              }),
+            );
+            return;
+          }
+
+          // Only the shown picture lives, and only while it's on screen — the assistant once it's there
+          let seen = false;
+          let state = "";
+          const live = () => {
+            const awake = seen && shown === orbAt && builds[orbAt].progress() > AWAKE;
+            const next = `${seen} ${shown} ${awake}`;
+            if (next === state) return;
+            state = next;
+            scenes.forEach((scene, index) => scene.toggleAttribute("data-live", seen && index === shown));
+            if (awake) orbRef.current?.wake();
+            else orbRef.current?.sleep();
+          };
+
+          // One timeline, scrubbed by the scroll from the section's way in to the end of the held run
+          // (a screen of scroll is 1 in it; the run starts at `run`): the first picture is built as
+          // it arrives, its number and words with it; the rule fills; then the strip goes up a canvas
+          // for each problem — the picture left behind fading on its way out as the next is built on
+          // its way in, the words changing place between the two
+          const run = ARRIVE.from;
+          const ride = gsap.timeline({
+            defaults: { ease: "none" },
+            scrollTrigger: {
+              trigger: track,
+              start: `top ${ARRIVE.from * 100}%`,
+              end: "bottom bottom",
+              scrub: SCRUB,
+            },
+            onUpdate: () => {
+              shown = shownAt(ride.time() - run);
+              live();
+            },
           });
+          ride
+            .to(builds[0], { progress: 1, duration: run + ARRIVE.settle }, 0)
+            .from(
+              select("[data-words]"),
+              { autoAlpha: 0, y: 32, duration: run * 0.5, ease: "power2.out", stagger: run * 0.12 },
+              run * 0.3,
+            )
+            .fromTo(fillRef.current, { scaleY: 0 }, { scaleY: 1, duration: scenes.length }, run);
+          scenes.forEach((scene, index) => {
+            const at = run + index;
+            // The push-in, for as long as the picture's about
+            const from = index ? at - RUN.move : 0;
+            ride.fromTo(
+              scene,
+              { scale: PUSH[0] },
+              { scale: PUSH[1], duration: Math.min(at + 1, run + scenes.length) - from },
+              from,
+            );
+            if (!index) return;
+            ride
+              .to(stripRef.current, { yPercent: -100 * index, duration: RUN.move, ease: "power2.inOut" }, at - RUN.move)
+              .to(scenes[index - 1], { autoAlpha: 0, duration: RUN.move - RUN.gone }, at - RUN.move)
+              .fromTo(scene, { autoAlpha: 0 }, { autoAlpha: 1, duration: RUN.gone }, at - RUN.lead)
+              .to(builds[index], { progress: 1, duration: RUN.build }, at - RUN.lead)
+              .to(
+                words(index - 1),
+                { yPercent: -105, duration: WORDS.out[0] - WORDS.out[1], ease: "power2.in", stagger: WORDS.step },
+                at - WORDS.out[0],
+              )
+              .fromTo(
+                words(index),
+                { yPercent: 105 },
+                { yPercent: 0, duration: WORDS.in[0] - WORDS.in[1], ease: "power3.out", stagger: WORDS.step },
+                at - WORDS.in[0],
+              );
+          });
+
+          ScrollTrigger.create({
+            trigger: track,
+            start: "top bottom",
+            end: "bottom top",
+            onToggle: ({ isActive }) => {
+              seen = isActive;
+              live();
+            },
+          });
+
+          // Under a pointer, the shown picture's layers lean to it — the nearer ones further
+          if (!conditions.pointer) return () => orbRef.current?.sleep();
+          const screen = screenRef.current;
+          const layers = scenes.map((scene) =>
+            [...scene.querySelectorAll("[data-depth]")].map((layer) => ({
+              depth: Number(layer.dataset.depth),
+              x: gsap.quickTo(layer, "x", { duration: 0.9, ease: "power3.out" }),
+              y: gsap.quickTo(layer, "y", { duration: 0.9, ease: "power3.out" }),
+            })),
+          );
+          const lean = (index, x, y) =>
+            layers[index].forEach((layer) => {
+              layer.x(x * layer.depth * LEAN.x);
+              layer.y(y * layer.depth * LEAN.y);
+            });
+          const onMove = (event) => {
+            if (event.pointerType !== "mouse") return;
+            lean(shown, (event.clientX / window.innerWidth) * 2 - 1, (event.clientY / window.innerHeight) * 2 - 1);
+          };
+          const onLeave = () => layers.forEach((_, index) => lean(index, 0, 0));
+          screen.addEventListener("pointermove", onMove, { passive: true });
+          screen.addEventListener("pointerleave", onLeave);
+          return () => {
+            screen.removeEventListener("pointermove", onMove);
+            screen.removeEventListener("pointerleave", onLeave);
+            orbRef.current?.sleep();
+          };
         },
-        storeProblems.map((problem) => problem.shape),
       );
     },
     { scope: trackRef },
@@ -148,39 +240,73 @@ export default function EcommerceProblemsScene({ children }) {
           <div className="pt-6 md:pt-10">{children}</div>
 
           <div className="flex min-h-0 grow flex-col gap-6 pt-6 md:grid md:grid-cols-12 md:items-center md:gap-grid md:pt-10">
-            {/* The shape's side: the step's number, and the bracket it stands in */}
+            {/* The pictures' side: the problem's number, and the bracket its picture stands in */}
             <div aria-hidden="true" className="relative min-h-0 grow md:col-span-7 md:h-full">
-              <span className="absolute top-1/2 left-0 -translate-y-1/2 text-label text-paper/60">
+              <span data-words className="absolute top-1/2 left-0 grid -translate-y-1/2 text-label text-paper/60">
                 {storeProblems.map((problem, index) => (
-                  <span key={problem.shape} className={cn("block", index > 0 && "absolute inset-0")}>
-                    <Rise index={index} active={active}>
+                  <span
+                    key={problem.key}
+                    data-swap
+                    className={cn("col-start-1 row-start-1 -mb-1 block overflow-hidden", index > 0 && "invisible")}
+                  >
+                    <span data-count className="block pb-1">
                       {pad(index + 1)}
-                    </Rise>
+                    </span>
                   </span>
                 ))}
               </span>
 
               {/* The bracket: a rule down each side, short ticks at its ends — the left rule fills as the scroll goes */}
-              <div ref={frameRef} className="relative mx-6 h-full border-x border-paper/15 md:mx-10">
+              <div className="relative mx-6 h-full border-x border-paper/15 md:mx-10">
                 <span className="absolute top-0 -left-px h-px w-2 bg-paper/15" />
                 <span className="absolute -right-px bottom-0 h-px w-2 bg-paper/15" />
                 <span className="absolute top-0 -right-px h-px w-2 bg-paper/15" />
                 <span className="absolute bottom-0 -left-px h-px w-2 bg-paper/15" />
                 <span ref={fillRef} className="absolute inset-y-0 -left-px w-px origin-top scale-y-0 bg-paper/70" />
+
+                {/* The pictures' canvas, as large as fits the bracket — and the strip of them, riding up through it */}
+                <div className="[container-type:size] absolute inset-0 center overflow-hidden">
+                  <div
+                    style={{
+                      width: `min(100cqw, ${(ART.width / ART.height) * 100}cqh)`,
+                      aspectRatio: `${ART.width} / ${ART.height}`,
+                    }}
+                    className="relative"
+                  >
+                    <div ref={stripRef} className="absolute inset-0">
+                      {storeProblems.map((problem, index) => (
+                        <div
+                          key={problem.key}
+                          data-scene
+                          style={{ top: `${index * 100}%` }}
+                          className="group/scene absolute inset-x-0 h-full"
+                        >
+                          <EcommerceProblemsArt problem={problem} orbRef={orbRef} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
             {/* The problems, written: all three are here to be read, the shown one in view */}
-            <ol className="grid md:col-span-4 md:col-start-9">
+            <ol data-words className="grid md:col-span-4 md:col-start-9">
               {storeProblems.map((problem, index) => (
-                <li key={problem.shape} className="col-start-1 row-start-1 text-body-lg">
+                <li
+                  key={problem.key}
+                  data-problem
+                  data-swap
+                  className={cn("col-start-1 row-start-1 text-body-lg", index > 0 && "invisible")}
+                >
                   <span className="sr-only">{problem.alt}. </span>
-                  <Rise index={index} active={active}>
-                    {problem.lines[0]}
-                  </Rise>
-                  <Rise index={index} active={active} late>
-                    {problem.lines[1]}
-                  </Rise>
+                  {problem.lines.map((line) => (
+                    <span key={line} className="-mb-1 block overflow-hidden">
+                      <span data-line className="block pb-1">
+                        {line}
+                      </span>
+                    </span>
+                  ))}
                 </li>
               ))}
             </ol>

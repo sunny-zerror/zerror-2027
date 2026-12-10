@@ -2,10 +2,10 @@ import EcommerceProblemsScene from "@/components/sections/ecommerce/EcommercePro
 
 /**
  * Every store has the same three problems, told on one screen that holds while they play out
- * (EcommerceProblemsScene): the heading stays top left, the page's particle shape stands in the
- * middle of the left side — turning into each problem's 3D model — and the problem it shows is
+ * (EcommerceProblemsScene): the heading stays top left, each problem's picture plays in the bracket
+ * on the left — one riding up after another as the scroll goes — and the problem it shows is
  * written on the right. See-through on the page's backdrop: data-shape="none" sends the landed cart
- * away as the section comes in, and the scene takes the shape over from there.
+ * away as the section comes in.
  */
 export default function EcommerceProblems() {
   return (

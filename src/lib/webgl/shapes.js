@@ -75,6 +75,33 @@ export const shapes = {
     ],
   },
 
+  /**
+   * The cart that rides Meet Zcom's line (ParticleShape), seen from its side: the handle, the rim, a
+   * solid basket narrowing under it with three raised slats, the post down to the base and two wheels
+   */
+  trolley: {
+    depth: { h: 3, r: 6, "#": 4, s: 6, b: 4, w: 5 },
+    rows: [
+      "hhhh..................",
+      "hhhh..................",
+      "...hhh................",
+      "....rrrrrrrrrrrrrrrrrr",
+      "....rrrrrrrrrrrrrrrrrr",
+      "....#################.",
+      "....##ssssssssssss##..",
+      "....################..",
+      "....##sssssssssss##...",
+      "....###############...",
+      "....##ssssssssss##....",
+      "....##############....",
+      "....##................",
+      "....bbbbbbbbbbbbbb....",
+      "....bbbbbbbbbbbbbb....",
+      ".....www.....www......",
+      ".....www.....www......",
+    ],
+  },
+
   /** A megaphone facing right: the cap, a cone widening to a deeper rim, the grip under it and three lines of sound */
   megaphone: {
     depth: { c: 5, "#": 7, r: 9, h: 3, w: 2 },
@@ -96,93 +123,6 @@ export const shapes = {
       "......hhh..###rr....ww",
       "......hhh....#rr......",
       "..............rr......",
-    ],
-  },
-
-  /** A shop on its plot: the sign on its roof, a ribbed awning out over the front, a window and a door set back in the wall — and the same box either side */
-  store: {
-    depth: { s: 5, "#": 9, a: 14, A: 11, w: 3, d: 5, b: 5, g: 16 },
-    rows: [
-      "..........ssssssss..........",
-      "..........ssssssss..........",
-      "..........ssssssss..........",
-      "......################......",
-      ".....aaAAaaAAaaAAaaAAaa.....",
-      ".....aaAAaaAAaaAAaaAAaa.....",
-      ".....aaAAaaAAaaAAaaAAaa.....",
-      ".....aa##aa##aa##aa##aa.....",
-      "......################......",
-      "......##wwwwww########......",
-      "......##wwwwww##dddd##......",
-      "......##wwwwww##dddd##......",
-      "......##wwwwww##dddd##......",
-      "bbbb..##wwwwww##dddd##..bbbb",
-      "bbbb..##########dddd##..bbbb",
-      "bbbb..##########dddd##..bbbb",
-      "bbbb..##########dddd##..bbbb",
-      "bbbb..##########dddd##..bbbb",
-      "gggggggggggggggggggggggggggg",
-      "gggggggggggggggggggggggggggg",
-    ],
-  },
-
-  /** A card terminal: its screen set back, its keys raised, the bill fed out of its top (a thin sheet, its lines raised) — and the card held to it, its signal between them */
-  terminal: {
-    depth: { r: 1, l: 3, "#": 9, s: 5, k: 12, c: 2, h: 4, v: 2 },
-    rows: [
-      "................r.r.r.r...",
-      "................rrrrrrrr..",
-      "................rllllllr..",
-      "................rrrrrrrr..",
-      "................rllllrrr..",
-      "................rrrrrrrr..",
-      "................rlllllrr..",
-      "................rrrrrrrr..",
-      "................rllrrllr..",
-      "................rrrrrrrr..",
-      "...............##########.",
-      "..............############",
-      "............v.##ssssssss##",
-      "ccccccccc.v..v##ssssssss##",
-      "cchhhcccc..v.v##ssssssss##",
-      "cchhhcccc..v.v##ssssssss##",
-      "ccccccccc..v.v############",
-      "ccccccccc..v.v##kk#kk#kk##",
-      "ccccccccc.v..v##kk#kk#kk##",
-      "............v.############",
-      "..............##kk#kk#kk##",
-      "..............##kk#kk#kk##",
-      "..............############",
-      "..............##kk#kk#kk##",
-      "..............##kk#kk#kk##",
-      "...............##########.",
-    ],
-  },
-
-  /** An assistant over its pedestal: a ball (deeper ring by ring, 1–4) with two eyes through it, a two-tier drum under it (deepest in the middle) and what it says beside it — a thin plate, two lines raised */
-  assistant: {
-    depth: { 1: 3, 2: 6, 3: 9, 4: 12, T: 16, U: 12, V: 7, P: 22, Q: 16, R: 9, m: 2, n: 4 },
-    rows: [
-      ".........11211................",
-      ".......122333221...mmmmmmmmmmm",
-      "......12333433321..mmmmmmmmmmm",
-      "......23344444332..mnnnnnnnnmm",
-      ".....1234.444.4321.mmmmmmmmmmm",
-      ".....1334.444.4331.mnnnnnnmmmm",
-      ".....2344.444.4432.mmmmmmmmmmm",
-      ".....1334.444.4331.mmmmmmmmmmm",
-      ".....1234444444321.mmm........",
-      "......23344444332..mm.........",
-      "......12333433321.............",
-      ".......122333221..............",
-      ".........11211................",
-      "..............................",
-      "...VVUUTTTTTTTTTTUUVV.........",
-      "...VVUUTTTTTTTTTTUUVV.........",
-      "RRQQQPPPPPPPPPPPPPPQQQRR......",
-      "RRQQQPPPPPPPPPPPPPPQQQRR......",
-      "RRQQQPPPPPPPPPPPPPPQQQRR......",
-      "RRQQQPPPPPPPPPPPPPPQQQRR......",
     ],
   },
 };

@@ -85,8 +85,7 @@ const apart = (above, below) => below.getBoundingClientRect().top - above.getBou
  * fade it out, till one sends it away (data-shape="none") — after that it's back, unlanded, as on
  * any other page. With reduced motion it's landed at once.
  *
- * A section can direct the shape itself (useStage — the eCommerce page's three problems, where it
- * turns into each one's shape on the left as the scroll goes): what it sets holds for the frame.
+ * A section can direct the shape itself (useStage): what it sets holds for the frame.
  *
  * A hero heading (StageHeading, data-stage-intro) goes first: it plays in the middle of the screen
  * and leaves, and the particles wait for it (view.holdIntro). With reduced motion, or when the page

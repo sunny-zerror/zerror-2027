@@ -64,6 +64,8 @@
      background → bg-void; and its pale blue (glow-200), a decoding label's scramble (DecodeSwap) → text-glint */
   --color-void: #000000;
   --color-glint: #bbcff9;
+  --color-sign: #131418; /* a pixel sign's screen (Meet Zcom's "Your team" card) */
+  --color-sign-dot: #292b31; /* its unlit dots */
 
   /* Night: dark heroes, e.g. /expertise/software-and-tools (bg-night-haze), and the drifting waves
      behind the expertise pages and the Home sphere (src/lib/webgl/night-gradient.js) */
@@ -129,6 +131,9 @@
   --spacing-ticker-step: 10.7rem;
   --spacing-ticker-fade: 3.57rem;
   --spacing-ticker-fade-out: 11.43rem;
+  /* The same 3 problems (eCommerce): the screen held while the three pictures play, a screen of
+     scroll for each → h-problems */
+  --spacing-problems: 400svh;
   /* Meet Zcom (eCommerce, from md up): the screen held while the cards ride past → h-zcom-track; the
      room before the first card, clear of the heading → pl-zcom-lead; and after the last, where the
      cart comes to rest → pr-zcom-tail */
@@ -511,6 +516,190 @@
     100% {
       opacity: 1;
       translate: 0 0;
+    }
+  }
+
+  /*
+   * The same 3 problems' pictures (EcommerceProblemsArt), each alive while it's the shown one: the
+   * store, the assistant and its bubble float (`bob`); the boxes dim in turn; the sparkles twinkle;
+   * the lights breathe; the card taps the terminal as its signal goes out, arc after arc; the
+   * bubble's caret blinks. `translate`, `scale` and `opacity` only — nothing is laid out or painted
+   * again — and none of them fights the transforms the scene's script sets on the layers round them.
+   */
+  --animate-bob: bob 5s ease-in-out infinite;
+  --animate-dim: dim 4.8s ease-in-out infinite;
+  --animate-twinkle: twinkle 2.6s ease-in-out infinite;
+  --animate-breathe: breathe 4s ease-in-out infinite;
+  --animate-tap: tap 2.6s ease-in-out infinite;
+  --animate-signal: signal 2.6s ease-out infinite;
+  --animate-caret: caret 1.1s steps(1, end) infinite;
+
+  @keyframes bob {
+    50% {
+      translate: 0 -2.5%;
+    }
+  }
+
+  @keyframes dim {
+    50% {
+      opacity: 0.7;
+    }
+  }
+
+  @keyframes twinkle {
+    50% {
+      scale: 0.35;
+      opacity: 0.25;
+    }
+  }
+
+  @keyframes breathe {
+    50% {
+      opacity: 0.55;
+    }
+  }
+
+  @keyframes tap {
+    0%,
+    45%,
+    100% {
+      translate: 0 0;
+    }
+    18% {
+      translate: 10% 5%;
+    }
+  }
+
+  /* Out of sight till the card's there (18% of `tap`), then lit and fading */
+  @keyframes signal {
+    0%,
+    14%,
+    60%,
+    100% {
+      opacity: 0;
+    }
+    24% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes caret {
+    0% {
+      opacity: 0;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  /*
+   * Meet Zcom's cards that play on their own (EcommerceMeetZcom, a card's art with `loop`), over
+   * and over: each cut-out goes its own way (--move-x, --move-y, --turn, set on it), waits there
+   * and comes back (only --apart of the way, where that's set: on phones, whose cards show less of
+   * the picture) — the puzzle's pieces fly apart, each to its own corner of the card, and fit
+   * together again; the zero lifts off its bill and sets down — while the plan's tags light up one
+   * after another (`lit`: a lit copy of each fading in over it, each a beat after the last) and go
+   * out again. `translate`, `rotate` and `opacity` only — nothing is laid out or painted again.
+   */
+  --animate-apart: apart 6s infinite;
+  --animate-lit: lit 6s ease-in-out infinite;
+  /* …and the store's dots bounce while it writes an answer in the live chat, each a beat after the last */
+  --animate-typing: typing 1s ease-in-out infinite;
+
+  @keyframes typing {
+    0%,
+    60%,
+    100% {
+      translate: 0 0;
+      opacity: 0.45;
+    }
+    30% {
+      translate: 0 -60%;
+      opacity: 1;
+    }
+  }
+
+  @keyframes lit {
+    0%,
+    12% {
+      opacity: 0;
+    }
+    18%,
+    58% {
+      opacity: 1;
+    }
+    66%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes apart {
+    0%,
+    8% {
+      translate: 0 0;
+      rotate: 0deg;
+      animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+    }
+    40%,
+    56% {
+      translate: calc(var(--move-x, 0%) * var(--apart, 1)) calc(var(--move-y, 0%) * var(--apart, 1));
+      rotate: calc(var(--turn, 0deg) * var(--apart, 1));
+      animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+    }
+    90%,
+    100% {
+      translate: 0 0;
+      rotate: 0deg;
+    }
+  }
+
+  /*
+   * …and the coins of its Essentials card (an art with `ring`), over and over: each flies in fast
+   * from outside the card (--move-x, --move-y, set on it; a beat after the last — an inline
+   * animation-delay on `orbit-fly` alone), the ring they make goes once round (`orbit`), each coin
+   * turning back in step to stay upright (`orbit-upright`), and they fly out the way they came.
+   */
+  --animate-orbit: orbit 7s infinite;
+  --animate-orbit-part: orbit-fly 7s infinite backwards, orbit-upright 7s infinite;
+
+  @keyframes orbit {
+    0%,
+    17% {
+      rotate: 0deg;
+      animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+    }
+    78%,
+    100% {
+      rotate: 360deg;
+    }
+  }
+
+  @keyframes orbit-upright {
+    0%,
+    17% {
+      rotate: 0deg;
+      animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+    }
+    78%,
+    100% {
+      rotate: -360deg;
+    }
+  }
+
+  @keyframes orbit-fly {
+    0% {
+      translate: var(--move-x, 0%) var(--move-y, 0%);
+      animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    9%,
+    80% {
+      translate: 0 0;
+      animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
+    }
+    88%,
+    100% {
+      translate: var(--move-x, 0%) var(--move-y, 0%);
     }
   }
 

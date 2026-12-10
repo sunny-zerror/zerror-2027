@@ -1,8 +1,9 @@
-import Image from "next/image";
+import EcommerceOnePlaceDemo from "@/components/sections/ecommerce/EcommerceOnePlaceDemo";
 
 /**
  * Run your whole store from one place: the heading top left, the line top right, and Zcom's
- * dashboard under them in its window. See-through on the page's backdrop alone.
+ * dashboard under them in its window — a video's poster, a little blurred under its play button
+ * (OnePlaceDemo). See-through on the page's backdrop alone.
  */
 export default function EcommerceOnePlace() {
   return (
@@ -19,14 +20,7 @@ export default function EcommerceOnePlace() {
 
       <div className="container mt-stack md:mt-section">
         <div className="mx-auto max-w-demo rounded-xl bg-paper/90 p-1.5 shadow-2xl shadow-void/50" data-img-effect>
-          <Image
-            src="/images/ecommerce/dashboard.jpg"
-            alt="Zcom's dashboard: a store's sales, orders and visitors for the last 30 days, with the day's to-do list"
-            width={2080}
-            height={1181}
-            sizes="(min-width: 48rem) 64rem, 100vw"
-            className="h-auto w-full rounded-lg"
-          />
+          <EcommerceOnePlaceDemo />
         </div>
       </div>
     </section>
