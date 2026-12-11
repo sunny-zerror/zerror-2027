@@ -1,15 +1,16 @@
 /*
- * The Home hero and Why Zerror (one pinned scroll, docs/home-r83-storyboard.md and the Why Zerror
- * slider, figma_frames/new): the hero's lines, the pairs of paragraphs beside the halves while they hang
- * apart, the statement under the sphere once they've locked (Business Deck p2) with its accent word
- * and when it shows (the story's progress, src/lib/hero-story.js), and what each half of the sphere
- * stands for (its hover card).
+ * The Home hero and Why Zerror (one pinned scroll; the user's storyboard, 2026-12-11): the hero's
+ * lines; a caption at the bottom centre as the gate comes apart, the next as its bricks gather into
+ * two halves and those split apart, the third while they hang apart; each half's key points, shown
+ * beside it while the pointer is on it; the statement under the
+ * sphere once they've locked (Business Deck p2) with its accent word and when it shows (the story's
+ * progress, src/lib/hero-story.js); and what each half of the sphere stands for (its hover card).
  */
 
 /** The hero: its heading (the page's h1) and the line beside it */
 export const hero = {
-  kicker: ["Design and tech partner.", "Mumbai, since 2022."],
-  statement: ["Your next version", "starts here."],
+  kicker: ["Based in Bombay,", " since 2022."],
+  statement: ["Multidisciplinary", "Design Studio."],
 };
 
 export const whyZerror = {
@@ -23,20 +24,22 @@ export const whyZerror = {
 };
 
 /**
- * Read across the gap as the gate's two halves hang apart (the Business Deck's lines): a pair of
- * paragraphs a scroll, one beside each half — design's on the left, development's on the right —
- * the next pair taking the last one's place
+ * At the bottom centre, one after another (the Business Deck's lines): the first as the gate's
+ * bricks break loose, the second as they gather into the two halves and the halves split apart, the
+ * third while the halves hang apart (the user, 2026-12-11: there, not between them — one sentence,
+ * its lines rising as one)
  */
-export const pairs = [
-  {
-    design: "Great ideas often get lost between design and development.",
-    development: "Few can do both, fewer still do it fast.",
-  },
-  {
-    design: "When design and tech move as one,",
-    development: "ideas don't just survive, they shine.",
-  },
+export const captions = [
+  ["Great ideas often get lost", "between design and development."],
+  ["Few can do both,", "fewer still do it fast."],
+  ["When design and tech move as one,", "ideas don't just survive, they shine."],
 ];
+
+/** Each half's key points, beside it while the pointer is on it as the halves hang apart */
+export const keyPoints = {
+  design: { label: "Design", points: ["Wireframing", "Colour palette", "Typography"] },
+  development: { label: "Development", points: ["UI layout", "Animation", "Performance"] },
+};
 
 /** The sphere's halves: its white bricks are design, its faded blue ones development */
 export const sphereHalves = {

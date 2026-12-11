@@ -16,37 +16,41 @@ import {
   ShaderMaterial,
   SRGBColorSpace,
   TextureLoader,
+  Vector2,
   Vector3,
   Vector4,
 } from "three";
 import { createPlexus } from "@/lib/webgl/brick-world/plexus";
 import { glslFalloff } from "@/lib/webgl/glsl";
-import { fogBodyUniforms, glslFogBody } from "@/lib/webgl/planet/fog";
 import { seededRandom } from "@/lib/webgl/noise";
+import { BRIGHTEST, glslFinishUndone, glslLUT } from "@/lib/webgl/planet/igloo-land";
+import { FINISH } from "@/lib/webgl/planet/post";
 
 /*
  * Every brick of the Home hero — the gate's and the sphere's — is one of the IGLOO clone's own ice
- * bricks: its nine course-1 wall bricks (igloo.drc), in the igloo's colour (igloo_color, its baked light) and its "exploded" light
- * (igloo_exploded, what a brick pushed out of the wall shows), drawn with the igloo's shader
- * (Igloo.js): seams that glow its blue, a wave of light running across them, its fake sun through
- * the ice and the ground's bounce — each the shape of a real brick (BRICK). At rest the gate stands
- * still; only the pointer moves it, pushing the bricks near it out and turning them, the igloo's
- * numbers and easing — and a pushed brick glows blue at its seams, never white. One instanced mesh
- * per brick shape, an arch's brick tapered (aTaper) as a gauged arch's are.
+ * bricks, at the igloo's own size, its own rounded shape and the gaps its rounded edges leave (the
+ * user, 2026-12-11: the gate "exact look similar to my Igloo website… brick size… texture… the gaps
+ * between them… colors"): its nine course-1 wall bricks (igloo.drc), in the igloo's colour
+ * (igloo_color, its baked light) and its "exploded" light (igloo_exploded, what a brick pushed out of
+ * the wall shows), drawn with the igloo's shader (Igloo.js): seams that glow its blue, a wave of
+ * light running across them, its fake sun through the ice and the ground's bounce. At rest the gate
+ * stands still; only the pointer moves it, pushing the bricks near it out and turning them, the
+ * igloo's numbers and easing — and a pushed brick glows blue at its seams, never white. One
+ * instanced mesh per brick shape, an arch's brick bent round it (aBend).
  *
- * The gate and the sphere are built of the same bricks, as many of them, each the same size all the
- * way (the user, 2026-12-09): the gate is the sphere taken apart. The gate is laid as a mason lays
- * one (the user, 2026-12-10): its piers bonded on every face, its arch of bricks set on edge round
- * it, every joint as wide (GATE, gateLayout). The sphere is chapter 02's
- * (assets/home/02-why/sphere_story.py): masonry on a ball, tilted, plain white bricks (design) on
- * its left, faded blue ones (development) on its right, interlocking down the middle. The gate
- * breathes out and comes apart from the keystone down, every brick of its left half gliding to its
- * own place in the design half of the sphere and its right in the development half (the arch's
- * bricks losing their taper on the way); the two halves hang apart — the gap between
- * design and development — then glide together, their teeth interlocking, and lock into one sphere
- * (STORY). Once whole it turns on its own, and can be dragged round. On landing they come in as
- * the igloo does in the clone's intro (MATERIALIZE, run by intro.js), its outline drawn first along
- * their edges (gateEdges).
+ * The gate (GATE, gateLayout): each pier two bricks standing side by side, then one lying across
+ * them, by turns; its arch rings of bricks bent round it, as the igloo's entrance is. The sphere is
+ * chapter 02's (assets/home/02-why/sphere_story.py): masonry of the same igloo blocks on a ball (the
+ * user, 2026-12-11: "sphere of igloo blocks too" — two igloo domes coming together), tilted, plain
+ * white bricks (design) on its left, faded blue ones (development) on its right, interlocking down
+ * the middle. The gate breathes out and comes apart from the keystone down, every brick of its left
+ * half gliding to a place on the front of the design half of the sphere and its right to the
+ * development half's (the arch's bricks straightening on the way), the bricks that complete the
+ * halves sweeping in round them; the two halves hang apart — the gap between design and development
+ * — then glide together, their teeth interlocking, and lock into one sphere (STORY). Once whole it
+ * turns on its own, and can be dragged round. On landing they come in as the igloo does in the
+ * clone's intro (MATERIALIZE, run by intro.js), its outline drawn first along their edges
+ * (gateEdges).
  */
 
 /** The bricks (bake: the session's bake-hero-bricks.cjs, from the clone's igloo.drc) and the igloo's two atlases */
@@ -55,46 +59,58 @@ const ATLAS_URL = "/images/home/hero/igloo-bricks.webp";
 const EXPLODED_URL = "/images/home/hero/igloo-bricks-exploded.webp";
 
 /**
- * One brick, as bricks are in homes (the user, 2026-12-10): IS 1077's 110 × 70 mm face, laid with
- * joints a fifth wider than its 10 mm (the user, later that day: "increase the gap by 20%… increase
- * the brick size, they look too small") — and so 232 mm long, as two widths and a joint make a
- * length, so the bricks laid along a wall (stretchers) and across it (headers) still bond. In world
- * units, at the scale (`mm`) at which the gate (GATE) and the sphere (SPHERE) come out with the same
- * number of bricks — 252: 1.56 × the 0.001572 they first were (1.3, then 20% more again: "still
- * too small").
+ * One brick, the IGLOO clone's (the user, 2026-12-11): as long as the igloo's wall bricks, and as
+ * high and as deep as half a length less a joint — so two side by side are as long as one (the
+ * piers' bond: GATE); the igloo's are a little higher (0.73) and as deep (0.61). The joint is the
+ * igloo's: its bricks all but touch, and the gaps you see between them are the grooves their rounded
+ * edges leave (the igloo's own shapes, unaltered)
  */
-const BRICK = (() => {
-  const mm = 0.001572 * 1.56;
-  return { length: 232 * mm, width: 110 * mm, height: 70 * mm, joint: 12 * mm };
+const BRICK = { length: 1.2, height: 0.58, width: 0.58, joint: 0.04 };
+
+/**
+ * The gate (the user, 2026-12-11, with sketches — a pier's face: one long brick, two ends split
+ * 50-50, one long brick; its two kinds of course from above: two bricks one behind the other, and two
+ * side by side across it — "there will be two bricks in each row… placed in front face and side
+ * face… perfectly 50-50"; earlier that day, "when the curvature is there, use the same bricks… that
+ * the Igloo one have used in the entrance… all the bricks size should be similar"): each pier a brick
+ * long each way, `courses` high, every brick lying, two to a course — from its top down, two along it
+ * (one at its face, one at its back: the face shows one long brick), then two across it side by side
+ * (the face shows their two ends, half and half), by turns. The arch over them two rings of bricks
+ * bent round it, as the igloo's entrance is — the inner ring `inner` bricks long (the entrance's
+ * three), the outer as many as fit the same size — the two rings as wide as a pier, and two bricks
+ * deep as the piers are. Worked out (ARCH): the soffit's radius (the opening's half-width, to the
+ * piers' inner faces), where the arch springs, its extrados and its top.
+ */
+const GATE = { courses: 5, inner: 3 };
+const ARCH = (() => {
+  const { length: L, height: H, joint: j } = BRICK;
+  const inner = (GATE.inner * (L + j)) / Math.PI - H / 2;
+  const spring = GATE.courses * (H + j);
+  const outer = inner + 2 * H + j;
+  return { inner, spring, outer, top: spring + outer };
 })();
+
+/**
+ * How much larger the story is than when its gate was built of the first, small bricks (it stood
+ * 3.91 tall; this one stands ARCH.top): its stage, the sphere, the halves' gap, the flights — and
+ * the camera round them (brick-world.js) — all grown with the gate, so they frame as they did
+ */
+export const GROW = ARCH.top / 3.91;
 
 /**
  * The sphere: its radius, its tilt (degrees) and the band down its middle (a share of the radius)
  * where its courses are design's and development's by turns — the teeth its halves lock by. Its
- * bricks are BRICK, in courses round it, each course half a brick on from the one below. Its radius
- * holds as many as the gate — only from 1.566 to 1.5675 with BRICK and GATE as they are (1.25 with
- * the bricks as they first were).
+ * bricks are BRICK (the user, 2026-12-11: "sphere of igloo blocks too"), in courses round it, each
+ * course half a brick on from the one below — as large as it was (GROW), so it holds far more
+ * bricks than the gate: the rest sweep in to complete it (STORY.sweep).
  */
-const SPHERE = { radius: 1.567, tilt: [18, -24], teeth: 0.12 };
-
-/**
- * The gate: its piers' courses, the opening's half-width (to the piers' inner faces and the arch's
- * soffit) and the arch's rings. The piers are two bricks wide and one and a half deep, bonded on
- * every face — on the face a header, a stretcher and a header over two stretchers, by turns, no
- * joint over the one below it. The arch is as wide as a pier: rings of bricks set on edge, their
- * lengths pointing out from its centre, three to the wall's depth — a gauged arch, each brick
- * tapered so the joints either side of it run as wide from the soffit out. With these numbers the
- * gate has as many bricks as the sphere (252) and stands as tall as it did with 18 courses of the
- * first, smaller bricks (its top 3.91; the opening a little wider than their 0.905, for the count) —
- * change any and recount (a console.warn fires).
- */
-const GATE = { courses: 9, opening: 0.945, rings: 2 };
+const SPHERE = { radius: 1.567 * GROW, tilt: [18, -24], teeth: 0.12 };
 
 /** Where the gate's piers stand, for the land under them: their inner and outer faces' distance from the middle, and their half-depth */
 export const FOOTPRINT = {
-  inner: GATE.opening,
-  outer: GATE.opening + 2 * BRICK.length + BRICK.joint,
-  depth: (BRICK.length + BRICK.joint + BRICK.width) / 2,
+  inner: ARCH.inner,
+  outer: ARCH.inner + BRICK.length,
+  depth: BRICK.length / 2,
 };
 
 /**
@@ -102,42 +118,58 @@ export const FOOTPRINT = {
  * read over it). The gate breathes out over `exhale` — its bricks pushed out and lit, as the
  * pointer pushes them, in a wave down from the keystone — and comes apart: its bricks leave over
  * `lift`, the keystone first and the piers' feet last, each gliding to its place in its half over
- * `liftFor`. From `apart` the two halves hang apart — the gap between design and development — then
- * glide together over `close`, their teeth interlocking, lock, and are one sphere from `one`.
+ * `liftFor`, while the bricks that complete the halves sweep in round them over `sweep`, each over
+ * `sweepFor`. From `apart` the two halves hang apart — the gap between design and development —
+ * while the story holds (hero-story.js HOLD), then glide together over `close`, their teeth
+ * interlocking, lock, and are one sphere from `one`.
  */
 export const STORY = {
   exhale: [0.025, 0.075],
   lift: [0.06, 0.27],
   liftFor: 0.13,
+  sweep: [0.12, 0.27],
+  sweepFor: 0.13,
   apart: 0.4,
   close: [0.56, 0.8],
   one: 0.82,
 };
 
 /** Where the story plays: the sphere's centre — in front of the gate, halfway up it, clear of the land */
-export const STAGE = { center: new Vector3(0, 1.9, 2.2) };
+export const STAGE = { center: new Vector3(0, 1.9, 2.2).multiplyScalar(GROW) };
 
 /**
  * The way there. A gate brick breathes out `exhale` (a displacement, as the pointer's push) and
  * leaves along a curve — `out` units on the way it was breathing, then in to its place along the
  * place's own outward line from `dock` units out — turning up to `flip` half turns more on the way
  * (none by the time it lands). A brick in the gate's back `layer`s leaves after the ones in front
- * of it.
+ * of it. A brick that completes a half sweeps in round the half's axis from `sweep` radians back
+ * and (1 + `sweepOut`) × its distance from the centre, growing as it comes.
  */
-const FLIGHT = { exhale: 0.25, out: 0.9, dock: 0.9, flip: 0.5, layer: 0.03 };
+const FLIGHT = {
+  exhale: 0.25,
+  out: 0.9 * GROW,
+  dock: 0.9 * GROW,
+  flip: 0.5,
+  layer: 0.03,
+  sweep: 1.25,
+  sweepOut: 0.8,
+};
 
 /**
  * The two halves, apart: each `gap` from the middle (narrow screens bring them in — brick-world's
- * spread; the user, 2026-12-09: wider apart than the 0.62 they were) and turned `turn` radians to
+ * spread; the user, 2026-12-09: wider apart than the 0.62 they were), `wide` more from md up — the
+ * room they form in from the first (the user, 2026-12-11: never a narrower gap that then widens;
+ * not on phones, where they'd leave the screen — update's `split`), and turned `turn` radians to
  * show its hollow, drifting `bob` up and down. As they lock, a flash of blue runs down the seam — the
  * bricks within `seam` of it, top to bottom over `run` s, each lit for `flash` s — and the sphere
  * gives a little (`thud` of its size, settling over `settle` s).
  */
 export const HALVES = {
-  gap: 1.05,
+  gap: 1.05 * GROW,
+  wide: 1.2 * GROW,
   turn: 0.32,
-  bob: 0.05,
-  seam: 0.2,
+  bob: 0.05 * GROW,
+  seam: 0.2 * GROW,
   run: 0.5,
   flash: 0.55,
   thud: 0.035,
@@ -150,32 +182,33 @@ export const HALVES = {
  * eased after (`mouse`, a frame), pushes the bricks within `reach` of it out from the gate's
  * `heart` (behind it, so they come towards the viewer as well as apart) by `push`, more for some
  * bricks than others (± `wobble`: the igloo's wobble, held still), turning them as they go
- * (Igloo.js, its numbers): a displacement of 1 moves a brick `out` units. Only above `mask` (the
- * bottom course stands on the ground). Every displacement eases in two stages, `follow` a frame;
- * the ground's bounce `bounce`. The igloo's distances are scaled to these bricks (`scale`).
+ * (Igloo.js, its numbers — its bricks' own size now, so its distances as they are: `scale` 1): a
+ * displacement of 1 moves a brick `out` units, as far as the igloo's wall bricks are from its
+ * middle. Only above `mask` (world height: the bottom course stands on the ground, the next moves).
+ * Every displacement eases in two stages, `follow` a frame; the ground's bounce `bounce`.
  */
 const REST = {
-  heart: new Vector3(0, 1.5, -2.2),
+  heart: new Vector3(0, 1.5, -2.2).multiplyScalar(GROW),
   push: 0.5,
   wobble: 0.3,
-  scale: 0.66,
+  scale: 1,
   reach: [1, 3],
-  out: 1.5,
-  mask: [0.25, 0.75],
+  out: 2.25,
+  mask: [0.45, 0.75],
   mouse: 0.05,
   follow: 0.06,
   bounce: 0.05,
 };
 
 /**
- * The IGLOO clone's intro on the bricks (Igloo.js, its numbers — the gate stands as tall as its
- * igloo, so they fit as they are): the bricks come in from the top down behind a front sweeping
- * from `from` to `to` (world height), lit its blue for `margin` behind it and brighter still in its
- * triangles (`triangles`: their tiling on the atlas, and how hard they light up); the shader's
- * `uIntroMaterialize` runs it (intro.js). The outline it draws first follows the bricks' edges
- * (brickEdges).
+ * The IGLOO clone's intro on the bricks (Igloo.js, its numbers, grown with the gate — GROW): the
+ * bricks come in from the top down behind a front sweeping from `from` (a little over the gate's
+ * top, as the igloo's 3.95 is over its) to `to` (world height), lit its blue for `margin` behind it
+ * and brighter still in its triangles (`triangles`: their tiling on the atlas, and how hard they light
+ * up); the shader's `uIntroMaterialize` runs it (intro.js). The outline it draws first follows the
+ * bricks' edges (brickEdges).
  */
-const MATERIALIZE = { from: 3.95, to: -0.4, margin: 1.5, triangles: [5, 13] };
+const MATERIALIZE = { from: ARCH.top + 0.25, to: -0.4, margin: 1.5 * GROW, triangles: [5, 13] };
 
 /**
  * The ideas' bricks (as the halves hang apart, each of a half's three ideas sits beside one of its
@@ -183,18 +216,26 @@ const MATERIALIZE = { from: 3.95, to: -0.4, margin: 1.5, triangles: [5, 13] };
  * towards its own side as it hangs turned (its outward line facing the camera at least `facing`,
  * and out to the half's side at least `outward`), one at each of the `bands` — the height its
  * outward line points to — top down, in the order they come up, so the ideas read down their column.
- * Lit, a brick comes `out` of its half (a share of the radius) and glows — its seams lit as a pushed
- * brick's (`glow`) and its face brighter by `bright` — easing `follow` of the way a frame.
+ * Lit, a brick pops `out` of its half (a share of the radius) — no glow (`glow` 0: the user wants
+ * the bricks plain), its face a touch brighter (`bright`) — easing `follow` of the way a frame.
  */
 export const MARK = {
   facing: 0.2,
   outward: 0.2,
-  bands: [0.55, 0, -0.55],
-  out: 0.16,
-  glow: 0.9,
-  bright: 0.45,
-  follow: 0.12,
+  bands: [0.5, 0.02, -0.42],
+  out: 0.22,
+  glow: 0,
+  bright: 0.15,
+  follow: 0.16,
 };
+
+/**
+ * How light each of the nine bricks' outer faces is in the igloo's colour (linear, the atlas's mean
+ * under its face) — each was baked where it stood on the igloo, the sunny side four times as
+ * light as the shaded: LOOK.face over it evens the gate out, each brick keeping its own grain.
+ * Measured off igloo-bricks.bin and igloo-bricks.webp (their order); bake them again, measure again
+ */
+const SHAPE_TONE = [0.3116, 0.6716, 0.6572, 0.5806, 0.4544, 0.3599, 0.258, 0.265, 0.6649];
 
 /** The sphere's hover (docs: 4% of the radius forward over 300 ms; the other half dims to 45%) */
 const HOVER = { forward: 0.04, dim: 0.45, follow: 0.1 };
@@ -209,10 +250,16 @@ const HOVER = { forward: 0.04, dim: 0.45, follow: 0.1 };
 const SPIN = { period: 25, ease: 0.03, catch: 0.35, fling: 9, right: 0.05 };
 
 /**
- * The look (Igloo.js's numbers): the igloo's colour graded down for the night (`shade` — the atlas
+ * The look (Igloo.js's numbers): the gate's bricks in igloo.inc's own grade (the land's LUT: the
+ * grey of its bricks and the grain of their ice) at `night` of its light (its light, then its tint,
+ * linear — light enough to stand out of the dark snow: the user, 2026-12-11, "don't make them fully
+ * dark… make them light so that they are visible"; and none of the land's blue: "my bricks are also
+ * looking like blue color. Don't want that") — or, should the land not load, by `shade` (the atlas
  * is a light grey, about 0.31 in linear light; the igloo's LUT darkens it to the grey of its
- * bricks, against which its seams glow) and its blue; the deeper blue a pushed brick glows, so it
- * never reads as white; the story's two halves, each a colour of its own under the light (linear):
+ * bricks); each brick's face evened out to `face` (linear, SHAPE_TONE). Nothing on the gate glows
+ * — not at rest, not hovered (the user, same day: "don't make them glow or some kind of border…
+ * just change their color"): a pushed brick only turns to the igloo's exploded light. The igloo's
+ * blue (`blue`) for the intro, and the deeper blue the sphere's pushed bricks glow (`pushBlue`); the story's two halves, each a colour of its own under the light (linear):
  * design's a plain white (the user, 2026-12-07: the glowing white was too bright) and
  * development's a faded blue (the user, 2026-12-09: white and faded blue only, no dark grey) — no
  * brick of either brighter than `ceiling`, under the bloom's
@@ -220,11 +267,15 @@ const SPIN = { period: 25, ease: 0.03, catch: 0.35, fling: 9, right: 0.05 };
  * a key light from the upper left and a rim from behind on the right (zerror_brick.py)
  */
 const LOOK = {
+  night: [1, 1, 1, 1],
+  face: 0.45,
   shade: 0.3,
   blue: [0.5, 0.7, 1.0],
   pushBlue: [0.03, 0.15, 0.6],
-  white: [0.6, 0.61, 0.63],
-  faded: [0.26, 0.36, 0.66],
+  // Both halves the gate's grey (the user, 2026-12-11: the sphere's bricks "same colors as used in at
+  // the time of hero section" — no white half, no faded-blue one)
+  white: [0.13, 0.135, 0.155],
+  faded: [0.13, 0.135, 0.155],
   ceiling: 0.92,
   key: new Vector3(-0.55, 0.55, 0.62).normalize(),
   rim: new Vector3(0.6, 0.35, -0.72).normalize(),
@@ -243,77 +294,69 @@ const _yAxis = new Vector3(0, 1, 0);
 const _zAxis = new Vector3(0, 0, 1);
 
 /**
- * The gate's bricks, from the ground up: pose, half-size, how much it tapers (an arch's — its
- * height grows by `taper` of itself for each unit out along it from its middle), how deep in the
- * wall it lies (`layer`: 0 its face, 2 its back), which way it's towards in the gate's depth (1 its
- * face, 0 the middle, −1 its back) and whether it shows on the gate's face. A brick's own x runs
- * along it, y up it and z out of its outer face.
+ * The gate's bricks, from the ground up: pose, half-size, how far it's bent (1 / the radius it bends
+ * round: the arch's), how deep in the wall it lies (`layer`: 0 its face, 1 its back), which way it's
+ * towards in the gate's depth (1 its face, 0 through it, −1 its back) and whether it shows on the
+ * gate's face. A brick's own x runs along it, y up it and z out of its outer face.
  */
 function gateLayout() {
-  const { length: L, width: W, height: H, joint: j } = BRICK;
-  const { opening: RI, courses, rings } = GATE;
-  const pier = 2 * L + j;
-  const depth = L + j + W;
+  const { length: L, height: H, width: W, joint: j } = BRICK;
   const half = new Vector3(L, H, W).multiplyScalar(0.5);
   const bricks = [];
-  const add = (position, quaternion, taper, face) => {
-    // A brick on the face is a width and a joint in front of the middle, one behind it as far back
-    const toward = MathUtils.clamp(position.z / (W + j), -1, 1);
-    bricks.push({ position, quaternion, half: half.clone(), taper, layer: 1 - toward, toward, face });
+  const add = (position, quaternion, toward, size = half, bend = 0) => {
+    bricks.push({
+      position,
+      quaternion,
+      half: size.clone(),
+      bend,
+      layer: toward < 0 ? 1 : 0,
+      toward,
+      face: toward >= 0,
+    });
   };
+  // Every brick's outer face to the front — the back ones' too, as a pushed front brick shows them
+  // (turned to the back they showed their dark inner faces: the user, 2026-12-11). Across it: drawn end-on, its outer
+  // face to the front and as long as the pier is deep — turned, an igloo brick's end shows the dark,
+  // blue-lit face it had between its neighbours in the igloo
+  const endOn = new Vector3(W, H, L).multiplyScalar(0.5);
+  const depth = (W + j) / 2;
 
-  // The piers. A brick of one at `u` across it from its outer side and `v` back from the gate's
-  // face (its near corner), laid along the wall (a stretcher: its face front, or back at the back)
-  // or across it (a header: its end on the face, its side to the pier's nearer side)
+  // The piers, from the top down: two bricks along it, one at its face and one at its back, then two
+  // across it side by side, their ends on its face — half and half — by turns
   for (const side of [-1, 1]) {
-    const brick = (u, v, y, header) => {
-      const across = header ? W : L;
-      const into = header ? L : W;
-      const position = new Vector3(side * (RI + pier - u - across / 2), y, depth / 2 - v - into / 2);
-      let turn = v + into > depth - 1e-6 ? Math.PI : 0;
-      if (header) turn = ((u < pier / 2 ? side : -side) * Math.PI) / 2;
-      add(position, new Quaternion().setFromAxisAngle(_yAxis, turn), 0, v === 0);
-    };
-    for (let k = 0; k < courses; k++) {
-      const y = k * (H + j) + H / 2;
+    for (let k = 0; k < GATE.courses; k++) {
+      const y = (GATE.courses - 1 - k) * (H + j) + H / 2;
+      const x = side * (ARCH.inner + L / 2);
       if (k % 2 === 0) {
-        // On the face a header, a stretcher and a header (a stretcher behind the middle one); at the back two stretchers
-        brick(0, 0, y, true);
-        brick(pier - W, 0, y, true);
-        brick(W + j, 0, y, false);
-        brick(W + j, W + j, y, false);
-        brick(0, L + j, y, false);
-        brick(L + j, L + j, y, false);
-      } else {
-        // The other way about: two stretchers on the face, a header, a stretcher and a header at the back
-        brick(0, 0, y, false);
-        brick(L + j, 0, y, false);
-        brick(0, W + j, y, true);
-        brick(pier - W, W + j, y, true);
-        brick(W + j, W + j, y, false);
-        brick(W + j, L + j, y, false);
+        add(new Vector3(x, y, depth), new Quaternion(), 1);
+        add(new Vector3(x, y, -depth), new Quaternion(), -1);
+        continue;
       }
+      add(new Vector3(side * (ARCH.inner + L - W / 2), y, 0), new Quaternion(), 0, endOn);
+      add(new Vector3(side * (ARCH.inner + W / 2), y, 0), new Quaternion(), 0, endOn);
     }
   }
 
-  // The arch, springing a bed joint over the piers: each ring as many bricks on edge as fit a brick
-  // and a joint apart round its middle, their lengths pointing out from its centre, tapered so their
-  // joints run as wide all the way out — the front, middle and back bricks alike, the back one
-  // turned to face back
-  const spring = courses * (H + j) - j / 2;
-  for (let ring = 0; ring < rings; ring++) {
-    const r = RI + ring * (L + j) + L / 2;
-    const n = Math.round((Math.PI * r) / (H + j));
-    const taper = (2 * Math.tan(Math.PI / (2 * n))) / H;
+  // The arch, a bed joint over the piers: two rings of bricks bent round it, as the igloo's entrance
+  // is — each its length along the ring, its height out from the ring's centre, its ends square to
+  // it — the inner ring GATE.inner bricks, the outer as many as fit a brick and a joint apart; two
+  // deep, as the piers are, both facing the front
+  for (let ring = 0; ring < 2; ring++) {
+    const r = ARCH.inner + ring * (H + j) + H / 2;
+    const n = ring === 0 ? GATE.inner : Math.round((Math.PI * r) / (L + j));
     for (let i = 0; i < n; i++) {
       const a = (Math.PI * (i + 0.5)) / n;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      for (const v of [0, W + j, L + j]) {
-        const facing = v === L + j ? -1 : 1;
-        _m.makeBasis(_v.set(ca, sa, 0), _v2.set(-sa * facing, ca * facing, 0), new Vector3(0, 0, facing));
-        const position = new Vector3(r * ca, spring + r * sa, depth / 2 - v - W / 2);
-        add(position, new Quaternion().setFromRotationMatrix(_m), taper, v === 0);
+      for (const facing of [1, -1]) {
+        _m.makeBasis(_v.set(sa, -ca, 0), _v2.set(ca, sa, 0), _zAxis);
+        add(
+          new Vector3(r * ca, ARCH.spring + r * sa, facing * depth),
+          new Quaternion().setFromRotationMatrix(_m),
+          facing,
+          new Vector3((Math.PI * r) / n - j, H, W).multiplyScalar(0.5),
+          1 / r,
+        );
       }
     }
   }
@@ -321,36 +364,41 @@ function gateLayout() {
 }
 
 /**
- * A point of a brick (in its half-size units) tapered as a gauged arch's are: its height grown by
- * `taper` of itself for each unit out along it from its middle. The shader's taperBrick, for the
- * outline.
+ * A point of a brick (in its half-size units) bent round a circle `bend` (1 / its radius) below
+ * it, as the arch's are — its length along the circle, its height out from it. The shader's
+ * bendBrick, for the outline.
  */
-function taperPoint(point, half, taper) {
-  if (Math.abs(taper) < 1e-5) return point;
-  return point.setY(point.y * (1 + taper * point.x * half.x));
+function bendPoint(point, half, bend) {
+  if (Math.abs(bend) < 1e-4) return point;
+  const theta = point.x * half.x * bend;
+  const rho = 1 / bend + point.y * half.y;
+  return point.set((rho * Math.sin(theta)) / half.x, (rho * Math.cos(theta) - 1 / bend) / half.y, point.z);
 }
 
-/** The shader's side of taperPoint: a brick's point and its normal (in its own frame, unscaled), tapered (scale: its half-size) */
-const glslTaper = /* glsl */ `
-  attribute float aTaper;
-  vec3 taperBrick(vec3 p, vec3 scale, inout vec3 n) {
-    if (abs(aTaper) < 1e-5) return p;
-    vec3 q = p * scale;
-    float grow = 1.0 + aTaper * q.x;
-    // The normal, unscaled, through the taper (its inverse transpose); scaled back after
+/** The shader's side of bendPoint: a brick's point and its normal (in its own frame, unscaled), bent (scale: its half-size) */
+const glslBend = /* glsl */ `
+  attribute float aBend;
+  vec3 bendBrick(vec3 p, vec3 scale, inout vec3 n) {
+    if (abs(aBend) < 1e-4) return p;
+    float theta = p.x * scale.x * aBend;
+    float rho = 1.0 / aBend + p.y * scale.y;
+    float c = cos(theta);
+    float s = sin(theta);
+    // The normal, unscaled, turns as the brick does there; scaled back after
     vec3 m = n / scale;
-    m = vec3(m.x - aTaper * q.y * m.y / grow, m.y / grow, m.z);
+    m = vec3(m.x * c + m.y * s, -m.x * s + m.y * c, m.z);
     n = m * scale;
-    return vec3(p.x, p.y * grow, p.z);
+    return vec3(rho * s / scale.x, (rho * c - 1.0 / aBend) / scale.y, p.z);
   }
 `;
 
 /**
  * Which place on the sphere each of the gate's bricks goes to: its left half's to the design half,
- * its right's to the development half (by how far left they are, so each half gets as many as it
- * has places), each to the place most like its place in the gate — its height to the half's
- * height, its distance from the middle to the half's, the gate's face to the half's front and its
- * back to the half's back — so the gate comes apart into the halves without bricks crossing.
+ * its right's to the development half (by how far left they are, half the gate to each — the
+ * keystones split between them), each to the place most like its place in the gate — its height to
+ * the half's height, its distance from the middle to the half's, the gate's face to the half's front
+ * — so the gate comes apart into the fronts of the halves without bricks crossing. The places left
+ * over are the bricks' that sweep in to complete the halves.
  */
 function assignSlots(gate, slots, random) {
   const design = slots.filter((slot) => slot.design);
@@ -360,9 +408,10 @@ function assignSlots(gate, slots, random) {
   const top = Math.max(...gate.map((brick) => brick.position.y));
   const wide = Math.max(...gate.map((brick) => Math.abs(brick.position.x)));
   const result = new Array(gate.length);
+  const leftCount = Math.floor(gate.length / 2);
   for (const [pool, picks, side] of [
-    [design, byX.slice(0, design.length), -1],
-    [development, byX.slice(design.length), 1],
+    [design, byX.slice(0, leftCount), -1],
+    [development, byX.slice(leftCount), 1],
   ]) {
     // Where each brick would be on its half: the gate's half (a rectangle) onto a half ball
     const wants = picks.map(({ brick }) => {
@@ -372,7 +421,7 @@ function assignSlots(gate, slots, random) {
       return new Vector3(side * u, v, w).normalize();
     });
     // Greedy, then pairs swapped while that brings them nearer
-    const order = pool.map((_, k) => k);
+    const order = new Array(picks.length);
     const free = new Set(pool);
     const cost = (k, slot) => 1 - wants[k].dot(slot.normal);
     picks.forEach((_, k) => {
@@ -530,40 +579,6 @@ function decodeBricks(buffer) {
 }
 
 /**
- * The igloo's bricks are rounded about as far on every side of their unit box (from `knee` out,
- * along x, y and z), so stretched to a brick's shape their ends would round three times as far as
- * their tops — pills, not bricks. Every side's rounding is drawn in to `edge` (world units, a
- * brick of `half` its size), the flat of each face stretched out to meet it, so a brick's arrises
- * are as crisp all round as a real brick's.
- */
-const ROUNDING = { knee: [0.85, 0.76, 0.76], edge: 0.008 };
-
-function squareUp(geometry, half) {
-  const position = geometry.attributes.position;
-  const normal = geometry.attributes.normal;
-  const sizes = [half.x, half.y, half.z];
-  const p = [0, 0, 0];
-  const n = [0, 0, 0];
-  for (let i = 0; i < position.count; i++) {
-    for (let axis = 0; axis < 3; axis++) {
-      const knee = ROUNDING.knee[axis];
-      // How much of the rounding is kept, where it begins now and how far each part stretches
-      const kept = Math.min(1, ROUNDING.edge / ((1 - knee) * sizes[axis]));
-      const begins = 1 - (1 - knee) * kept;
-      const u = Math.abs(position.getComponent(i, axis));
-      const slope = u < knee ? begins / knee : kept;
-      p[axis] = Math.sign(position.getComponent(i, axis)) * (u < knee ? u * slope : begins + (u - knee) * kept);
-      // A normal through a stretch: divided by it (the map's inverse transpose)
-      n[axis] = normal.getComponent(i, axis) / slope;
-    }
-    position.setXYZ(i, p[0], p[1], p[2]);
-    const length = Math.hypot(n[0], n[1], n[2]) || 1;
-    normal.setXYZ(i, n[0] / length, n[1] / length, n[2] / length);
-  }
-  return geometry;
-}
-
-/**
  * A brick's edges, as a box's: wherever its surface turns from facing one side (±x, ±y, ±z) to
  * another — one line along each of its twelve edges, following its sculpted ice, through the middle
  * of its rounded corners (an angle threshold finds those corners too smooth, or the ice too rough).
@@ -638,8 +653,8 @@ async function loadBricks(anisotropy) {
       texture.flipY = false;
       texture.anisotropy = anisotropy;
     }
-    const half = new Vector3(BRICK.length, BRICK.height, BRICK.width).multiplyScalar(0.5);
-    return { geometries: decodeBricks(buffer).map((geometry) => squareUp(geometry, half)), textures };
+    // The igloo's own shapes, rounded as they are
+    return { geometries: decodeBricks(buffer), textures };
   } catch (error) {
     console.warn("The hero's bricks could not load:", error);
     return fallbackBricks();
@@ -672,24 +687,27 @@ function createMaterial(uniforms) {
     uniforms,
     vertexShader: /* glsl */ `
       attribute float emission;
+      attribute float aTone;
       attribute vec4 aLook; // x: the story's half (1 design's white, −1 development's faded blue), y: pushed out, z: brightness, w: the ground's bounce
 
       varying vec2 vUv;
       varying vec3 vPos;
       varying vec3 vNormal;
       varying float vEmission;
+      varying float vTone;
       varying vec4 vLook;
 
-      ${glslTaper}
+      ${glslBend}
 
       void main() {
         vUv = uv;
         vEmission = emission;
+        vTone = aTone;
         vLook = aLook;
-        // The instance's scale is its half-size; an arch's brick tapers as a gauged arch's do
+        // The instance's scale is its half-size; an arch's brick bends round the arch
         vec3 scale = max(vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)), vec3(1e-4));
         vec3 shapedNormal = normal;
-        vec3 shaped = taperBrick(position, scale, shapedNormal);
+        vec3 shaped = bendBrick(position, scale, shapedNormal);
         vec4 world = modelMatrix * instanceMatrix * vec4(shaped, 1.0);
         vPos = world.xyz;
         // The normal through the brick's turn, its stretch undone
@@ -707,22 +725,32 @@ function createMaterial(uniforms) {
       uniform float uShade;
       uniform vec3 uBlue;
       uniform vec3 uPushBlue;
+      uniform vec3 uRim;
       uniform vec3 uWhite;
       uniform vec3 uFaded;
       uniform float uCeiling;
       uniform vec3 uKey;
-      uniform vec3 uRim;
       uniform vec4 uCrystals[3];
       uniform vec3 uCrystalColor;
       uniform float uIntroMaterialize;
       uniform sampler2D tTriangles;
-      ${glslFogBody}
 
       varying vec2 vUv;
       varying vec3 vPos;
       varying vec3 vNormal;
       varying float vEmission;
+      varying float vTone;
       varying vec4 vLook;
+
+      // igloo.inc's finish (planet/igloo-land.js's): on once the land's LUT is in (uFinish)
+      ${glslLUT}
+      ${glslFinishUndone}
+      uniform float uFinish;
+      uniform sampler3D tLUT;
+      uniform float uLUTSize;
+      uniform float uGrade;
+      uniform vec2 resolution;
+      uniform vec4 uNight;
 
       ${glslMaterialize}
 
@@ -738,29 +766,31 @@ function createMaterial(uniforms) {
 
         float pushed = clamp(vLook.y, 0.0, 1.0);
 
-        // The igloo's colour, turning to its exploded light as the brick leaves the wall, and its
-        // fake sun through the ice (a sideways gradient, kept dark near the ground) — graded down
-        // for the night as the igloo's LUT grades it for its day
+        // The igloo's colour (Igloo.js) — each brick's baked light evened out (vTone: on the igloo it
+        // was lit as its place there was, sunny side or shaded) — turning to its exploded light as the
+        // brick leaves the wall, and its fake sun through the ice (a sideways gradient, kept dark near
+        // the ground — its height from the igloo's floor, which lies 0.535 under the gate's ground).
+        // Not the igloo's glow at rest — its wave of light over the rims, its light from inside: the
+        // gate glows only where it's hovered (the user, 2026-12-11)
         vec3 map = texture2D(tMap, vUv).rgb;
-        vec3 color = map;
-        vec3 exploded = texture2D(tMapExploded, vUv).rgb + 0.05;
+        vec3 color = map * vTone;
+        vec3 exploded = texture2D(tMapExploded, vUv).rgb * vTone + 0.05;
         color = mix(color, exploded, clamp(5.0 * pushed, 0.0, 1.0));
-        color += (vPos.x * 0.1 + 0.4) * 0.3 * clamp(vPos.y + 0.5, 0.0, 1.0) * 0.5 * uWorld;
-        color *= uShade;
-
-        // Pushed out, it glows blue at its edges and seams — a deeper blue than the igloo's, held
-        // off its face, so it never reads as white — and its face cools a little
-        color += pow(vEmission, 6.0) * pushed * uPushBlue;
-        color *= mix(vec3(1.0), vec3(0.72, 0.84, 1.2), pushed);
-
-        // At rest, a wave of light runs across the seams
-        vec3 seams = pow(vEmission, 8.0) * uBlue * 0.5;
-        color += seams * (sin(vPos.x - uTime + 3.2) * 0.5 + 0.5);
-
+        color += (vPos.x * 0.1 + 0.4) * 0.3 * min(vPos.y - 0.035, 1.0) * 0.5 * uWorld;
         color = clamp(color, vec3(0.0), vec3(1.0));
 
-        // The ground's bounce under a pushed brick
-        color += (1.0 - smoothstep(-1.5, 1.0, vPos.y)) * vLook.w * uPushBlue * 0.12 * uWorld;
+        // Then igloo.inc's finish — its frame's diagonal darkening and its LUT, the grey of its bricks
+        // and the grain of their ice — and the night (uNight), our own finish undone, as the land has
+        // it (planet/igloo-land.js); without the land's LUT, its old stand-in (uShade)
+        if (uFinish > 0.5) {
+          vec2 screenUv = gl_FragCoord.xy / resolution;
+          float gradient = mix(1.0, mix(0.8, 1.0, (screenUv.x + screenUv.y) * 0.5), uGrade);
+          color = finishUndone(apply3DLUTTetrahedral(color * gradient, tLUT, uLUTSize, 1.0) * uNight.x * uNight.yzw);
+        } else {
+          color *= uShade;
+        }
+
+        color = clamp(color, vec3(0.0), vec3(1.0));
 
         // The crystals' blue on the bricks near them
         for (int i = 0; i < 3; i++) {
@@ -786,9 +816,6 @@ function createMaterial(uniforms) {
         color = mix(color, story, design + development);
         color *= vLook.z;
 
-        // The night's fog between the eye and the brick (planet/fog.js: the land's)
-        color = mix(color, uFogLight * fogGlow(vPos), fogThrough(vPos, 1.0));
-
         color += introEmissive * uBlue;
 
         gl_FragColor = vec4(color, 1.0);
@@ -803,14 +830,14 @@ function createDepthMaterial(uniforms) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uIntroMaterialize = uniforms.uIntroMaterialize;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\nvarying float vIntroHeight;\n${glslTaper}`)
+      .replace("#include <common>", `#include <common>\nvarying float vIntroHeight;\n${glslBend}`)
       .replace(
         "#include <begin_vertex>",
         /* glsl */ `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vec3 brickScale = max(vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)), vec3(1e-4));
           vec3 brickNormal = vec3(0.0, 0.0, 1.0);
-          transformed = taperBrick(transformed, brickScale, brickNormal);
+          transformed = bendBrick(transformed, brickScale, brickNormal);
         #endif`,
       )
       .replace(
@@ -848,11 +875,8 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
   const random = seededRandom(5);
   const gate = gateLayout();
   const slots = sphereLayout();
-  if (gate.length !== slots.length) {
-    console.warn(`The hero's gate has ${gate.length} bricks, its sphere ${slots.length}: GATE wants retuning`);
-  }
 
-  // The gate's left half becomes the design half, its right the development half, brick for brick
+  // The gate's left half goes to the front of the design half, its right to the development half's
   const places = assignSlots(gate, slots, random);
   const height = Math.max(...gate.map((brick) => brick.position.y));
 
@@ -875,13 +899,14 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
 
   // The gate's bricks: a wave down from the keystone, the face first, each in its turn gliding to
   // its place in its half
-  const lastLayer = Math.max(...gate.map((brick) => brick.layer));
+  const lastLayer = Math.max(1, ...gate.map((brick) => brick.layer));
   const bricks = gate.map((brick, i) => {
     const slot = places[i];
     const wave = 1 - brick.position.y / height + (random() - 0.5) * 0.05;
     const order = MathUtils.clamp(wave * (1 - FLIGHT.layer) + (brick.layer / lastLayer) * FLIGHT.layer, 0, 1);
     const start = STORY.lift[0] + (STORY.lift[1] - STORY.lift[0]) * order;
     return {
+      kind: "gate",
       gate: brick,
       slot,
       design: slot.design,
@@ -890,6 +915,24 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
       ...common(slot),
     };
   });
+
+  // The bricks that complete the halves: they sweep in round each half's axis, from the bottom
+  // round the back, over the top and down the front — the same way round for both
+  const taken = new Set(places);
+  for (const slot of slots) {
+    if (taken.has(slot)) continue;
+    const around = (Math.atan2(slot.position.z, slot.position.y) + Math.PI) / (2 * Math.PI);
+    const order = MathUtils.clamp(around + (random() - 0.5) * 0.04, 0, 1);
+    const start = STORY.sweep[0] + (STORY.sweep[1] - STORY.sweep[0]) * order;
+    bricks.push({
+      kind: "join",
+      slot,
+      design: slot.design,
+      order,
+      flight: [start, start + STORY.sweepFor],
+      ...common(slot),
+    });
+  }
 
   // The ideas' bricks: whichever brick lands in each idea's slot, lit while its idea shows
   const markedSlots = markSlots(slots, points);
@@ -920,17 +963,26 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
     uCrystalColor: { value: new Vector3() },
     uIntroMaterialize: { value: 1 },
     tTriangles: { value: null },
-    ...fogBodyUniforms(),
+    // igloo.inc's finish: its LUT (the land's, once it's in — setFinish), its darkening, the night
+    uFinish: { value: 0 },
+    tLUT: { value: null },
+    uLUTSize: { value: 1 },
+    uGrade: { value: 0 },
+    resolution: { value: new Vector2(1, 1) },
+    uNight: { value: new Vector4(...LOOK.night) },
+    uExposure: { value: FINISH.exposure },
+    uBrightest: { value: BRIGHTEST },
   };
   const material = createMaterial(uniforms);
   const depthMaterial = createDepthMaterial(uniforms);
   const group = new Group();
+  const gateBricks = bricks.filter((brick) => brick.kind === "gate");
 
   // The plexus over the gate's pushed bricks: each gate brick's mark — where it is, where it
   // belongs, the way it leaves the wall, how far out it's been pushed — the ones on its face joining it
   const plexus = createPlexus({ onPoint });
   group.add(...plexus.objects);
-  for (const brick of bricks) {
+  for (const brick of gateBricks) {
     brick.mark = {
       now: brick.gate.position.clone(),
       rest: brick.gate.position,
@@ -938,7 +990,7 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
       displacement: 0,
     };
   }
-  const marks = bricks.filter((brick) => brick.gate.face).map((brick) => brick.mark);
+  const marks = gateBricks.filter((brick) => brick.gate.face).map((brick) => brick.mark);
 
   // Each brick a shape of the igloo's, and its place among that shape's instances
   const meshes = [];
@@ -964,8 +1016,14 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
         "aLook",
         new InstancedBufferAttribute(new Float32Array(instances * 4), 4).setUsage(DynamicDrawUsage),
       );
+      // Each brick's face evened out (SHAPE_TONE; the fallback's plain grey as it is)
+      const tone = shapes === SHAPE_TONE.length ? LOOK.face / SHAPE_TONE[shape] : 1;
       geometry.setAttribute(
-        "aTaper",
+        "aTone",
+        new BufferAttribute(new Float32Array(geometry.attributes.position.count).fill(tone), 1),
+      );
+      geometry.setAttribute(
+        "aBend",
         new InstancedBufferAttribute(new Float32Array(instances), 1).setUsage(DynamicDrawUsage),
       );
       const mesh = new InstancedMesh(geometry, material, instances);
@@ -1015,24 +1073,29 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
   const toNormal = new Vector3();
   const lift = new Vector3();
   const dock = new Vector3();
+  const swept = new Quaternion();
+  const size = new Vector3();
 
   /**
    * Where a brick's place is now: its place in its half — the halves apart, turned and drifting
    * until they lock — the half forward while it's hovered; all of it turned with the ball. Its
-   * outward line too, for a brick coming in to dock.
+   * outward line too, for a brick coming in to dock. A brick sweeping in is still `around` radians
+   * back round its half's axis and `away` times as far out.
    */
-  function slotPose(brick, out, outQuat, outNormal) {
+  function slotPose(brick, out, outQuat, outNormal, around = 0, away = 1) {
     const { slot } = brick;
     const pose = brick.design ? halves.design : halves.development;
+    swept.setFromAxisAngle(_xAxis, around);
     slotPos
       .copy(slot.position)
-      .multiplyScalar(give)
+      .multiplyScalar(away * give)
       .addScaledVector(slot.normal, (brick.forward * HOVER.forward + (brick.lit ?? 0) * MARK.out) * SPHERE.radius)
+      .applyQuaternion(swept)
       .applyQuaternion(pose.quaternion)
       .add(pose.offset);
     out.copy(slotPos).applyQuaternion(ballQuat).add(STAGE.center);
-    outQuat.copy(ballQuat).multiply(pose.quaternion).multiply(slot.quaternion);
-    outNormal?.copy(slot.normal).applyQuaternion(pose.quaternion).applyQuaternion(ballQuat);
+    outQuat.copy(ballQuat).multiply(pose.quaternion).multiply(swept).multiply(slot.quaternion);
+    outNormal?.copy(slot.normal).applyQuaternion(swept).applyQuaternion(pose.quaternion).applyQuaternion(ballQuat);
   }
 
   /**
@@ -1047,6 +1110,7 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
     const wobble = Math.sin(rand[0] * 12.342) * rand[1];
     const distance = _v.copy(gate.position).sub(mouse).length() / REST.scale;
     const pushed = (1 - smooth(REST.reach[0], REST.reach[1], distance)) * (REST.push + REST.wobble * wobble);
+    // Every brick, the ones behind the face too (the user, 2026-12-11: "backside bricks… should also move")
     let displacement = pushed * mouseStrength * rest;
     // The ground's bounce follows it; the bottom course is held still
     brick.bounce[0] = lerpFPS(brick.bounce[0], displacement, REST.bounce, frames);
@@ -1071,15 +1135,15 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
   }
 
   /**
-   * Writes a brick's pose, size, taper and look (`tone`: its half's colour, design's 1,
-   * development's −1) into its shape's instances
+   * Writes a brick's pose, size (its half-size × `grown`: a brick sweeping in grows as it comes),
+   * bend and look (`tone`: its half's colour, design's 1, development's −1) into its shape's instances
    */
-  function write(brick, taper, tone, pushed, bright = 1) {
+  function write(brick, grown, bend, tone, pushed, bright = 1) {
     const mesh = meshes[brick.shape];
     if (!mesh) return;
-    _m.compose(position, quaternion, half);
+    _m.compose(position, quaternion, size.copy(half).multiplyScalar(Math.max(grown, 1e-4)));
     mesh.setMatrixAt(brick.index, _m);
-    mesh.geometry.attributes.aTaper.setX(brick.index, taper);
+    mesh.geometry.attributes.aBend.setX(brick.index, bend);
     mesh.geometry.attributes.aLook.setXYZW(brick.index, tone, pushed, brick.dim * bright, brick.bounce[1]);
   }
 
@@ -1088,7 +1152,7 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
    * the sphere is dragged, `drag` is how far the pointer has turned it since the last frame (`yaw`,
    * radians) and how far it tips it (`pitch`). `intro` is how far the intro has let the gate's
    * motion in (0–1; the plexus waits for all of it, as the igloo's does). `lit` says which ideas
-   * show (by index) — their bricks light up.
+   * show (by index) — their bricks light up. `split`: whether the halves hang the wider apart (HALVES.wide).
    */
   function update({
     progress: p,
@@ -1099,6 +1163,7 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
     drag = null,
     still,
     spread = 1,
+    split = true,
     intro = 1,
     lit = [],
     camera,
@@ -1106,6 +1171,7 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
     pixelRatio,
   }) {
     uniforms.uTime.value = time;
+    if (viewport) uniforms.resolution.value.copy(viewport);
     introIn = intro;
 
     // The pointer, eased after (and its strength easing in and out as it comes and goes)
@@ -1139,6 +1205,7 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
     // The halves: apart — turned to show their hollows, drifting — until they glide together (the
     // turn undone a little before they meet, so the teeth slide straight in)
     const apart = 1 - ease(smooth(STORY.close[0], STORY.close[1], p));
+    const wide = split ? 1 : 0;
     const turned = 1 - ease(smooth(STORY.close[0], STORY.close[1] - 0.05, p));
     for (const [name, side] of [
       ["design", -1],
@@ -1146,7 +1213,7 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
     ]) {
       const pose = halves[name];
       const drift = still ? 0 : HALVES.bob * Math.sin(time * 0.9 + side * 1.3);
-      pose.offset.set(side * HALVES.gap * spread * apart, drift * apart, 0);
+      pose.offset.set(side * (HALVES.gap + HALVES.wide * wide) * spread * apart, drift * apart, 0);
       pose.quaternion.setFromAxisAngle(_yAxis, side * HALVES.turn * turned);
     }
 
@@ -1165,7 +1232,8 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
       const { slot } = brick;
       const tint = brick.design ? 1 : -1;
       let tone = tint;
-      let taper = 0;
+      let bend = 0;
+      let grown = 1;
 
       // The sphere's hover, eased (the hovered half comes forward, the white's seams lit; the other dims)
       const hovered = hoverHalf && (hoverHalf === "design") === brick.design;
@@ -1180,17 +1248,17 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
       }
 
       const [start, end] = brick.flight;
-      if (p < start) {
+      if (brick.kind === "gate" && p < start) {
         // In the gate: the pointer's push, then its breath out — a wave down from the keystone
         const wave = brick.order * 0.025;
         const exhale = smooth(STORY.exhale[0] + wave, STORY.exhale[1] + wave, p);
         pushed = restPose(brick, frames, rest, exhale);
         tone = 0;
-        taper = brick.gate.taper;
-      } else if (p < end) {
+        bend = brick.gate.bend;
+      } else if (brick.kind === "gate" && p < end) {
         // Leaving the gate: on out the way it breathed, round and in to its place along the place's
         // outward line — a flip on the way that's undone by the time it lands — an arch's brick
-        // losing its taper, its seams' light giving way to its half's colour
+        // straightening, its seams' light giving way to its half's colour
         const t = ease((p - start) / (end - start));
         const d = restPose(brick, frames, 0, 1);
         from.copy(position);
@@ -1203,9 +1271,16 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
           .slerpQuaternions(fromQuat, toQuat, smooth(0.08, 0.85, t))
           .multiply(_q.setFromAxisAngle(brick.flipAxis, brick.flipBy * Math.sin(Math.PI * t)));
         half.lerpVectors(brick.gate.half, slot.half, smooth(0.15, 0.8, t));
-        taper = brick.gate.taper * (1 - smooth(0.1, 0.7, t));
+        bend = brick.gate.bend * (1 - smooth(0.1, 0.7, t));
         tone = tint * smooth(0.15, 0.6, t);
         pushed = d * (1 - smooth(0, 0.45, t));
+      } else if (brick.kind === "join" && p < end) {
+        // Completing its half: sweeping in round the half's axis and down to its place, growing
+        const t = p <= start ? 0 : ease((p - start) / (end - start));
+        slotPose(brick, position, quaternion, null, FLIGHT.sweep * (1 - t), 1 + FLIGHT.sweepOut * (1 - t) ** 2);
+        quaternion.multiply(_q.setFromAxisAngle(brick.flipAxis, brick.flipBy * 0.6 * Math.sin(Math.PI * t)));
+        half.copy(slot.half);
+        grown = smooth(0, 0.35, t);
       } else {
         // In its half — or, the halves locked, in the sphere; an idea's brick says where it is
         const marked = brick.point !== undefined;
@@ -1227,12 +1302,12 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
         bright += brick.lit * MARK.bright;
       }
 
-      write(brick, taper, tone, pushed, bright);
+      write(brick, grown, bend, tone, pushed, bright);
     }
     for (const mesh of meshes) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.geometry.attributes.aLook.needsUpdate = true;
-      mesh.geometry.attributes.aTaper.needsUpdate = true;
+      mesh.geometry.attributes.aBend.needsUpdate = true;
     }
 
     // The plexus, while the gate stands and the pointer is on it
@@ -1257,14 +1332,14 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
 
   /**
    * The gate's outline, for the intro to draw before the bricks come in: the edges (brickEdges) of
-   * every brick on its face where it stands — the arch's tapered — as the pairs of one
+   * every brick on its face where it stands — the arch's bent round it — as the pairs of one
    * LineSegments (the lines draw through the bricks, so the ones behind would double them) — null
    * until the bricks have loaded
    */
   function gateEdges() {
     if (!meshes.length) return null;
     const edges = meshes.map((mesh) => brickEdges(mesh.geometry));
-    const standing = bricks.filter((brick) => brick.gate.face);
+    const standing = gateBricks.filter((brick) => brick.gate.face);
     const positions = new Float32Array(standing.reduce((sum, brick) => sum + edges[brick.shape].count * 3, 0));
     let offset = 0;
     for (const brick of standing) {
@@ -1272,9 +1347,7 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
       _m.compose(gate.position, gate.quaternion, gate.half);
       const source = edges[brick.shape];
       for (let i = 0; i < source.count; i++, offset += 3) {
-        taperPoint(_v.fromBufferAttribute(source, i), gate.half, gate.taper)
-          .applyMatrix4(_m)
-          .toArray(positions, offset);
+        bendPoint(_v.fromBufferAttribute(source, i), gate.half, gate.bend).applyMatrix4(_m).toArray(positions, offset);
       }
     }
     const geometry = new BufferGeometry();
@@ -1310,6 +1383,12 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
     pickHalf,
     gateEdges,
     halfCentre,
+    /** igloo.inc's finish on the gate: its LUT — the land's (planet/igloo-land.js), once it's in */
+    setFinish(lut, size) {
+      uniforms.tLUT.value = lut;
+      uniforms.uLUTSize.value = size;
+      uniforms.uFinish.value = 1;
+    },
     dispose() {
       disposed = true;
       plexus.dispose();

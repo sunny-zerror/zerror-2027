@@ -1,11 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import Button from "@/components/ui/Button";
+import NightWorld from "@/components/ui/NightWorld";
 import { createGlitch, GLITCH_SCALE } from "@/lib/glitch";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { warmUp } from "@/lib/webgl/cover";
 
 /**
  * The sentence's four pictures, in reading order — each falls onto the footer letter that names it
@@ -58,9 +58,9 @@ function Tile({ index }) {
 /**
  * The closing call (Home chapter 06): one sentence with its four pictures inline — the sphere, the
  * pencil, the browser, the rocket — over the planet at night, and the page's one primary button. The
- * planet is live (src/lib/webgl/closing-world.js), the designer's render of it come to life — the
- * dark cratered land falling away into a hazy valley under a plain starfield, clear quartz glowing
- * blue at the bottom — fading in over that render (its still), which stands in without WebGL.
+ * planet is live (NightWorld): the hero's land and sky without its gate, solid blue crystals on the
+ * snow — made as the page loads, behind the hero's black curtain, so it's in long before anyone
+ * scrolls to it.
  *
  * It comes up after Clients as the page scrolls — no cut between them (the user, 2026-12-10: Home's
  * only cut is What we do → Clients).
@@ -79,29 +79,6 @@ export default function HomeClosing() {
   const sentenceRef = useRef(null);
   const fallingRefs = useRef([]);
   const glitchRefs = useRef([]);
-  const worldRef = useRef(null);
-
-  // The planet: made as the page loads — behind the hero's black curtain (cover.js), where its long
-  // frames stall nothing anyone sees, so it's live long before anyone scrolls to it; whatever's
-  // left when the curtain lifts, once the hero's intro is over, on frames where the page rests. With
-  // no curtain (the page opened further down) straight away, the same way (closing-world.js BUILD)
-  useEffect(() => {
-    let world = null;
-    let cancelled = false;
-    const make = () =>
-      import("@/lib/webgl/closing-world")
-        .then(({ createClosingWorld }) => {
-          if (cancelled) return undefined;
-          world = createClosingWorld(worldRef.current, { surface: sectionRef.current });
-          return world?.ready;
-        })
-        .catch((error) => console.warn("The closing call's world could not load:", error));
-    if (!warmUp(make)) make();
-    return () => {
-      cancelled = true;
-      world?.dispose();
-    };
-  }, []);
 
   useGSAP(
     () => {
@@ -251,20 +228,9 @@ export default function HomeClosing() {
       <section
         ref={sectionRef}
         aria-labelledby="closing-title"
-        className="relative isolate flex min-h-svh items-center overflow-hidden text-paper"
+        className="relative isolate flex min-h-svh items-center overflow-hidden bg-void text-paper"
       >
-        {/* Its still render on the night's black: what shows till the live planet's in */}
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-void">
-          <Image
-            src="/images/home/closing/planet.jpg"
-            alt=""
-            fill
-            sizes="100vw"
-            className="object-cover object-bottom"
-          />
-        </div>
-        {/* The live planet, over its still */}
-        <div ref={worldRef} aria-hidden="true" className="absolute inset-0 -z-10" />
+        <NightWorld rise className="-z-10" />
         <div ref={wordsRef} className="container flex flex-col items-center gap-stack py-section text-center">
           <h2 ref={sentenceRef} id="closing-title" className="text-h2 leading-tight md:text-h1" data-reveal="fade">
             Bring us an idea <Tile index={0} />

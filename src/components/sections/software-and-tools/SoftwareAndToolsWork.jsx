@@ -5,9 +5,22 @@ import { useRef } from "react";
 import { caseStudies } from "@/data/caseStudies";
 import { gsap, useGSAP } from "@/lib/gsap";
 
+// The 3D of the stack: how far away it's seen from (px), how far back a card leans as it rises,
+// and, for each card that lands on it, how much a card behind shrinks, tips back and darkens
+const PERSPECTIVE = 1200;
+const RISE = 28;
+const SINK_SCALE = 0.05;
+const SINK_TILT = 8;
+const SINK_SHADE = 0.12;
+
+const sink = (depth) => ({ scale: 1 - SINK_SCALE * depth, rotationX: -SINK_TILT * Math.min(depth, 1) });
+
 function CaseStudy({ study, number }) {
   return (
-    <article className="flex flex-col gap-stack border border-line p-grid md:w-[70vw] md:shrink-0">
+    <article
+      data-case-card
+      className="relative flex flex-col gap-stack overflow-hidden border border-line bg-paper p-grid md:h-full"
+    >
       {/* Number and title on the left, the summary on the right */}
       <div className="flex flex-col gap-grid md:flex-row md:items-start md:justify-between">
         <div className="flex items-start gap-4">
@@ -42,37 +55,71 @@ function CaseStudy({ study, number }) {
           ))}
         </dl>
       </div>
+
+      {/* Darkens the card as others land on it */}
+      <div data-case-shade aria-hidden="true" className="pointer-events-none absolute inset-0 bg-ink opacity-0" />
     </article>
   );
 }
 
 /**
- * Selected work: a white, full-screen section. From md up it holds the screen while scrolling
- * carries the row (the intro, then a bordered panel per case study) right to left; with reduced
- * motion the row scrolls sideways instead. On phones everything stacks.
+ * Selected work: a white section. From md up the intro holds on the left while the case studies
+ * stack on the right — each card is held under the header, the next rises out of the depth (leaning
+ * back, standing up as it lands) and the ones beneath shrink, tip back and darken, their top edges
+ * left showing. With reduced motion the cards still stack, without the 3D. On phones they're a column.
  */
 export default function SoftwareAndToolsWork() {
   const sectionRef = useRef(null);
-  const trackRef = useRef(null);
+  const listRef = useRef(null);
 
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
       mm.add("(min-width: 48rem) and (prefers-reduced-motion: no-preference)", () => {
-        const track = trackRef.current;
-        const distance = () => track.scrollWidth - window.innerWidth;
+        const list = listRef.current;
+        const slots = gsap.utils.toArray("[data-case]", list);
+        const cards = slots.map((slot) => slot.querySelector("[data-case-card]"));
+        const shades = slots.map((slot) => slot.querySelector("[data-case-shade]"));
 
-        gsap.to(track, {
-          x: () => -distance(),
-          ease: "none",
-          scrollTrigger: {
-            trigger: sectionRef.current,
-            start: "top top",
-            end: () => `+=${distance()}`,
-            pin: true,
-            scrub: true,
-            invalidateOnRefresh: true,
-          },
+        // The slots stick, so they're measured from the list: a card and the scroll held after it
+        const step = () => slots[0].offsetHeight + parseFloat(getComputedStyle(list).rowGap);
+        const heldAt = (slot) => parseFloat(getComputedStyle(slot).top);
+
+        gsap.set(cards, { transformOrigin: "50% 0%", transformPerspective: PERSPECTIVE });
+
+        slots.forEach((slot, k) => {
+          if (k === 0) return;
+
+          // From the card's top entering the screen to its landing under the header
+          const arrival = gsap.timeline({
+            defaults: { ease: "none" },
+            scrollTrigger: {
+              trigger: list,
+              start: () => `top+=${k * step()} bottom`,
+              end: () => `top+=${k * step()} top+=${heldAt(slot)}`,
+              scrub: true,
+              invalidateOnRefresh: true,
+            },
+          });
+
+          arrival.fromTo(
+            cards[k],
+            { rotationX: RISE, transformOrigin: "50% 100%" },
+            { rotationX: 0, transformOrigin: "50% 100%" },
+            0,
+          );
+          for (let i = 0; i < k; i++) {
+            const depth = k - i;
+            arrival.fromTo(cards[i], sink(depth - 1), { ...sink(depth), immediateRender: false }, 0);
+            arrival.fromTo(
+              shades[i],
+              { opacity: SINK_SHADE * (depth - 1) },
+              { opacity: SINK_SHADE * depth, immediateRender: false },
+              0,
+            );
+          }
+          // Once landed it pivots from its top like the rest, ready to sink in turn
+          arrival.set(cards[k], { transformOrigin: "50% 0%" });
         });
       });
     },
@@ -80,26 +127,31 @@ export default function SoftwareAndToolsWork() {
   );
 
   return (
-    <section ref={sectionRef} className="bg-paper py-section text-ink md:h-svh md:py-header">
-      <div className="md:h-full md:motion-safe:overflow-hidden md:motion-reduce:overflow-x-auto">
-        <div ref={trackRef} className="flex flex-col gap-stack md:h-full md:w-max md:flex-row md:gap-0 md:pr-gutter">
-          {/* Intro: the heading up top, the line about it down at the bottom */}
-          <div className="flex flex-col gap-grid padding md:w-[30vw] md:shrink-0 md:justify-between">
-            <h2 className="h4 w-min secondary-font" data-heading-effect>
-              Selected work
-            </h2>
-            <p className="flex max-w-xs gap-4 text-caption text-muted">
-              <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 bg-brand" />
-              Off-the-shelf tools are fine, until your business stops being off-the-shelf.
-            </p>
-          </div>
-
-          <div className="mx-gutter flex flex-col gap-grid md:mx-0 md:flex-row">
-            {caseStudies.map((study, index) => (
-              <CaseStudy key={study.title} study={study} number={index + 1} />
-            ))}
-          </div>
+    <section ref={sectionRef} className="bg-paper py-section text-ink">
+      <div className="flex flex-col gap-stack md:flex-row md:gap-0 md:pr-gutter">
+        {/* Intro: the heading up top, the line about it down at the bottom */}
+        <div className="flex flex-col gap-grid padding md:sticky md:top-header md:h-case md:w-[30vw] md:shrink-0 md:justify-between md:self-start">
+          <h2 className="h4 w-min secondary-font" data-heading-effect>
+            Selected work
+          </h2>
+          <p className="flex max-w-xs gap-4 text-caption text-muted">
+            <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 bg-brand" />
+            Off-the-shelf tools are fine, until your business stops being off-the-shelf.
+          </p>
         </div>
+
+        <ol ref={listRef} className="mx-gutter flex flex-col gap-grid md:mx-0 md:flex-1 md:gap-case-hold">
+          {caseStudies.map((study, index) => (
+            <li
+              key={study.title}
+              data-case
+              className="md:sticky md:h-case"
+              style={{ top: `calc(var(--spacing-header) + ${index} * var(--spacing-case-peek))` }}
+            >
+              <CaseStudy study={study} number={index + 1} />
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );

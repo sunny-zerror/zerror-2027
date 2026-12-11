@@ -108,16 +108,16 @@
   /* The vacant space between two sections on Home and About, where the ice cut plays — the older one
      scrolling off above it, its foot frosted away, the next coming up below it (src/lib/ice-cut.js,
      components/ui/IceCut.jsx) → h-cut-gap, mt-cut-gap */
-  --spacing-cut-gap: 40svh;
+  --spacing-cut-gap: 50svh;
   /* The Home hero and Why Zerror, one pinned scroll: the screen plus the story's (storyboard: about
-     400vh, 250vh on phones) and its hold while the halves' paragraphs come in, a pair a scroll (40% more
-     of it, src/lib/hero-story.js HOLD) → h-hero-story; how wide a paragraph's column is beside its half
-     (HeroIdeas, brick-world.js APART) → w-idea-column; the sphere's size on screen at the end of it, its halves'
+     400vh, 250vh on phones) and its hold while the halves hang apart, the third caption under them (40%
+     more of it, src/lib/hero-story.js HOLD) → h-hero-story; how wide a half's key points' column is beside
+     it (HeroIdeas, brick-world.js APART) → w-idea-column; the sphere's size on screen at the end of it, its halves'
      buttons → size-sphere; its centre, a little above the screen's middle so the statement fits under
      it (brick-world.js: SPHERE_LIFT) → top-sphere-top; and where a half's card sits beside it →
      left-sphere-side, right-sphere-side */
   --spacing-hero-story: 450svh;
-  --spacing-idea-column: 20rem;
+  --spacing-idea-column: 9rem;
   --spacing-sphere: min(52svh, 64vw);
   --spacing-sphere-top: calc(50% - min(4.5svh, 5.6vw));
   --spacing-sphere-side: calc(50% + min(26svh, 32vw) + 1rem);
@@ -127,9 +127,8 @@
      and as long as the clone's (0.3 and 0.065 of its units, by a shape 0.474 across) → left-(…),
      w-service-arrow; and the names at the foot (its LinkTexts and VisitButton, its mobile layout
      on phones, its laptop one from md): how high their middle sits → bottom-ticker, the frame round
-     the current one → w-ticker-frame h-ticker-frame-height, one name to the next
-     (--spacing-ticker-step), and where they fade — all there within --spacing-ticker-fade of the
-     middle, gone by --spacing-ticker-fade-out. The room held on screen while the scroll goes
+     the current one — at least min-w-ticker-frame, h-ticker-frame-height, the room it leaves either
+     side of the name → px-ticker-pad, and the gap to the names beside it → gap-x-ticker-gap (the user, 2026-12-11). The room held on screen while the scroll goes
      through the services — a screen of it for each of src/data/homeServices.js's four → h-what-we-do */
   --spacing-what-we-do: 400svh;
   --spacing-service-shape: min(45.8vw, 60svh);
@@ -138,9 +137,8 @@
   --spacing-ticker: 7.5rem;
   --spacing-ticker-frame: 10.7rem;
   --spacing-ticker-frame-height: 3.43rem;
-  --spacing-ticker-step: 10.7rem;
-  --spacing-ticker-fade: 3.57rem;
-  --spacing-ticker-fade-out: 11.43rem;
+  --spacing-ticker-pad: 1.5rem;
+  --spacing-ticker-gap: 1.5rem;
   /* The same 3 problems (eCommerce): the screen held while the three pictures play, a screen of
      scroll for each → h-problems */
   --spacing-problems: 400svh;
@@ -155,14 +153,18 @@
   --spacing-walk: 890svh;
   /* How a month runs on phones: the phone's card, held under the header as the steps scroll up under it → h-phone-card */
   --spacing-phone-card: 45svh;
-  /* A new foundation (eCommerce): the cart lands on its platform in this much of the screen, the
-     client logos showing under it → min-h-foundation */
-  --spacing-foundation: 72svh;
   /* Selected work (WebsitesWork): a card's width → w-work-card; and the room kept under the cards
      for the front project's name, place and figures, set in it out of the flow → h-work-info —
      enough for a two-line name over the place and figures (phones), or beside them */
   --spacing-work-card: 16rem;
   --spacing-work-info: 13rem;
+  /* Selected work on software-and-tools (SoftwareAndToolsWork): from md up its case studies stack under
+     the header, each a little lower than the one before so the top edges of those behind it show →
+     case-peek; a card this tall → h-case; and this much scroll between one card landing and the next
+     rising → gap-case-hold */
+  --spacing-case: calc(100svh - var(--spacing-header) * 2);
+  --spacing-case-peek: 0.75rem;
+  --spacing-case-hold: 30svh;
   /* The Work page (/work): a card's width on the grid (its covers are 3:4) and the room between
      cards (src/lib/webgl/work-grid.js reads both); and in the list, the cover beside the pointer → w-work-peek */
   --spacing-work-tile: 11.05rem;
@@ -199,10 +201,12 @@
   --container-demo-phone: 24rem; /* …and its phone screen below md → max-w-demo-phone */
   --container-demo-wide: 72rem; /* Zcom's dashboard in its window (eCommerce, One place) → max-w-demo-wide */
   --blur-poster: 0.125rem; /* …the picture there, just out of focus under its play button → backdrop-blur-poster */
+  --blur-glow: 1.25rem; /* words glowing out of focus behind Home's client grid → blur-glow */
   /* Why brands choose Zcom: the comparison table never narrower than this — on phones it scrolls sideways → min-w-compare */
   --container-compare: 40rem;
   /* How it usually runs (Websites): the week planner never narrower than this — on phones it scrolls sideways → min-w-timeline */
   --container-timeline: 56rem;
+  --container-contact: 36rem; /* the contact page's centred question, form and calendar → max-w-contact */
 
   /* The phone in How a month runs: an iPhone's screen (393 × 852 points) → aspect-phone, its
      corners → rounded-phone-screen, and the bezel's round it → rounded-phone */
@@ -233,11 +237,9 @@
     --spacing-ticker: 4.0625rem;
     --spacing-ticker-frame: 11.25rem;
     --spacing-ticker-frame-height: 3.6rem;
-    --spacing-ticker-step: 10.9375rem;
-    --spacing-ticker-fade: 4.375rem;
-    --spacing-ticker-fade-out: 13.125rem;
+    --spacing-ticker-pad: 2.25rem;
+    --spacing-ticker-gap: 2.5rem;
     --spacing-walk: 1100svh;
-    --spacing-foundation: 88svh;
     --spacing-work-card: 21rem;
     --spacing-work-info: 5rem;
     --spacing-work-tile: 12.35rem;
@@ -784,7 +786,6 @@
     [data-heading-effect],
     [data-img-effect],
     [data-reveal],
-    [data-stage-intro],
     [data-deck-rise],
     [data-deck-fade]
   ):not([data-animated]) {

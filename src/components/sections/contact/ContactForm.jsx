@@ -142,7 +142,7 @@ export default function ContactForm({ lead }) {
 
   if (status === "sent") {
     return (
-      <div role="status" className="flex flex-col items-start gap-4">
+      <div role="status" className="flex flex-col items-center gap-4 text-center">
         <h2 className="h5">Thank you. It’s with us.</h2>
         <p className="max-w-md text-body text-paper/75">
           We read every message ourselves and will be in touch soon. Until then, have a look at our work.
@@ -156,7 +156,7 @@ export default function ContactForm({ lead }) {
 
   return (
     <form ref={formRef} onSubmit={send} noValidate className="flex grow flex-col">
-      {/* The switch between the paths (ContactPaths), then where you are: the step, and three bars */}
+      {/* Back to the question (ContactPaths), then where you are: the step, and three bars */}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
         {lead}
         <div className="flex items-center gap-3">
@@ -311,7 +311,7 @@ export default function ContactForm({ lead }) {
         )}
         {step > 1 && (
           <button type="button" onClick={back} className="text-cta text-paper/70 transition-colors hover:text-paper">
-            Back
+            Previous
           </button>
         )}
         <Button type="submit" disabled={status === "sending"}>

@@ -1,11 +1,12 @@
-import StageHeading from "@/components/ui/StageHeading";
+import ExpertiseHero from "@/components/ui/ExpertiseHero";
 
+/** The megaphone in Home's What we do room, the client logos at its foot (ExpertiseHero) — the lines from zerrorstudios.com/expertise/branding-marketing-and-seo */
 export default function BrandingMarketingAndSeoHero() {
   return (
-    // See-through: the megaphone and its moving background are the page's stage behind (ParticleStage)
-    <section data-shape="center" className="relative min-h-svh">
-      {/* Plays first, then leaves the hero to the megaphone (the line from zerrorstudios.com/expertise/branding-marketing-and-seo) */}
-      <StageHeading name="Branding, marketing and SEO" lines={["Be found.", "Be remembered."]} />
-    </section>
+    <ExpertiseHero
+      name="Branding, marketing and SEO"
+      title={["Be found.", "Be remembered."]}
+      intro="A brilliant website nobody finds is a well-kept secret. We make sure yours isn't."
+    />
   );
 }

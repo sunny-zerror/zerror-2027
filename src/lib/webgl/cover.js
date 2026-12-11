@@ -4,8 +4,8 @@
  * (particle-volume.js): there's nothing of it to see, and the GPU is better spent on what covers it.
  *
  * And whether the backdrop is drawing at all, or something else on screen mustn't stall (the hero's
- * intro playing: holdQuiet): Home's closing call makes its world only while neither is so
- * (closing-world.js), so the long frames of the making never stall something moving on screen.
+ * intro playing: holdQuiet): the pages' calls make their world only while neither is so
+ * (night-world.js), so the long frames of the making never stall something moving on screen.
  *
  * And the page's curtain: Home's hero loads behind a black cover, so while it's down nothing anyone
  * sees moves — the moment for the page's other worlds to do what stalls a frame (compile their

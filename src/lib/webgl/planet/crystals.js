@@ -3,14 +3,10 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
-  CustomBlending,
-  DoubleSide,
   Euler,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
-  OneFactor,
-  OneMinusSrcAlphaFactor,
   PMREMGenerator,
   PointLight,
   Scene,
@@ -18,8 +14,8 @@ import {
   SphereGeometry,
   Vector3,
 } from "three";
-import { glslFogBody } from "@/lib/webgl/planet/fog";
 import { seededRandom } from "@/lib/webgl/noise";
+import { LIGHTS } from "@/lib/webgl/planet/night";
 
 /*
  * The quartz at the gate's feet (portal13.py, quartz()): three clusters of six-sided crystals with
@@ -29,7 +25,8 @@ import { seededRandom } from "@/lib/webgl/noise";
  *
  * The Home hero's are polished (`glass`): the brand's blue, clear-coated and reflective — the
  * night sky's lights in their facets (createCrystalEnvironment) and the moon glinting off them —
- * and still lit from inside near the ground.
+ * and still lit from inside near the ground. The night world's (the pages' calls and the contact
+ * page) are `solid`: the brand's blue as cut stone, opaque, every facet polished.
  */
 
 /** Clusters: where (x, z in front of the gate), how big, how many crystals — the hero script's three */
@@ -49,10 +46,17 @@ function crystalGeometry(random, clusters, ground, spread = 1) {
   const positions = [];
   const heights = [];
   const seeds = [];
+  // Each corner's place in its triangle, and which of the triangle's edges are the crystal's own
+  // (solid crystals light them: createSolidMaterial)
+  const corners = [];
+  const edges = [];
+  // Each crystal's cluster, as a number 0–1 of its own (the solid ones' shine keeps time by it) —
+  // worked out from the cluster's place in the list, so the crystals' random shapes stay as they were
+  const groups = [];
   const _a = new Vector3();
   const tilt = new Euler();
 
-  const crystal = (base, height, radius) => {
+  const crystal = (base, height, radius, group) => {
     tilt.set((random() - 0.5) * 0.9, random() * 6, (random() - 0.5) * 0.9);
     const turn = random();
     const tip = radius * (1.4 + random() * 0.5);
@@ -67,43 +71,70 @@ function crystalGeometry(random, clusters, ground, spread = 1) {
       top.push(point(Math.cos(a) * radius * s, height - tip, Math.sin(a) * radius * s));
     }
     const apex = point((random() - 0.5) * 0.24 * radius, height, (random() - 0.5) * 0.24 * radius);
-    const push = (p, h) => {
-      positions.push(...p);
-      heights.push(h);
-      seeds.push(seed);
+    // A triangle: its corners, each with its height up the crystal, and whether each edge (the one
+    // across from each corner) is one of the crystal's — not a side's diagonal, nor its foot
+    const triangle = (points, own) => {
+      points.forEach(([p, h], i) => {
+        positions.push(...p);
+        heights.push(h);
+        seeds.push(seed);
+        groups.push(group);
+        corners.push(i === 0 ? 1 : 0, i === 1 ? 1 : 0, i === 2 ? 1 : 0);
+        edges.push(...own);
+      });
     };
     const hTop = (height - tip) / height;
     for (let k = 0; k < 6; k++) {
       const n = (k + 1) % 6;
-      // The side, then the facet up to the point (wound to face out)
-      push(ring[k], 0);
-      push(top[k], hTop);
-      push(ring[n], 0);
-      push(ring[n], 0);
-      push(top[k], hTop);
-      push(top[n], hTop);
-      push(top[k], hTop);
-      push(apex, 1);
-      push(top[n], hTop);
+      // The side — its edge up the crystal, then its shoulder and its other edge — then the facet
+      // up to the point (wound to face out)
+      triangle(
+        [
+          [ring[k], 0],
+          [top[k], hTop],
+          [ring[n], 0],
+        ],
+        [0, 0, 1],
+      );
+      triangle(
+        [
+          [ring[n], 0],
+          [top[k], hTop],
+          [top[n], hTop],
+        ],
+        [1, 1, 0],
+      );
+      triangle(
+        [
+          [top[k], hTop],
+          [apex, 1],
+          [top[n], hTop],
+        ],
+        [1, 1, 1],
+      );
     }
   };
 
-  for (const cluster of clusters) {
+  clusters.forEach((cluster, index) => {
     const floor = ground(cluster.x, -cluster.z);
+    const group = (Math.sin((index + 1) * 12.9898) * 43758.5453) % 1;
     for (let j = 0; j < cluster.count; j++) {
       const height = (j === 0 ? 0.55 : 0.18 + random() * 0.24) * cluster.size;
       const radius = height * (0.13 + random() * 0.05);
       const jitter = [(random() - 0.5) * 0.24 * spread, (random() - 0.5) * 0.24 * spread];
       const [dx, dz] = j === 0 && cluster.lead ? cluster.lead : jitter;
       const base = new Vector3(cluster.x + dx, floor, cluster.z + dz);
-      crystal(base, height, radius);
+      crystal(base, height, radius, Math.abs(group));
     }
-  }
+  });
 
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
   geometry.setAttribute("aHeight", new BufferAttribute(new Float32Array(heights), 1));
   geometry.setAttribute("aSeed", new BufferAttribute(new Float32Array(seeds), 1));
+  geometry.setAttribute("aCluster", new BufferAttribute(new Float32Array(groups), 1));
+  geometry.setAttribute("aCorner", new BufferAttribute(new Float32Array(corners), 3));
+  geometry.setAttribute("aEdges", new BufferAttribute(new Float32Array(edges), 3));
   return geometry;
 }
 
@@ -155,17 +186,24 @@ export function createCrystalEnvironment(renderer) {
 const GLASS = { metalness: 0.3, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, reflect: 2.4, glow: 0.9 };
 
 /**
- * Polished crystals (MeshPhysicalMaterial): `color` (sRGB 0–1), the night in their facets
- * (`envMap`), the moon's glint — each facet flat, its normal worked out once on the CPU (a sliver
- * of a facet gets an upright one rather than none: a NaN would spread through the bloom) — and
- * their inner light, strongest at the foot (aHeight)
+ * Each facet flat: its normal worked out once on the CPU (a sliver of a facet gets an upright one
+ * rather than none: a NaN would spread through the bloom)
  */
-function createGlassMaterial(geometry, { color, envMap, fog }, uniforms) {
+function flatNormals(geometry) {
   geometry.computeVertexNormals();
   const normal = geometry.attributes.normal;
   for (let i = 0; i < normal.count; i++) {
     if (Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) < 1e-6) normal.setXYZ(i, 0, 1, 0);
   }
+}
+
+/**
+ * Polished crystals (MeshPhysicalMaterial): `color` (sRGB 0–1), the night in their facets
+ * (`envMap`), the moon's glint — each facet flat (flatNormals) — and their inner light, strongest
+ * at the foot (aHeight)
+ */
+function createGlassMaterial(geometry, { color, envMap }, uniforms) {
+  flatNormals(geometry);
   const tint = new Color().setRGB(...color, "srgb");
   const material = new MeshPhysicalMaterial({
     color: tint,
@@ -193,27 +231,173 @@ function createGlassMaterial(geometry, { color, envMap, fog }, uniforms) {
         totalEmissiveRadiance *= 0.25 + 1.6 * pow(max(1.0 - vCrystalHeight, 0.0), 2.0);`,
       )
       .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a *= uWorld;");
-    if (!fog) return;
-    // In the night's fog (planet/fog.js: the hero land's)
-    Object.assign(shader.uniforms, fog);
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vFogAt;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFogAt = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec3 vFogAt;\n${glslFogBody}`)
-      .replace(
-        "#include <dithering_fragment>",
-        "#include <dithering_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uFogLight * fogGlow(vFogAt), fogThrough(vFogAt, 1.0));",
-      );
   };
   return material;
 }
 
 /**
+ * A solid crystal's look (the night world's — the user, 2026-12-11: "not translucent… solid, hard
+ * and shiny", "glassy… shiny… every 5 to 8 seconds", "the color should match my brand blue"). Each
+ * facet is a shade of the brand's blue as it reaches the screen — worked out as it's to be shown,
+ * and drawn so the finish leaves it be (alpha over 1: planet/post.js; AgX turns any blue light
+ * cyan-ish, and can't make the brand's from any amount of it): the
+ * blue itself where the night's light meets it, deeper where a facet turns away, a lighter blue of
+ * the same hue (`pale`: that far towards white) where the light or the night's glow it mirrors
+ * catches it. Its `lit`: a base, the fill from behind the eye, the moon behind it (planet/night.js's
+ * LIGHTS), a little more or less for each facet (`facets`), and the brightness of the night it
+ * mirrors (`mirror` times; `reflect` of it face on, all of it at a graze). Its edges, polished bevels
+ * (`bevel`), and its rim where its facets turn away (`rim`) take the lighter blue. Over that, glass:
+ * the moon and the fill glint on the facets that catch them (`glint`: [moon, fill]; `sharp`), and now
+ * and then a shine — a band of light sweeping up through a cluster (`shine`: every `every` s, each
+ * cluster at its own pace in that range, out of step with the rest, taking `sweep` s, `width` of a
+ * crystal's height wide)
+ */
+const SOLID = {
+  lit: { base: 0.7, fill: 0.5, moon: 0.4 },
+  facets: 0.4,
+  mirror: 6,
+  reflect: 0.4,
+  pale: 0.3,
+  glint: [24, 10],
+  sharp: 360,
+  bevel: 0.6,
+  rim: 0.6,
+  shine: { every: [5, 8], sweep: 0.9, width: 0.06, strength: 4 },
+};
+
+/**
+ * Solid crystals: cut stone of `color` (sRGB 0–1), opaque, each facet flat (flatNormals) and
+ * polished — the night in it worked out in the shader (createCrystalEnvironment's: black overhead, a
+ * deep blue glow round the horizon, the Milky Way's pale band, the moon — and the moonlit snow below
+ * the horizon), so there's no environment to make, nor any light to add, before it can be drawn
+ */
+function createSolidMaterial(geometry, { color }, uniforms) {
+  flatNormals(geometry);
+  const light = ({ color: rgb, intensity }) => new Vector3(...rgb).multiplyScalar(intensity);
+  Object.assign(uniforms, {
+    uColor: { value: new Color().setRGB(...color, "srgb") },
+    uPale: { value: new Color().setRGB(...color.map((c) => c + (1 - c) * SOLID.pale), "srgb") },
+    uFill: {
+      value: new Vector3(...LIGHTS.skyFill.from).sub(new Vector3(...LIGHTS.skyFill.to)).normalize(),
+    },
+    uMoonLight: { value: light(LIGHTS.moon) },
+    uFillLight: { value: light(LIGHTS.skyFill) },
+    // The shine sweeping through them now and then — off for a still frame (reduced motion)
+    uShine: { value: 1 },
+  });
+  return new ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+      attribute float aHeight;
+      attribute float aSeed;
+      attribute vec3 aCorner;
+      attribute vec3 aEdges;
+      attribute float aCluster;
+      varying vec3 vWorld;
+      varying vec3 vNormal;
+      varying float vHeight;
+      varying float vSeed;
+      varying vec3 vCorner;
+      varying vec3 vEdges;
+      varying float vCluster;
+      void main() {
+        vCluster = aCluster;
+        vec4 world = modelMatrix * vec4(position, 1.0);
+        vWorld = world.xyz;
+        vNormal = mat3(modelMatrix) * normal;
+        vHeight = aHeight;
+        vSeed = aSeed;
+        vCorner = aCorner;
+        vEdges = aEdges;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uWorld;
+      uniform vec3 uMoon;
+      uniform vec3 uColor;
+      uniform vec3 uPale;
+      uniform vec3 uFill;
+      uniform vec3 uMoonLight;
+      uniform vec3 uFillLight;
+      uniform float uTime;
+      uniform float uShine;
+      varying vec3 vWorld;
+      varying vec3 vNormal;
+      varying float vHeight;
+      varying float vSeed;
+      varying vec3 vCorner;
+      varying vec3 vEdges;
+      varying float vCluster;
+
+      // The night a facet mirrors: above the horizon, a deep blue glow low down, black overhead, the
+      // Milky Way's pale band; below it, the moonlit snow — the line between them sharp in the polish
+      vec3 night(vec3 dir) {
+        float band = dot(dir, normalize(vec3(0.62, -0.5, 0.6)));
+        vec3 sky = vec3(0.0, 0.015, 0.11) * exp(-max(dir.y, 0.0) * 4.0) * 2.5
+          + vec3(0.25, 0.3, 0.55) * exp(-band * band * 30.0) * 0.5;
+        vec3 color = mix(sky, vec3(0.05, 0.055, 0.075), smoothstep(0.02, -0.06, dir.y));
+        return color + vec3(6.0, 6.6, 8.0) * smoothstep(0.9985, 0.9993, dot(dir, uMoon));
+      }
+
+      void main() {
+        vec3 normal = normalize(vNormal);
+        vec3 view = normalize(cameraPosition - vWorld);
+        float facing = dot(normal, view);
+        // A facet's far side, seen past an edge: lit as its near side
+        if (facing < 0.0) {
+          normal = -normal;
+          facing = -facing;
+        }
+        float facet = fract(sin(dot(floor(normal * 7.0) + vSeed * 13.0, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+
+        // Its shade on the screen: the brand's blue, deeper or lighter facet by facet as the night's
+        // light and what it mirrors meet it (pow() of a hair below zero is NaN, which the bloom spreads)
+        vec3 mirrored = reflect(-view, normal);
+        float graze = pow(clamp(1.0 - facing, 0.0, 1.0), 5.0);
+        float lit = ${SOLID.lit.base.toFixed(2)}
+          + ${SOLID.lit.fill.toFixed(2)} * max(dot(normal, uFill), 0.0)
+          + ${SOLID.lit.moon.toFixed(2)} * max(dot(normal, uMoon), 0.0)
+          + ${SOLID.facets.toFixed(2)} * (facet - 0.5)
+          + dot(night(mirrored), vec3(0.2126, 0.7152, 0.0722)) * mix(${SOLID.reflect.toFixed(2)}, 1.0, graze) * ${SOLID.mirror.toFixed(1)};
+        vec3 display = mix(uColor * clamp(lit, 0.0, 1.0), uPale, clamp(lit - 1.0, 0.0, 1.0));
+
+        // Its edges, polished bevels catching the light: a line along each of the crystal's own edges
+        // (the triangle's corner weights, those across from the rest pushed away), a pixel or so wide
+        // — gone where a triangle is too small on the screen for one (a far crystal) — and its rim
+        // where its facets turn away: the lighter blue
+        vec3 toEdge = vCorner + (1.0 - vEdges) * 2.0;
+        float nearest = min(min(toEdge.x, toEdge.y), toEdge.z);
+        float pixel = fwidth(nearest);
+        float bevel = (1.0 - smoothstep(0.0, pixel * 1.25, nearest)) * (1.0 - smoothstep(0.04, 0.12, pixel));
+        float rim = pow(clamp(1.0 - facing, 0.0, 1.0), 3.0);
+        display = mix(display, uPale, clamp(bevel * ${SOLID.bevel.toFixed(2)} + rim * ${SOLID.rim.toFixed(2)}, 0.0, 1.0));
+        vec3 color = display;
+
+        // Glass over it: the moon and the fill glinting on the facets that catch them
+        color += uMoonLight * pow(max(dot(mirrored, uMoon), 0.0), ${SOLID.sharp.toFixed(1)}) * ${SOLID.glint[0].toFixed(1)};
+        color += uFillLight * pow(max(dot(mirrored, uFill), 0.0), ${SOLID.sharp.toFixed(1)}) * ${SOLID.glint[1].toFixed(1)};
+
+        // The shine: now and then a band of light sweeps up through the cluster, from below its foot
+        // to past its point — each cluster at its own pace, out of step with the others
+        float period = mix(${SOLID.shine.every[0].toFixed(1)}, ${SOLID.shine.every[1].toFixed(1)}, vCluster);
+        float since = mod(uTime + vCluster * 37.0, period);
+        float front = since / ${SOLID.shine.sweep.toFixed(2)} * 1.6 - 0.3;
+        float across = (vHeight + 0.15 * (facet - 0.5) - front) / ${SOLID.shine.width.toFixed(2)};
+        float shine = exp(-across * across) * step(since, ${SOLID.shine.sweep.toFixed(2)}) * uShine;
+        color += vec3(0.75, 0.88, 1.0) * shine * (0.5 + 0.5 * facet) * ${SOLID.shine.strength.toFixed(1)};
+
+        // As it's to be shown: past the finish (post.js), but for the bloom round its glints
+        gl_FragColor = vec4(min(color, vec3(24.0)), 2.0 * uWorld);
+      }
+    `,
+  });
+}
+
+/**
  * The crystals and their lights. `ground(x, y)` (y is −z) puts each cluster on the land; `glass`
- * ({ color, envMap, fog? } — fog: planet/fog.js's uniforms) polishes them (the Home hero's); `clear` makes them the script's clear quartz
- * (Home's closing call); `spread` scatters each cluster's crystals that many times wider (the script's
- * Join us land: 2.2)
+ * ({ color, envMap }) polishes them (the Home hero's); `solid` ({ color }) makes them cut stone
+ * (the night world's); `spread` scatters each cluster's crystals that many times wider
  */
 export function createCrystals({
   ground,
@@ -222,7 +406,7 @@ export function createCrystals({
   light = {},
   seed = 9,
   glass = null,
-  clear = false,
+  solid = null,
   spread = 1,
 }) {
   const random = seededRandom(seed);
@@ -232,7 +416,11 @@ export function createCrystals({
     uMoon: { value: moon.clone().normalize() },
     uTime: { value: 0 },
   };
-  const material = glass ? createGlassMaterial(geometry, glass, uniforms) : createQuartzMaterial(uniforms, clear);
+  const material = solid
+    ? createSolidMaterial(geometry, solid, uniforms)
+    : glass
+      ? createGlassMaterial(geometry, glass, uniforms)
+      : createQuartzMaterial(uniforms);
   const mesh = new Mesh(geometry, material);
 
   // Each cluster's light, low inside it
@@ -257,24 +445,11 @@ export function createCrystals({
   };
 }
 
-/**
- * The quartz: deep blue glass, each facet flat, lit from inside near the ground, the moon glinting —
- * or `clear`, as the script's is (transmission, a blue absorption, the light inside): the land seen
- * through each face, its edges catching the light, the blue rising from its foot (premultiplied, so
- * what's behind shows dimmed by its body)
- */
-function createQuartzMaterial(uniforms, clear = false) {
+/** The quartz: deep blue glass, each facet flat, lit from inside near the ground, the moon glinting */
+function createQuartzMaterial(uniforms) {
   return new ShaderMaterial({
     uniforms,
     transparent: true,
-    ...(clear && {
-      defines: { CLEAR: "" },
-      side: DoubleSide,
-      depthWrite: false,
-      blending: CustomBlending,
-      blendSrc: OneFactor,
-      blendDst: OneMinusSrcAlphaFactor,
-    }),
     vertexShader: /* glsl */ `
       attribute float aHeight;
       attribute float aSeed;
@@ -312,22 +487,11 @@ function createQuartzMaterial(uniforms, clear = false) {
         vec3 deep = vec3(0.002, 0.008, 0.06);
         vec3 glow = vec3(0.04, 0.16, 1.0);
         float twinkle = 0.6 + 0.4 * sin(uTime * 1.3 + vSeed * 40.0);
-        #ifdef CLEAR
-          // See-through at the face, denser towards its edges and its glowing foot; the light inside
-          // rising to its point, where the facets gather it
-          float body = 0.2 + 0.5 * fresnel + 0.25 * inner;
-          float tip = smoothstep(0.72, 1.0, vHeight);
-          vec3 color = glow * (0.01 + 0.18 * inner + 0.16 * tip) * (0.4 + 0.6 * facet)
-            + vec3(0.25, 0.4, 0.9) * fresnel * 0.12
-            + vec3(0.8, 0.9, 1.0) * glint * 2.0 * twinkle;
-          gl_FragColor = vec4(min(color, vec3(24.0)) * uWorld, clamp(body, 0.0, 1.0) * uWorld);
-        #else
-          vec3 color = deep
-            + glow * (0.08 + 1.1 * inner) * (0.35 + 0.65 * facet)
-            + vec3(0.2, 0.4, 1.0) * fresnel * 0.55
-            + vec3(0.8, 0.9, 1.0) * glint * 3.0 * twinkle;
-          gl_FragColor = vec4(min(color, vec3(24.0)), uWorld);
-        #endif
+        vec3 color = deep
+          + glow * (0.08 + 1.1 * inner) * (0.35 + 0.65 * facet)
+          + vec3(0.2, 0.4, 1.0) * fresnel * 0.55
+          + vec3(0.8, 0.9, 1.0) * glint * 3.0 * twinkle;
+        gl_FragColor = vec4(min(color, vec3(24.0)), uWorld);
       }
     `,
   });

@@ -1,28 +1,28 @@
 "use client";
 
-import { RiArrowRightLine } from "@remixicon/react";
+import { RiArrowLeftLine, RiArrowRightLine } from "@remixicon/react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
 import ContactCall from "@/components/sections/contact/ContactCall";
 import ContactForm from "@/components/sections/contact/ContactForm";
 import { contactPaths } from "@/data/contactBrief";
 import { gsap, useGSAP } from "@/lib/gsap";
-import { cn } from "@/utils/cn";
 import { prefersReducedMotion } from "@/utils/motion";
 
 const FORMS = { project: ContactForm, call: ContactCall };
 const QUESTION = "How can we help?";
 
-/** A path into the address (?type=project | ?type=call): Back returns to the question, and links can open either */
+/** A path into the address (?type=project | ?type=call), or none for the question: links can open either */
 function choose(key) {
   const url = new URL(window.location.href);
-  url.searchParams.set("type", key);
+  if (key) url.searchParams.set("type", key);
+  else url.searchParams.delete("type");
   window.history.pushState(null, "", url);
 }
 
 function Paths({ path }) {
   const panelRef = useRef(null);
-  const switchRef = useRef(null);
+  const backRef = useRef(null);
   const last = useRef(path);
   const chosen = useRef(false);
   const leaving = useRef(false);
@@ -51,17 +51,19 @@ function Paths({ path }) {
     return () => gsap.killTweensOf(panel);
   }, []);
 
-  // Picked here (not opened from a link): the focus goes to the path now pressed, just above its form
+  // Picked here (not opened from a link): the focus goes to Back, just above the form — or, back
+  // at the question, to the card that was open
   useEffect(() => {
-    if (!chosen.current || !Form) return;
+    if (!chosen.current) return;
+    const target = Form ? backRef.current : panelRef.current?.querySelector(`[data-path="${chosen.current}"]`);
     chosen.current = false;
-    switchRef.current?.querySelector("[aria-pressed=true]")?.focus({ preventScroll: true });
+    target?.focus({ preventScroll: true });
   }, [path, Form]);
 
   // The panel shown fades away first, then the next one takes its place
   function pick(key) {
     if (key === path || leaving.current) return;
-    chosen.current = true;
+    chosen.current = key || path;
     if (prefersReducedMotion()) return choose(key);
     leaving.current = true;
     gsap.to(panelRef.current, {
@@ -81,39 +83,31 @@ function Paths({ path }) {
       {Form ? (
         <Form
           lead={
-            // The way in, switchable — the other path always a press away
-            <div
-              ref={switchRef}
-              role="group"
-              aria-label={QUESTION}
-              className="flex items-center gap-1 rounded-md border border-paper/10 p-1"
+            // The way back to the two cards
+            <button
+              ref={backRef}
+              type="button"
+              onClick={() => pick(null)}
+              className="group flex items-center gap-2 text-label text-paper/70 transition-colors duration-300 hover:text-paper"
             >
-              {contactPaths.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  aria-pressed={path === item.key}
-                  onClick={() => pick(item.key)}
-                  className={cn(
-                    "rounded-md px-3.5 py-2 text-label transition-colors duration-300",
-                    path === item.key ? "bg-brand text-paper" : "text-paper/70 hover:text-paper",
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+              <RiArrowLeftLine
+                aria-hidden="true"
+                className="size-4 transition-transform duration-300 group-hover:-translate-x-1"
+              />
+              Back<span className="sr-only"> to {QUESTION}</span>
+            </button>
           }
         />
       ) : (
-        // The question: two cards, up on the right where the steps start
+        // The question: two cards, in the middle of the screen
         <>
-          <h2 className="h4">{QUESTION}</h2>
+          <h2 className="h4 text-center">{QUESTION}</h2>
           <ul className="mt-8 grid gap-3">
             {contactPaths.map((item) => (
               <li key={item.key}>
                 <button
                   type="button"
+                  data-path={item.key}
                   onClick={() => pick(item.key)}
                   className="group flex w-full items-center gap-5 rounded-xl border border-paper/15 p-5 text-left transition-colors duration-300 hover:border-paper/50 hover:bg-paper/5 md:p-6"
                 >
@@ -140,9 +134,9 @@ function PathFromAddress() {
 }
 
 /**
- * The contact page's right-hand side: first the question — start a project, or schedule a call —
- * then the one picked: the brief (ContactForm) or the booking (ContactCall), with the switch
- * between them on their step row. Each panel fades out and the next rises in. The choice is the
+ * The contact page's middle: first the question — start a project, or schedule a call — then the
+ * one picked: the brief (ContactForm) or the booking (ContactCall), with Back to the question at
+ * the start of their step row. Each panel fades out and the next rises in. The choice is the
  * address's ?type=, so the header's "Schedule a call" opens the booking straight away. The page is
  * built ahead of time, so before the address is read it shows the question.
  */

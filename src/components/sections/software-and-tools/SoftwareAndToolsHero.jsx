@@ -1,11 +1,12 @@
-import StageHeading from "@/components/ui/StageHeading";
+import ExpertiseHero from "@/components/ui/ExpertiseHero";
 
+/** The gear in Home's What we do room, the client logos at its foot (ExpertiseHero) — the lines from zerrorstudios.com/expertise/software-and-tools */
 export default function SoftwareAndToolsHero() {
   return (
-    // See-through: the gear and its moving background are the page's stage behind (ParticleStage)
-    <section data-shape="center" className="relative min-h-svh">
-      {/* Plays first, then leaves the hero to the gear (the line from zerrorstudios.com/expertise/software-and-tools) */}
-      <StageHeading name="Software and tools" lines={["Built around", "how you work."]} />
-    </section>
+    <ExpertiseHero
+      name="Software and tools"
+      title={["Built around", "how you work."]}
+      intro="Off-the-shelf tools are fine, until your business stops being off-the-shelf."
+    />
   );
 }

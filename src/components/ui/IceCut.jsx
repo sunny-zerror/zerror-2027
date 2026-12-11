@@ -16,13 +16,24 @@ import { prefersReducedMotion } from "@/utils/motion";
  * it). `leave`: its foot frosted away into the band as it goes up the screen, the gap before the next
  * section below it.
  *
- * `parallax` (Home's Clients, coming in out of What we do): the clone's own cut instead, coming in —
+ * Without `space` there's no vacant space before it: its top meets the last section's foot, the one
+ * crack cutting both (Home's Clients after What we do — the user, 2026-12-11).
+ *
+ * `parallax` (the expertise reels): the clone's own cut instead, coming in —
  * no gap, the crack climbing the screen over the one screen of scroll in which its top comes up, the
  * section showing below it and rising the last of the way into place (cutShift), the pointer let
  * through to what's still above meanwhile. Scrubbed by the scroll, no snap; with reduced motion it
  * scrolls in as ever, the crack crossing it.
  */
-export default function IceCut({ arrive = false, leave = false, parallax = false, gap, onCut, children }) {
+export default function IceCut({
+  arrive = false,
+  leave = false,
+  parallax = false,
+  space = true,
+  gap,
+  onCut,
+  children,
+}) {
   const ref = useRef(null);
   // The latest onCut, for the scroll's callbacks (they're made once)
   const onCutRef = useRef(onCut);
@@ -101,7 +112,7 @@ export default function IceCut({ arrive = false, leave = false, parallax = false
 
   return (
     <>
-      {arrive && !parallax && <div aria-hidden="true" className={cn("h-cut-gap", gap)} />}
+      {arrive && !parallax && space && <div aria-hidden="true" className={cn("h-cut-gap", gap)} />}
       {/* Under it, `gap`'s backdrop too: what the crack takes shows that, as the gap does */}
       <div className={gap}>
         <div ref={ref}>{children}</div>

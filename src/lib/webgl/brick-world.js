@@ -15,8 +15,9 @@ import {
 } from "three";
 import { siteSound } from "@/lib/audio/site-sound";
 import { gsap } from "@/lib/gsap";
-import { storyAt } from "@/lib/hero-story";
-import { createBricks, FOOTPRINT, HALVES, STAGE, STORY } from "@/lib/webgl/brick-world/bricks";
+import { keyPoints } from "@/data/heroStory";
+import { KEY_POINTS, storyAt } from "@/lib/hero-story";
+import { createBricks, FOOTPRINT, GROW, HALVES, STAGE, STORY } from "@/lib/webgl/brick-world/bricks";
 import { createIntro } from "@/lib/webgl/brick-world/intro";
 import { holdQuiet, liftCurtain, setCovering } from "@/lib/webgl/cover";
 import { SECTION_CUT } from "@/lib/ice-cut";
@@ -34,8 +35,9 @@ import { createUniverse } from "@/lib/webgl/planet/universe";
  * space — the designer's Portal (portal13.py), live — built of the IGLOO clone's own ice bricks,
  * shaped and laid as real bricks are (brick-world/bricks.js), with polished crystals of the
  * brand's blue at its feet, standing on the IGLOO clone's own planet surface — the snow the igloo
- * stood on and the mountains round it, a night fog flowing over it (planet/igloo-land.js). Over
- * it a black sky of twinkling stars wheels slowly, shooting stars streaking past (planet/universe.js).
+ * stood on and the mountains round it, its wind blowing streaks of snow over it, at night
+ * (planet/igloo-land.js). Over it a black sky of twinkling stars wheels slowly, shooting stars
+ * streaking past (planet/universe.js).
  *
  * On landing it plays the IGLOO clone's intro (brick-world/intro.js): out of the dark the gate's
  * outline draws itself inside a spreading lattice of flickering lines, the bricks come in behind a
@@ -50,35 +52,47 @@ import { createUniverse } from "@/lib/webgl/planet/universe";
  * each move eases: the view pulls back, the gate comes down brick by brick, the bricks split —
  * the gate breathes out and comes apart from the keystone down, every one of its bricks gliding to
  * its place in two halves of a sphere in front of it — design white to the left, development faded
- * blue to the right — as the planet falls away into the dark; the halves hang apart, paragraphs
- * beside them a pair a scroll (the page's), then glide together and lock into one sphere that turns
- * slowly, and that the pointer (or a finger, sideways) can take hold of and spin.
+ * blue to the right — as the planet falls away into the dark; the halves split wide apart, a line
+ * between them a scroll (the page's) and each half's key points beside it under the pointer, then
+ * glide together and lock into one sphere that turns slowly, and that the pointer (or a finger,
+ * sideways) can take hold of and spin.
  *
  * Leaving, it cuts into What we do as the IGLOO clone's scenes cut into each other (setCut: the ice
  * cut, src/lib/ice-cut.js) — its last frame held, cut a little further each frame.
  *
  * Pages drive it with setProgress(0–1, the pinned hero's scroll) and hear back when it's in
  * (onReady), when its words should come in (onIntro), where the halves hang apart (onApart) and
- * which half of the sphere the pointer is over (onHover). With reduced motion it's three stills —
+ * which half the pointer is over — of the sphere, or hanging apart (onHover). With reduced motion it's three stills —
  * the gate, the two halves, the sphere — drawn when they change, and no intro.
  */
 
-/** The rest view: the script's camera (35 mm on a 36 mm sensor, so 35.6° tall on its 16:10 frame) */
+/** The story's lens: the script's camera (35 mm on a 36 mm sensor, so 35.6° tall on its 16:10 frame) */
+const LENS = 35.6;
+
+/**
+ * The rest view: the gate on the IGLOO clone's snow, seen as igloo.inc sees its igloo — from a
+ * little above, looking down across the ground at its texture and its wind, the mountains behind
+ * and the starry sky over them (the user, 2026-12-11: "the camera angle can be changed according to
+ * my theme"; it used to stand at the script's eye height, 0.6, looking up at the gate, the snow
+ * only glimpsed at a graze) — through a longer lens than the story's, so the snow's grain reads as
+ * fine as igloo.inc's does from its further-off camera. Grown with the gate (bricks.js GROW: igloo
+ * blocks since 2026-12-11), so it frames it as it did — as far off and as high as igloo.inc's own
+ */
 const VIEW = {
-  position: new Vector3(0.35, 0.6, 8.6),
-  target: new Vector3(0, 1.95, 0),
-  fov: 35.6,
+  position: new Vector3(0.35, 2.5, 12).multiplyScalar(GROW),
+  target: new Vector3(0, 1.6, 0).multiplyScalar(GROW),
+  fov: 31,
 };
 
 /**
- * The intro's view, the camera comes down from it: a little over the rest view's spot — 3 units
- * up, looking down at the gate at about 13° — aimed a little lower than the rest view (the user,
+ * The intro's view, the camera comes down from it: a little over the rest view's spot — 2.1 units
+ * up, looking down at the gate at about 15° — aimed a little lower than the rest view (the user,
  * 2026-12-09: the clone's own start, as high above the gate as across from it, looking down at 46°,
  * was too high; a short way down instead)
  */
 const INTRO_VIEW = {
-  position: new Vector3(0.35, 3.6, 8.6),
-  target: new Vector3(0, 1.62, 0),
+  position: new Vector3(0.35, 4.6, 12).multiplyScalar(GROW),
+  target: new Vector3(0, 1.3, 0).multiplyScalar(GROW),
 };
 
 /**
@@ -90,14 +104,22 @@ const LOOK = { yaw: 9, pitch: 3, follow: 0.028 };
 
 /**
  * The view while the halves hang apart: in the middle of the screen (the user, 2026-12-09), looked
- * at from `rise` above, and made to fit the paragraphs beside them (HeroIdeas, held in the story
- * while the halves hang apart — hero-story.js). From md up each half's paragraph stands in a column
- * as wide as globals.css's --spacing-idea-column, `gap` rem past a line `clear` × the sphere's
- * radius out from the half's centre (clear of it), inside the page's gutter — so the camera stands
- * `distance` away, or further back if the columns need the room. On phones there's no room beside
- * them: the paragraphs go under the halves.
+ * at from `rise` above, and made to fit, split wide, the key points beside them (HeroIdeas, under
+ * the pointer while the halves hang apart). From md up each half's points stand in a column as wide
+ * as globals.css's --spacing-idea-column, `gap` rem past a line `clear` × the sphere's radius out
+ * from the half's centre (clear of it), inside the page's gutter — so the camera stands `distance`
+ * away, or further back if the columns need the room. On phones there's no room beside them: the
+ * points aren't shown. A half's hollow and teeth reach `inner` × the radius in past its centre,
+ * towards the other (design's teeth further — measured on the screen): the edge of its hover.
+ * Distances grown with the sphere (GROW).
  */
-const APART = { distance: 8.8, rise: 0.275, clear: 1.12, gap: 0.75 };
+const APART = {
+  distance: 8.8 * GROW,
+  rise: 0.275 * GROW,
+  clear: 1.7,
+  gap: 0.75,
+  inner: { design: 0.72, development: 0.36 },
+};
 
 /** The story follows the scroll this much of the way a frame (at 60 fps), so every move eases in and out */
 const FOLLOW = 0.085;
@@ -114,9 +136,9 @@ const DRAG = { gain: 1.25, tilt: 0.5, slop: 6 };
  * did when it was 1.25 across (bricks.js SPHERE: 1.567 since its bricks grew, 2026-12-10) — and the
  * camera looking `lift` units below the stage's centre, so the sphere rises above the screen's
  * middle and the statement fits under it (Why Zerror slider): 4.5% of the view's height from there
- * (globals.css's --spacing-sphere-top, where the sphere's halves' buttons sit)
+ * (globals.css's --spacing-sphere-top, where the sphere's halves' buttons sit) — grown with it (GROW)
  */
-const LOCKED = { distance: 9.78, lift: 0.282 };
+const LOCKED = { distance: 9.78 * GROW, lift: 0.282 * GROW };
 const SPHERE_LIFT = LOCKED.lift;
 const STAGE_VIEW = STAGE.center
   .clone()
@@ -125,19 +147,19 @@ const STAGE_VIEW = STAGE.center
 
 /**
  * The camera over the story, beat by beat (each eased in and out, holding between): one long
- * glide back and up from the gate as it comes apart, level with the two halves as they form in
- * front of it, in the middle of the screen (`apart`: where APART puts it, for the paragraphs beside them); held
+ * glide from the gate as it comes apart, down level with the two halves as they form in front of
+ * it, in the middle of the screen (`apart`: where APART puts it, for the paragraphs beside them); held
  * on them while they hang apart; in a little as they close, the sphere still in the middle as they
  * lock; then up the screen, making room for the statement under it (HeroStage); held on it
  */
 const { x: SX, y: SY, z: SZ } = STAGE.center;
 const PATH = [
-  { at: 0, position: [0.35, 0.6, 8.6], target: [0, 1.95, 0], fov: 35.6 },
-  { at: 0.4, apart: true, fov: 35.6 },
-  { at: 0.55, apart: true, fov: 35.6 },
-  { at: 0.8, position: [SX, SY + APART.rise, SZ + LOCKED.distance], target: [SX, SY, SZ], fov: 35.6 },
-  { at: 0.87, position: [SX, SY - SPHERE_LIFT + APART.rise, SZ + LOCKED.distance], target: STAGE_VIEW, fov: 35.6 },
-  { at: 1, position: [SX, SY - SPHERE_LIFT + APART.rise, SZ + LOCKED.distance], target: STAGE_VIEW, fov: 35.6 },
+  { at: 0, position: VIEW.position.toArray(), target: VIEW.target.toArray(), fov: VIEW.fov },
+  { at: 0.4, apart: true, fov: LENS },
+  { at: 0.55, apart: true, fov: LENS },
+  { at: 0.8, position: [SX, SY + APART.rise, SZ + LOCKED.distance], target: [SX, SY, SZ], fov: LENS },
+  { at: 0.87, position: [SX, SY - SPHERE_LIFT + APART.rise, SZ + LOCKED.distance], target: STAGE_VIEW, fov: LENS },
+  { at: 1, position: [SX, SY - SPHERE_LIFT + APART.rise, SZ + LOCKED.distance], target: STAGE_VIEW, fov: LENS },
 ].map((key) => ({
   ...key,
   position: new Vector3(...(key.position ?? [0, 0, 0])),
@@ -150,19 +172,65 @@ const WORLD = { fade: [0.2, 0.34], sink: 4 };
 /**
  * The crystals' light on the bricks near them (the planet's night: planet/night.js — the moon, the
  * lights, the sand, the crystals' blue): how strongly it reaches them, in the bricks' shader's own
- * stand-in for it
+ * stand-in for it — a touch on the bricks beside them only (the user, 2026-12-11: no blue bricks)
  */
-const CRYSTALS_ON_BRICKS = 0.28;
+const CRYSTALS_ON_BRICKS = 0.02;
 
 /** The piers' half-depth the crystal clusters were placed in front of (the first, smaller bricks') */
 const CLUSTERS_PIER_DEPTH = 0.275;
+
+/**
+ * The crystals' blue lying on the snow under the arch, between the piers: one more of their lights,
+ * at the gate's middle, as big as a cluster of `size` 1. Until 2026-12-11 it was there by accident
+ * (the land's one unset light defaulted to just this); kept, as the hero has always shown it
+ */
+/**
+ * The clone's mountains the hero keeps behind the gate (the user, 2026-12-11: "in the background
+ * mountains are too much in count, reduce the number"): the big one behind it, the one to its right
+ * and the low one on the left — without it the land ends short there and a band of empty sky shows
+ * between the near ground and the far mountains (mountain4 left out; mountain5 lies out of view) —
+ * and lower, `height` of their own (later that day: "not too much in high altitude"); and the planet
+ * going on under them to the horizon (`horizon`, igloo-land.js: lowered, they no longer hid where the
+ * land runs out — the user saw a mountain end in mid-air as the mouse turned the view); and only
+ * `fog` of the clone's haze on them (lowered, they sank into it and looked plain — the user wanted their
+ * texture back); and `hills`: rings of bigger copies of the land's own ground right round the back to
+ * the horizon (the user, 2026-12-11: the flat plain out there "still have that mud type thing… make some
+ * mountain type hills there") — `radius`, `scale` and `y` per ring, across `arc` radians either side
+ * of straight behind the gate (none near the camera, which they would hide; the farthest reaching wider)
+ */
+const HERO_MOUNTAINS = {
+  keep: ["mountain1", "mountain2", "mountain3"],
+  height: 0.5,
+  horizon: { color: [0.03, 0.034, 0.045], y: -2.5 },
+  fog: 0.35,
+  ground: [
+    { position: [-8, -0.8, -20], turn: 0.6, scale: 1.5 },
+    { position: [-22, -0.8, -28], turn: 1.9, scale: 1.6 },
+    { position: [-6, -0.9, -36], turn: 3.1, scale: 1.6 },
+    { position: [-30, -0.7, -10], turn: 4.2, scale: 1.5 },
+    { position: [10, -0.7, -30], turn: 5.3, scale: 1.6 },
+  ],
+  peaks: [
+    { piece: "mountain3", turn: 0.5, scale: 1.5 },
+    { piece: "mountain3", turn: -0.75, scale: 1.6 },
+  ],
+};
+
+/**
+ * The wind's streaks of snow over the land (the user, 2026-12-11: "increase the density of fog type
+ * movement in all the places… it will also move in back side as well"): `strength` times the
+ * clone's, and `spread` of the way from its hollows-only mask to every slope and the far ground
+ */
+const LAND_WIND = { strength: 2.2, spread: 0.7 };
+
+const UNDER_ARCH = { position: new Vector3(0, 0, 0), size: 1 };
 
 /**
  * More crystal clusters out on the land beside the gate's three (the user, 2026-12-10: "increase
  * the count… place it in my surface… around 7 to 9"): where (x, z), how big, how many crystals —
  * standing on the ground there, glowing from inside but casting no light (only the gate's three
  * do: each point light is another pass for every lit material) — placed where the view sees open
- * ground (one through the arch), further ones larger, into the fog
+ * ground (one through the arch), further ones larger
  */
 const CRYSTAL_FIELD = [
   { x: -3.4, z: 2.6, size: 0.75, count: 4 },
@@ -194,8 +262,16 @@ const lerpFPS = (from, to, amount, frames) => from + (to - from) * (1 - Math.pow
 const _v = new Vector3();
 const _v2 = new Vector3();
 const _right = new Vector3();
-const _up = new Vector3();
 const _centre = new Vector3();
+
+/** Each half's key points (heroStory), in order: the half, and its place down the half's column — a brick of the half for each */
+const POINTS = Object.entries(keyPoints).flatMap(([half, { points }]) => points.map((_, step) => ({ half, step })));
+
+/** The halves, and the side of the middle each hangs on */
+const HALF_SIDES = [
+  ["design", -1],
+  ["development", 1],
+];
 
 class BrickWorld {
   progress = 0;
@@ -204,6 +280,8 @@ class BrickWorld {
   visible = false;
   focusHalf = null;
   hoverHalf = null;
+  hoverSince = 0;
+  hoverApart = false;
   pointer = { ndc: new Vector2(), inside: false, touchUntil: 0 };
   // The sphere in hand: the pointer holding it, where it was, the turn not yet drawn, the tip
   drag = null;
@@ -252,6 +330,7 @@ class BrickWorld {
 
     this.bricks = createBricks({
       anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()),
+      points: POINTS,
     });
     this.scene.add(this.bricks.group);
 
@@ -288,21 +367,30 @@ class BrickWorld {
     // it not load, the planet's own dunes built here. Its shaders read the intro's textures as they
     // compile, on the first frame — after the intro has loaded them
     createIglooLand({
-      renderer: this.renderer,
       small: this.small,
       intro: this.intro.textures,
       footprint: FOOTPRINT,
+      mountains: HERO_MOUNTAINS.keep,
+      mountainHeight: HERO_MOUNTAINS.height,
+      mountainFade: false,
+      horizon: HERO_MOUNTAINS.horizon,
+      mountainFog: HERO_MOUNTAINS.fog,
+      moreGround: [...HERO_MOUNTAINS.ground, ...HERO_MOUNTAINS.peaks],
+      windAmount: LAND_WIND,
       signal: this.abort.signal,
     })
       .then((land) => {
         if (!land || this.disposed) return land?.dispose();
         this.land = land;
         this.scene.add(land.group);
-        // The gate stands in the land's fog
-        for (const [name, uniform] of Object.entries(land.fog)) this.bricks.uniforms[name].value = uniform.value;
-        this.addCrystals((x, y) => land.heightAt(x, -y), land.fog);
+        // The gate in igloo.inc's grade too
+        this.bricks.setFinish(land.uniforms.tLUT.value, land.uniforms.uLUTSize.value);
+        this.addCrystals((x, y) => land.heightAt(x, -y));
         land.setCrystals(
-          this.crystals.clusters.map((cluster) => ({ position: cluster.light.position, size: cluster.size })),
+          [
+            ...this.crystals.clusters.map((cluster) => ({ position: cluster.light.position, size: cluster.size })),
+            UNDER_ARCH,
+          ],
           CRYSTALS.light,
         );
         loaded();
@@ -340,19 +428,28 @@ class BrickWorld {
 
   /**
    * The crystals at the gate's feet and out on the land (CRYSTAL_FIELD), standing on `ground` (the
-   * land's height at the script's x, y) — in its fog (`fog`: planet/fog.js's uniforms, if it has
-   * one) — and the gate's three's blue on the bricks
+   * land's height at the script's x, y) — and the gate's three's blue on the bricks
    */
-  addCrystals(ground, fog) {
+  addCrystals(ground) {
     this.crystals = createCrystals({
       ground,
-      // The script's clusters, as far in front of the piers as they stood (the piers deepen with the bricks: bricks.js)
+      // The script's clusters in front of the piers, and the field's — all grown with the gate (GROW:
+      // where they stand, how big), the script's as far in front of the piers' faces as they stood
       clusters: [
-        ...CLUSTERS.map((cluster) => ({ ...cluster, z: cluster.z + FOOTPRINT.depth - CLUSTERS_PIER_DEPTH })),
+        ...CLUSTERS.map((cluster) => ({
+          ...cluster,
+          z: cluster.z - CLUSTERS_PIER_DEPTH,
+          front: true,
+        })),
         ...CRYSTAL_FIELD,
-      ],
+      ].map(({ front, ...cluster }) => ({
+        ...cluster,
+        x: cluster.x * GROW,
+        z: cluster.z * GROW + (front ? FOOTPRINT.depth : 0),
+        size: cluster.size * GROW,
+      })),
       light: { color: CRYSTALS.light },
-      glass: { color: this.brand, envMap: this.environment.texture, fog },
+      glass: { color: this.brand, envMap: this.environment.texture },
     });
     this.scene.add(this.crystals.mesh, ...this.crystals.lights.slice(0, CLUSTERS.length));
     this.crystals.clusters.slice(0, CLUSTERS.length).forEach((cluster, index) => {
@@ -521,11 +618,11 @@ class BrickWorld {
     const gutter = (parseFloat(style.getPropertyValue("--spacing-gutter")) || 0) * rem;
     const column = parseFloat(style.getPropertyValue("--spacing-idea-column")) || 20;
     // From `distance` away, a world unit at the halves is height / 2 / (distance × tan) px
-    const tan = Math.tan(MathUtils.degToRad(VIEW.fov / 2)) / this.camera.zoom;
+    const tan = Math.tan(MathUtils.degToRad(LENS / 2)) / this.camera.zoom;
     const radius = this.bricks.sphereRadius;
     // The columns' start, this far from the middle, must leave room for a column inside the gutter:
     // no nearer than `near`
-    const reach = HALVES.gap * this.spread + radius * APART.clear;
+    const reach = (HALVES.gap + HALVES.wide) * this.spread + radius * APART.clear;
     const room = Math.max(1, width / 2 - gutter - (column + APART.gap) * rem);
     const near = (reach * height) / 2 / (tan * room);
     return { beside: true, distance: Math.max(near, APART.distance) };
@@ -675,23 +772,40 @@ class BrickWorld {
     return { x: hit.x, y: hit.y, strength: touching ? smooth(0, 0.2, pointer.touchUntil - this.time) : 1 };
   }
 
-  /** The sphere's hover, once it's whole and not in hand: which half the pointer is over (or keyboard focus) */
+  /**
+   * The halves' hover: which half the pointer is over — once the sphere's whole and not in hand (or
+   * keyboard focus), or while the halves hang split apart (for their key points)
+   */
   updateHover() {
     let half = null;
     const whole = this.story >= STORY.one && !this.drag;
+    const apart = this.story >= STORY.apart && this.story < STORY.close[0];
     if (whole && this.pointer.inside) {
       this.raycaster.setFromCamera(this.pointer.ndc, this.camera);
       half = this.bricks.pickHalf(this.raycaster.ray);
+    } else if (apart && this.pointer.inside) {
+      half = this.apartHalf();
     }
     half = half ?? (whole ? this.focusHalf : null);
     if (half !== this.hoverHalf) {
       this.hoverHalf = half;
+      this.hoverSince = this.time;
       this.onHover?.(half);
     }
+    this.hoverApart = apart && half !== null;
+  }
+
+  /** Which key points' bricks have popped out: the hovered half's, one by one as their lines reach them (KEY_POINTS) */
+  litPoints() {
+    const since = this.time - this.hoverSince;
+    return POINTS.map(
+      ({ half, step }) =>
+        this.hoverApart && half === this.hoverHalf && since >= KEY_POINTS.step * step + KEY_POINTS.draw,
+    );
   }
 
   /**
-   * Lights, fog and the post for how much of the planet is still there — and how far the intro's got
+   * Lights, the land and the post for how much of the planet is still there — and how far the intro's got
    */
   updateWorld(progress) {
     const intro = this.intro.state;
@@ -722,14 +836,13 @@ class BrickWorld {
     // spot on the ground that only they hide — and the camera rises above them)
     const glow = ground * (1 - smooth(STORY.lift[0], STORY.lift[0] + 0.12, progress));
     this.crystals.lights.forEach((light) => (light.intensity = light.userData.strength * glow));
-    // The IGLOO clone's surface: its time, its intro, the world falling away, the gate on it (its
-    // piers' feet leave last) — the crystals' blue on its snow dying away with theirs
+    // The IGLOO clone's surface: its time, its intro, the world falling away — the crystals' blue on
+    // its snow dying away with theirs
     if (this.land) {
       this.land.update({
         time: this.time,
         world,
         sink,
-        gate: 1 - smooth(STORY.lift[1] - STORY.liftFor, STORY.lift[1], progress),
         intro,
         width: this.buffer.x,
         height: this.buffer.y,
@@ -743,6 +856,7 @@ class BrickWorld {
     this.bricks.uniforms.uWorld.value = world;
     this.bricks.uniforms.uStudio.value = 1 - world;
     this.bricks.uniforms.uIntroMaterialize.value = intro.materialize;
+    this.bricks.uniforms.uGrade.value = intro.grade;
 
     this.post.uniforms.uWorld.value = world;
     this.post.uniforms.uFade.value = intro.fade;
@@ -771,9 +885,11 @@ class BrickWorld {
     // it: its last frame held — little in it moves by then, and the engine coming in needs the GPU —
     // unless the sphere's in hand or something asks for a frame. Back in full, it carries on. Cut
     // into What we do (setCut), the same — only the cut moves on over the frame held: each frame, its
-    // noise with it (with reduced motion, as the scroll moves it)
+    // noise with it (with reduced motion, as the scroll moves it). Only once the story has caught up
+    // with the scroll, though — a fling to the foot of the hero would freeze it halfway
     const cutting = this.iceCut.progress > 0;
-    if ((!this.inFull || cutting) && !this.drag && !this.redraw) {
+    const settled = this.still || Math.abs(this.progress - this.shown) < 1e-3;
+    if ((!this.inFull || cutting) && settled && !this.drag && !this.redraw) {
       if (cutting && (this.cutMoved || !this.still)) {
         this.cutMoved = false;
         if (!this.still) this.iceCut.jitter();
@@ -808,7 +924,7 @@ class BrickWorld {
     // The sphere in hand: the turn since the last frame (taken), and the tip
     const drag = this.drag && { yaw: this.drag.yaw, pitch: this.drag.pitch };
     if (this.drag) this.drag.yaw = 0;
-    const { active: pushing } = this.bricks.update({
+    const { active: pushing, anchors } = this.bricks.update({
       progress,
       time: this.time,
       frames: this.still ? 60 : frames,
@@ -818,13 +934,16 @@ class BrickWorld {
       still: this.still,
       // On narrow screens the two clusters come in, so both stay in view
       spread: this.spread,
+      // Wider apart only from md up (on phones they'd leave the screen)
+      split: this.apart.beside,
       intro: this.intro.state.breath,
       camera: this.camera,
       viewport: this.buffer,
       pixelRatio: this.pixelRatio,
+      lit: this.litPoints(),
     });
-    // While the camera's on the halves apart, where they are for the page's paragraphs
-    if (progress >= PATH[1].at && progress <= PATH[2].at) this.reportApart();
+    // While the camera's on the halves apart, where they and the key points' bricks are, for the page
+    if (progress >= PATH[1].at && progress <= PATH[2].at) this.reportApart(anchors);
     this.intro.update({ time: this.time, height: this.buffer.y });
     // The planet's sound: its wind while it's there, the bricks' hum while the pointer pushes them
     siteSound.setLevel("wind", this.world);
@@ -862,30 +981,54 @@ class BrickWorld {
 
   /**
    * To the page (css px on the stage): where each half's column begins beside it (`left`, `right`:
-   * `clear` of its side of the sphere), the halves' middle (`middle`) and lowest point (`below`) —
-   * and whether the paragraphs stand `beside` them or go under them
+   * `clear` of its side of the sphere), the halves' middle (`middle`), where each key point's brick
+   * is (`points`: [{ x, y }], POINTS' order) — and whether the key points stand `beside` them
    */
-  reportApart() {
+  reportApart(anchors) {
     if (!this.onApart) return;
+    const layout = { beside: this.apart.beside, left: 0, right: 0, middle: 0 };
+    for (const [name, side] of HALF_SIDES) {
+      const { x, y, across } = this.halfOnScreen(name);
+      layout[side < 0 ? "left" : "right"] = x + side * across * APART.clear;
+      layout.middle += y / 2;
+    }
+    layout.points = anchors.map((anchor) => {
+      const { x, y } = this.toScreen(_v.copy(anchor));
+      return { x, y };
+    });
+    this.onApart(layout);
+  }
+
+  /** A point in the world to the stage's css px (in place) */
+  toScreen(v) {
     const width = this.host.clientWidth;
     const height = this.host.clientHeight;
-    const radius = this.bricks.sphereRadius;
-    const toScreen = (v) => v.project(this.camera).set(((v.x + 1) / 2) * width, ((1 - v.y) / 2) * height, 0);
-    _right.setFromMatrixColumn(this.camera.matrixWorld, 0);
-    _up.setFromMatrixColumn(this.camera.matrixWorld, 1);
-    const layout = { beside: this.apart.beside, left: 0, right: 0, middle: 0, below: 0 };
-    for (const [name, side] of [
-      ["design", -1],
-      ["development", 1],
-    ]) {
-      this.bricks.halfCentre(name, _centre);
-      const { x: centre, y } = toScreen(_v.copy(_centre));
-      const across = Math.abs(toScreen(_v.copy(_centre).addScaledVector(_right, radius)).x - centre);
-      layout[side < 0 ? "left" : "right"] = centre + side * across * APART.clear;
-      layout.middle += y / 2;
-      layout.below = Math.max(layout.below, toScreen(_v.copy(_centre).addScaledVector(_up, -radius)).y);
+    return v.project(this.camera).set(((v.x + 1) / 2) * width, ((1 - v.y) / 2) * height, 0);
+  }
+
+  /** Which half hanging apart the pointer is over: within its ball on the screen, no further in than its hollow reaches */
+  apartHalf() {
+    const width = this.host.clientWidth;
+    const height = this.host.clientHeight;
+    const px = ((this.pointer.ndc.x + 1) / 2) * width;
+    const py = ((1 - this.pointer.ndc.y) / 2) * height;
+    for (const [name, side] of HALF_SIDES) {
+      const { x, y, across } = this.halfOnScreen(name);
+      const reach = -across * APART.inner[name];
+      if ((px - x) ** 2 + (py - y) ** 2 <= across ** 2 && side * (px - x) >= reach) return name;
     }
-    this.onApart(layout);
+    return null;
+  }
+
+  /** A half on the screen (css px on the stage): its centre (`x`, `y`) and its radius across (`across`) */
+  halfOnScreen(name) {
+    const radius = this.bricks.sphereRadius;
+    const toScreen = (v) => this.toScreen(v);
+    _right.setFromMatrixColumn(this.camera.matrixWorld, 0);
+    this.bricks.halfCentre(name, _centre);
+    const { x, y } = toScreen(_v.copy(_centre));
+    const across = Math.abs(toScreen(_v.copy(_centre).addScaledVector(_right, radius)).x - x);
+    return { x, y, across };
   }
 
   /** Off screen or gone: the planet's wind and the bricks' hum fall silent */

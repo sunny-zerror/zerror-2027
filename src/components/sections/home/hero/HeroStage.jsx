@@ -5,16 +5,24 @@ import { useEffect, useRef, useState } from "react";
 import HeroIdeas from "@/components/sections/home/hero/HeroIdeas";
 import Eyebrow from "@/components/ui/Eyebrow";
 import { siteConfig } from "@/config/site";
-import { hero, pairs, sphereHalves, whyZerror } from "@/data/heroStory";
+import { captions, hero, sphereHalves, whyZerror } from "@/data/heroStory";
 import usePrefersReducedMotion from "@/hooks/usePrefersReducedMotion";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { pairAt, storyAt } from "@/lib/hero-story";
+import { HOLD, storyAt } from "@/lib/hero-story";
+import { CUT_SCROLL, cutEdge, cutMask } from "@/lib/ice-cut";
 import { liftCurtain, lowerCurtain } from "@/lib/webgl/cover";
 import { releaseChrome } from "@/utils/chrome";
 import { cn } from "@/utils/cn";
 
-/** Where the story is (its progress, src/lib/hero-story.js): the hero's lines leave with the first scroll; the sphere is whole from `sphere` */
-const MARKS = { heroOut: 0.035, why: 0.38, sphere: 0.82 };
+/**
+ * Where the story is (its progress, src/lib/hero-story.js): the hero's lines leave with the first
+ * scroll and the first caption comes; the second from `second`, as the gate's bricks gather into the
+ * halves (bricks.js STORY.lift) — till the hold (hero-story.js HOLD), when the third comes; the
+ * halves hang split apart, their key points under the pointer, over `apart` (STORY.apart, as the camera reaches them, to
+ * STORY.close's start), the third caption going as they start to close; the sphere is whole from
+ * `sphere`
+ */
+const MARKS = { heroOut: 0.035, second: 0.2, why: 0.38, apart: [0.4, 0.56], sphere: 0.82 };
 
 /** The pointer's card trails it (docs: lerp 0.15 a frame), this far below and right of it (px) */
 const CARD = { follow: 0.15, offset: 24 };
@@ -53,20 +61,38 @@ const CORNERS = [
   "-right-2 -bottom-2 border-r-2 border-b-2",
 ];
 
-/** The story's phase for the scroll's progress — and which pair of paragraphs shows beside the halves (hero-story.js) */
+/**
+ * The story's phase for the scroll's progress (hero-story.js): which caption shows — −1 before the
+ * first, past the last once they've gone
+ */
 const phaseAt = (scroll) => {
   const { story: progress, held } = storyAt(scroll);
+  let caption = captions.length;
+  if (progress < MARKS.heroOut) caption = -1;
+  else if (progress < MARKS.second) caption = 0;
+  else if (held <= HOLD.lead) caption = 1;
+  else if (progress < MARKS.apart[1]) caption = 2;
   return {
     hero: progress < MARKS.heroOut,
+    caption,
     why: progress >= MARKS.why,
-    pair: pairAt(held, pairs.length),
+    apart: progress >= MARKS.apart[0] && progress < MARKS.apart[1],
     statement: progress >= whyZerror.statement.from,
     sphere: progress >= MARKS.sphere,
   };
 };
 
-const samePhase = (a, b) =>
-  a.hero === b.hero && a.why === b.why && a.pair === b.pair && a.statement === b.statement && a.sphere === b.sphere;
+const samePhase = (a, b) => Object.keys(a).every((key) => a[key] === b[key]);
+
+/**
+ * A caption, in its mask: waiting below it, risen in — all its lines as one (the user, 2026-12-11:
+ * "animate them in a single shot"), once the last caption has gone — or gone up out of it
+ */
+const CAPTION = {
+  before: "translate-y-[115%] duration-500",
+  shown: "translate-y-0 duration-900 ease-out-expo",
+  after: "-translate-y-[115%] duration-500",
+};
 
 /** A statement's lines, its accent word — the last time it appears — in the accent italics */
 function Statement({ lines, accent }) {
@@ -113,16 +139,19 @@ function HalfCard({ half }) {
  * slider): the brick world (src/lib/webgl/brick-world.js) fills the stage — black until it's in,
  * then its intro; the site's chrome (the sound toggle, the header) waits for the hero's words. Over
  * it, level with each other, the hero's heading on the left — rising in as the intro reaches it —
- * and its line on the right. While the gate's two halves hang apart, the story holds
- * (src/lib/hero-story.js) and paragraphs stand beside them in large type, one each side, level
- * with them — the next scroll lifting the pair away for the next, with a blip (HeroIdeas; the world
- * says where the halves are) — no statement under them then. Once the halves have locked, the
- * statement rises in at the bottom centre; the whole sphere can be
+ * and its line on the right. As the story starts (the user's storyboard, 2026-12-11) a caption rises
+ * in at the bottom centre while the gate's bricks break loose, and the next as they gather into two
+ * halves and the halves split apart. While they hang apart the story holds (src/lib/hero-story.js):
+ * the third caption rises in, its two lines as one, and the pointer on a half shows that half's key points beside it (HeroIdeas; the world says where the halves are and
+ * which the pointer's on). Once the halves have locked, the statement rises in at the bottom centre;
+ * the whole sphere can be
  * dragged round, and each half shows its card: under the pointer, or beside the sphere for keyboard
  * focus or a tap. Without WebGL the hero's render stands in.
  *
- * Then the stage scrolls off as the page does, What we do coming up under it — no cut between them
- * (the user, 2026-12-10: Home's only cut is What we do → Clients).
+ * Then the stage scrolls off as the page does, its foot frosted away by the IGLOO clone's level ice
+ * crack (src/lib/ice-cut.js CUT_SCROLL.leave: the world cuts its canvas, the words follow with a
+ * mask) — a gap of half a screen, the night behind the page, then What we do, its top frosted in the same way (the user,
+ * 2026-12-11: "like normal scroll", the transition between them as igloo.inc's, a 50vh space).
  */
 export default function HeroStage() {
   const sectionRef = useRef(null);
@@ -130,6 +159,9 @@ export default function HeroStage() {
   const hostRef = useRef(null);
   const worldRef = useRef(null);
   const progressRef = useRef(0);
+  // How far the cut at the stage's foot has gone (0–1), for a world that comes in later
+  const cutRef = useRef(0);
+  const wordsRef = useRef(null);
   const pointerRef = useRef({ x: 0, y: 0 });
   const cardRef = useRef(null);
   const statementRef = useRef(null);
@@ -171,6 +203,7 @@ export default function HeroStage() {
           liftCurtain(0);
         } else {
           world.setProgress(progressRef.current);
+          if (cutRef.current > 0) world.setCut(cutRef.current, Math.max(0, cutEdge.leave(cutRef.current)));
         }
       })
       .catch((error) => {
@@ -201,6 +234,29 @@ export default function HeroStage() {
         onUpdate: (self) => update(self.progress),
         onRefresh: (self) => update(self.progress),
       });
+    },
+    { scope: sectionRef },
+  );
+
+  // The stage leaving, its foot cut away as it goes up the screen (CUT_SCROLL.leave: the crack's band
+  // rides it): the world cuts its canvas — the stage scrolled up by then as far as the foot is up the
+  // screen — and the words follow the crack
+  useGSAP(
+    () => {
+      const words = wordsRef.current;
+      const cut = ({ progress }) => {
+        cutRef.current = progress;
+        // Its foot up the screen (screens) — at the screen's foot while the stage is still held
+        const foot = Math.max(0, cutEdge.leave(progress));
+        worldRef.current?.setCut(progress, foot);
+        const mask = cutMask({ leave: progress }, { bottom: foot * window.innerHeight, screen: window.innerHeight });
+        Object.assign(words.style, { maskImage: mask, webkitMaskImage: mask });
+      };
+      ScrollTrigger.create({ trigger: sectionRef.current, ...CUT_SCROLL.leave, onUpdate: cut, onRefresh: cut });
+      return () => {
+        Object.assign(words.style, { maskImage: "", webkitMaskImage: "" });
+        worldRef.current?.setCut(0);
+      };
     },
     { scope: sectionRef },
   );
@@ -337,7 +393,7 @@ export default function HeroStage() {
         )}
 
         {/* The stage's words */}
-        <div className="pointer-events-none absolute inset-0">
+        <div ref={wordsRef} className="pointer-events-none absolute inset-0">
           {/* The story's label, top left, once the gate has fallen */}
           <Eyebrow
             as="h2"
@@ -382,6 +438,33 @@ export default function HeroStage() {
             </p>
           </div>
 
+          {/* Bottom centre as the story starts: its captions, one a beat, each line rising out of its mask */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-12 grid px-gutter text-center md:bottom-5">
+            {captions.map((lines, index) => {
+              let state = "before";
+              if (index === phase.caption) state = "shown";
+              else if (index < phase.caption) state = "after";
+              return (
+                // In its mask (a little bleed below, so descenders aren't cropped)
+                <p key={lines[0]} className="mb-[-0.1em] overflow-hidden pb-[0.1em] text-statement [grid-area:1/1]">
+                  <span
+                    className={cn(
+                      "block transition-[translate]",
+                      CAPTION[state],
+                      state === "shown" && !calm && "delay-300",
+                    )}
+                  >
+                    {lines.map((text) => (
+                      <span key={text} className="block">
+                        {text}
+                      </span>
+                    ))}
+                  </span>
+                </p>
+              );
+            })}
+          </div>
+
           {/* Bottom centre, once the halves have locked: the statement (its effect above) */}
           <div className="pointer-events-none absolute inset-x-0 bottom-12 px-gutter text-center md:bottom-16">
             <p ref={statementRef} className="text-statement opacity-0">
@@ -389,8 +472,8 @@ export default function HeroStage() {
             </p>
           </div>
 
-          {/* While the halves hang apart, a pair of paragraphs a scroll: beside them, or under them where there's no room */}
-          <HeroIdeas ref={ideasRef} pair={phase.pair} />
+          {/* While the halves hang apart: the key points of the half under the pointer */}
+          <HeroIdeas ref={ideasRef} caption={phase.caption} half={phase.apart && !leaving ? hovered : null} />
 
           {/* Under the pointer */}
           <div

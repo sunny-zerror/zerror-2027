@@ -38,7 +38,7 @@ import {
 } from "three";
 import { siteSound } from "@/lib/audio/site-sound";
 import { gsap } from "@/lib/gsap";
-import { cutEdge, ICE_CUT, SECTION_CUT } from "@/lib/ice-cut";
+import { ICE_CUT, SECTION_CUT } from "@/lib/ice-cut";
 import { loadBrickPlatform } from "@/lib/webgl/brick-platform";
 import { backdropCovered, setBackdropDrawing, warmUp } from "@/lib/webgl/cover";
 import { loadIglooFloor } from "@/lib/webgl/igloo-floor";
@@ -128,7 +128,9 @@ const SHAPE_SIZE = (IGLOO.cubeSize / IGLOO.volumeScale) * IGLOO.volumeFill;
  * for its platform: landed all along, it comes and goes with the target the whole way. With `wide`
  * (a field of view, °), the lens opens on to it as view.wide goes from 0 to 1 — the camera closing in
  * as it does, so the shape keeps its size and the room round it stretches out as through a wide
- * angle (Home's What we do, as it cuts away to Clients). A page can
+ * angle — or, with `recede`, the camera holding back and then pulling back `recede` × its distance
+ * more, so the whole scene goes far off as the lens opens (Home's What we do, as it cuts away to
+ * Clients: the user, 2026-12-11, "make the scene far from the screen"). A page can
  * change any of these for its own landing (view.landing — Home's What we do floats its shape in the
  * Igloo's links room, through the clone's own lens, and rides its section across the page's fixed
  * backdrop).
@@ -1302,7 +1304,11 @@ class ParticleVolume {
     const zoom = Math.tan(MathUtils.degToRad(IGLOO.fov / 2)) / Math.tan(MathUtils.degToRad(fov / 2));
     this.camera.fov = fov;
     this.material.uniforms.uSize.value = this.pointSize * zoom;
-    this.distance = fullHeight / this.pixelsPerUnit / 2 / Math.tan(MathUtils.degToRad(fov / 2));
+    // Receding, the camera doesn't close in for the wider lens — it pulls back instead
+    const recede = fit.recede ?? 0;
+    const framed = recede ? lens : fov;
+    this.distance =
+      (fullHeight / this.pixelsPerUnit / 2 / Math.tan(MathUtils.degToRad(framed / 2))) * (1 + recede * widen);
 
     // Sliding the visible window the other way puts the shape at the part's centre — and, landing,
     // down to where it rides its platform
@@ -1365,7 +1371,11 @@ class ParticleVolume {
       .add(this.platformPosition);
     const rimTop = middle + this.rise - rim.y * this.pixelsPerUnit * (this.distance / (this.distance + rim.z));
     const presence = MathUtils.clamp(this.view.presence ?? 1, 0, 1);
-    platform.mesh.visible = presence > 0 && Math.min(top, rimTop) < canvasHeight + 2 && top > -0.6 * fullHeight;
+    // Gone once the whole target has gone up off the screen: the floor reaches out towards the camera,
+    // and its near part would still be drawn over what follows — fine under a covering section, not
+    // over a see-through one (an expertise hero's reel)
+    const shown = presence > 0 && target.bottom > 0 && top > -0.6 * fullHeight;
+    platform.mesh.visible = shown && Math.min(top, rimTop) < canvasHeight + 2;
     platform.update(this.time, presence);
     platform.mesh.matrix.compose(
       this.platformPosition,
@@ -1378,7 +1388,7 @@ class ParticleVolume {
     // well above the floor (canvas px are model units at the foot's depth, times pixelsPerUnit)
     if (room) {
       const roomTop = top - room.height * fit.podium * this.pixelsPerUnit * perspective;
-      room.group.visible = presence > 0 && roomTop < canvasHeight + 2 && top > -0.6 * fullHeight;
+      room.group.visible = shown && roomTop < canvasHeight + 2;
       room.group.position.copy(this.platformPosition);
       room.group.quaternion.copy(this.baseQuaternion);
       room.group.scale.setScalar(fit.podium);
@@ -1926,8 +1936,13 @@ class ParticleVolume {
       const arriving = into > 0 && into < 1;
       this.cutPass.enabled = arriving || (out > 0 && out < 1);
       this.iceCut.set(arriving ? into : out, { aspect: this.aspect, second: arriving });
-      // Black below the chapter's top (screens down it: cutEdge) coming in; all of the far side, leaving
-      this.cutPass.fullscreenMaterial.uniforms.uBlackBelow.value = arriving ? 1 - cutEdge.arrive(into) : 1;
+      // Black below the chapter's top (screens down it: cutEdge) coming in; all of the far side,
+      // leaving — or the night there, where the next section sees through to it (view.cutNight:
+      // an expertise hero's cut to its reel)
+      const leaveBlack = this.view.cutNight ? 0 : 1;
+      // Coming in (Home's hero above, see-through), the night all the way: the gap before the
+      // chapter is the night too (the user, 2026-12-11: not black)
+      this.cutPass.fullscreenMaterial.uniforms.uBlackBelow.value = arriving ? 0 : leaveBlack;
       if (this.cutPass.enabled) {
         if (!this.still) this.iceCut.jitter();
         renderer.setRenderTarget(this.backgroundTarget);
@@ -1980,7 +1995,9 @@ class ParticleVolume {
     this.fluid.dispose();
     this.pass.dispose();
     this.targets.forEach((target) => target.dispose());
-    [this.initial?.position, this.initial?.velocity, this.origin, this.volume].forEach((resource) => resource?.dispose());
+    [this.initial?.position, this.initial?.velocity, this.origin, this.volume].forEach((resource) =>
+      resource?.dispose(),
+    );
     [this.points, this.background, this.backgroundCopy].forEach(({ geometry, material }) => {
       geometry.dispose();
       material.dispose();

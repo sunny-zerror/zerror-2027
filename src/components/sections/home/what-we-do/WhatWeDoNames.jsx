@@ -13,32 +13,45 @@ const CORNERS = [
   "right-0 bottom-0 border-r-2 border-b-2",
 ];
 
-/** The three names in view: the one before, the current one, the one after — one step apart */
-const SLOTS = [
-  { offset: -1, place: "left-[calc(50%-var(--spacing-ticker-step))]" },
-  { offset: 0, place: "left-1/2" },
-  { offset: 1, place: "left-[calc(50%+var(--spacing-ticker-step))]" },
-];
+/**
+ * The row: the current name's column as wide as it is, plus the frame's room either side of it
+ * (px-ticker-pad: the user, 2026-12-11 — "add padding in x axis"), centred; the names before and
+ * after running out from its edges. The frame's row is laid out the same, so it sits round the name
+ */
+const ROW = "absolute inset-0 grid grid-cols-[1fr_auto_1fr] items-center gap-x-ticker-gap";
+
+/** The current name's cell: at least the clone's frame wide, the name and the frame's room either side of it */
+const MIDDLE = "grid min-w-ticker-frame justify-items-center px-ticker-pad";
 
 /**
  * What we do's names at the foot of the room, as the IGLOO clone shows its links' titles (LinkTexts,
- * in its VisitButton's frame): the current service in the middle, framed by four corner marks, the
- * one before and the one after at either side, fading out towards the edges — all in IBM Plex Mono
- * (text-ticker). As the room's controls come on (`on`) the frame glitches in and the names decode in
- * letter by letter (DecodeSwap — the clone scrambles its in); as the service changes (`active`) each
- * decodes into its new name. The frame is the link to the current service's page (named by its
- * button label, `cta`): under the pointer or keyboard focus it glitches again and the current name
- * decodes in once more (`onHover`). Off, it fades and can't be reached.
+ * in its VisitButton's frame): the current service in the middle, framed by four corner marks with
+ * room either side of it, the one before and the one after beside the frame, fading out towards the
+ * edges — all in IBM Plex Mono (text-ticker). As the room's controls come on (`on`) the frame
+ * glitches in and the names decode in letter by letter (DecodeSwap — the clone scrambles its in); as
+ * the service changes (`active`) each decodes into its new name. The frame is the link to the
+ * current service's page (named by its button label, `cta`): under the pointer or keyboard focus it
+ * glitches again and the current name decodes in once more (`onHover`). Off, it fades and can't be
+ * reached.
  */
 export default function WhatWeDoNames({ on, active, services, onHover }) {
   // The pointer (or focus) on the frame, counted: each time it glitches and the name decodes again
   const [hovers, setHovers] = useState(0);
   const count = services.length;
+  const current = services[active];
+  const before = services[(active - 1 + count) % count];
+  const after = services[(active + 1) % count];
   const hover = () => {
     if (!on) return;
-    setHovers((current) => current + 1);
+    setHovers((value) => value + 1);
     onHover?.();
   };
+  // The current name, unseen: what sizes the middle column of each row (it doesn't jitter as the name decodes)
+  const sizer = (
+    <span aria-hidden="true" className="invisible text-ticker [grid-area:1/1]">
+      {current.name}
+    </span>
+  );
 
   return (
     <div
@@ -48,41 +61,48 @@ export default function WhatWeDoNames({ on, active, services, onHover }) {
         on ? "opacity-100" : "opacity-0",
       )}
     >
-      {/* The names, fading out either side of the middle (the link says the current one) */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 mask-[linear-gradient(to_right,transparent_calc(50%-var(--spacing-ticker-fade-out)),#000_calc(50%-var(--spacing-ticker-fade)),#000_calc(50%+var(--spacing-ticker-fade)),transparent_calc(50%+var(--spacing-ticker-fade-out)))]"
-      >
-        {SLOTS.map(({ offset, place }) => {
-          const service = services[(active + offset + count) % count];
-          return (
-            <DecodeSwap
-              key={offset}
-              text={on ? service.name : ""}
-              replay={offset === 0 ? hovers : undefined}
-              className={cn("absolute top-1/2 -translate-1/2 text-ticker", place)}
-            />
-          );
-        })}
+      {/* The names, those either side fading out away from the middle (the link says the current one) */}
+      <div aria-hidden="true" className={ROW}>
+        <DecodeSwap
+          text={on ? before.name : ""}
+          className="justify-self-end mask-[linear-gradient(to_left,#000_25%,transparent)] text-ticker"
+        />
+        <span className={MIDDLE}>
+          {sizer}
+          <DecodeSwap text={on ? current.name : ""} replay={hovers} className="text-ticker [grid-area:1/1]" />
+        </span>
+        <DecodeSwap
+          text={on ? after.name : ""}
+          className="justify-self-start mask-[linear-gradient(to_right,#000_25%,transparent)] text-ticker"
+        />
       </div>
 
       {/* The frame round the current one — the link to its page; its marks glitch in afresh each time */}
-      <Link
-        href={services[active].href}
-        aria-label={services[active].cta}
-        onPointerEnter={hover}
-        onFocus={(event) => event.target.matches(":focus-visible") && hover()}
-        className={cn(
-          "absolute top-0 left-1/2 h-full w-ticker-frame -translate-x-1/2 outline-offset-4 focus-visible:outline-2 focus-visible:outline-brand",
-          on && "pointer-events-auto",
-        )}
-      >
-        <span key={hovers} aria-hidden="true" className={cn("absolute inset-0", on && "motion-safe:animate-glitch-in")}>
-          {CORNERS.map((corner) => (
-            <span key={corner} className={cn("absolute size-3.5 border-paper", corner)} />
-          ))}
-        </span>
-      </Link>
+      <div className={ROW}>
+        <Link
+          href={current.href}
+          aria-label={current.cta}
+          onPointerEnter={hover}
+          onFocus={(event) => event.target.matches(":focus-visible") && hover()}
+          className={cn(
+            "relative col-start-2 h-ticker-frame-height outline-offset-4 focus-visible:outline-2 focus-visible:outline-brand",
+            MIDDLE,
+            "items-center",
+            on && "pointer-events-auto",
+          )}
+        >
+          {sizer}
+          <span
+            key={hovers}
+            aria-hidden="true"
+            className={cn("absolute inset-0", on && "motion-safe:animate-glitch-in")}
+          >
+            {CORNERS.map((corner) => (
+              <span key={corner} className={cn("absolute size-3.5 border-paper", corner)} />
+            ))}
+          </span>
+        </Link>
+      </div>
     </div>
   );
 }

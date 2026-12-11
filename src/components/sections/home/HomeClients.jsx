@@ -13,6 +13,19 @@ const logoBox = ({ width }) => ({ width: `min(${width / 16}rem, 80%)` });
 const COLUMNS = { phone: 2, md: 4 };
 
 /**
+ * Words behind the grid, out of focus (blur-glow) in the brand blue, each fading from solid to clear
+ * along its gradient — scattered where they fall (the user, 2026-12-11: "dummy text in bg in random
+ * place… blurred 20px… gradient opacity"). Phones show the first few only
+ */
+const GLOW_WORDS = [
+  { text: "Trusted", at: "top-[8%] left-[-4%]", fade: "bg-linear-to-r" },
+  { text: "Partners", at: "top-[34%] right-[-6%]", fade: "bg-linear-to-l" },
+  { text: "Together", at: "bottom-[10%] left-[12%]", fade: "bg-linear-to-tr" },
+  { text: "Brands", at: "top-[18%] left-[46%] max-md:hidden", fade: "bg-linear-to-b" },
+  { text: "Since day one", at: "bottom-[30%] right-[18%] max-md:hidden", fade: "bg-linear-to-bl" },
+];
+
+/**
  * A plus at a corner of a cell, centred on the crossing of the grid's hairlines — half a pixel out
  * from the cell's own box, where the lines run
  */
@@ -50,15 +63,32 @@ function plusesOf(index, count) {
  * lines — then the logos come in one by one, row by row (the reveal moves the logos alone). Hovered,
  * a cell fills with the brand blue, its particles settle into the real logo and the client's name
  * appears bottom left (300 ms ease-out). Otherwise each logo blinks on its own beat, as the footer's
- * pieces do (animate-flicker). The logos are the proof — no heading, the label only.
- * It comes in out of What we do's room through the IGLOO clone's ice cut (IceCut, parallax): below a
- * level crack climbing the screen, rising the last of the way into place as the room drifts off
- * above it — scrubbed by the scroll, no snap. It goes on to the closing call as the page scrolls.
+ * pieces do (animate-flicker). The logos are the proof — no heading, the label only. Behind it all,
+ * a few words glow out of focus in the brand blue (GLOW_WORDS).
+ * It comes in right after What we do as the page scrolls (the user, 2026-12-11: normal scroll, no
+ * vacant space between them), its top frosted in by the IGLOO clone's level ice crack as What we
+ * do's foot is frosted away. It goes on to the closing call as the page scrolls.
  */
 export default function HomeClients() {
   return (
-    <IceCut arrive parallax>
-      <section aria-labelledby="clients-title" className="section bg-void text-paper">
+    <IceCut arrive space={false}>
+      <section aria-labelledby="clients-title" className="section relative isolate overflow-hidden bg-void text-paper">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 select-none">
+          {GLOW_WORDS.map(({ text, at, fade }) => (
+            <span
+              key={text}
+              className={cn(
+                "absolute font-primary text-display whitespace-nowrap blur-glow",
+                "from-brand to-transparent bg-clip-text text-transparent",
+                fade,
+                at,
+              )}
+            >
+              {text}
+            </span>
+          ))}
+        </div>
+
         <div className="container">
           <Eyebrow as="h2" id="clients-title" data-reveal="fade">
             Clients

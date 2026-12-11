@@ -1,10 +1,11 @@
 import { AmbientLight, DirectionalLight, Vector3 } from "three";
 
 /*
- * The planet's night, shared by the worlds that stand on it — Home's hero (brick-world.js) and its
- * closing call (closing-world.js): the moon behind the gate and the lights it gives the land, the
- * moonlit sand, the crystals' brand blue and the light inside them, and the wind's noise that drifts
- * sand over the dunes (planet/terrain.js).
+ * The planet's night, shared by the worlds that stand on it — Home's hero (brick-world.js) and the
+ * night world behind the pages' calls (night-world.js): the moon behind the gate and the lights it
+ * gives the land, the moonlit sand, the crystals' brand blue and the light inside them, and the
+ * wind's noise that drifts snow over the ground (planet/igloo-land.js) and sand over the dunes
+ * (planet/terrain.js).
  */
 
 /** The moon behind the gate (top right, the script's MOON_DIR), in three's units */

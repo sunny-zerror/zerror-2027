@@ -318,21 +318,26 @@ export default function AboutWalk() {
             if (motion) gsap.set(line, { autoAlpha: 0, y: 16 });
             return { key: copy.dataset.valueCopy, copy, line, split, shown: false };
           });
-          showValueRef.current = (key) =>
+          // One value's words at a time: going from one to the next, the new name waits for the old to rise away
+          showValueRef.current = (key) => {
+            const after = names.some((name) => name.shown && name.key !== key) ? WORDS.out.duration : 0;
             names.forEach((name) => {
               const show = name.key === key;
               if (show === name.shown) return;
               name.shown = show;
               if (!name.split) return gsap.set(name.copy, { autoAlpha: show ? 1 : 0 });
               if (show) {
+                // (back to one still half there: it comes straight back)
+                const wait = Number(gsap.getProperty(name.split.words[0], "opacity")) < 0.5 ? after : 0;
                 gsap.set(name.copy, { autoAlpha: 1 });
-                wordsIn(name.split.words);
-                partIn(name.line);
+                wordsIn(name.split.words, wait);
+                partIn(name.line, wait + 0.15);
                 return;
               }
               wordsOut(name.split.words, () => gsap.set(name.copy, { autoAlpha: 0 }));
               partOut(name.line);
             });
+          };
           showValueRef.current(activeRef.current);
           place(progressRef.current);
           timeline.eventCallback("onUpdate", function update() {

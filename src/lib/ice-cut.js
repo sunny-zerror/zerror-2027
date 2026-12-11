@@ -5,8 +5,8 @@
  * screen on a slant, its first scene drifting up only a little above it, its second rising the last
  * of the way into place below it: the Work page's page cut keeps that (src/lib/page-cut.js, cutShift).
  *
- * Home keeps one cut, What we do → Clients, the clone's own with the crack level (PARALLAX_SCROLL);
- * the rest of Home has none (the user, 2026-12-10).
+ * Home: What we do → Clients, the clone's own with the crack level (PARALLAX_SCROLL); hero → What we
+ * do, edge by edge with half a screen of black between (CUT_SCROLL, below — the user, 2026-12-11).
  *
  * About's sections (the user, 2026-12-10: "don't make it diagonally … perfectly
  * horizontal"; the older section "will normally scroll", a vacant space between the two for the

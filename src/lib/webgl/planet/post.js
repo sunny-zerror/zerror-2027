@@ -233,7 +233,13 @@ export function createPost(
 
       void main() {
         vec4 scene = texture2D(tScene, vUv);
-        vec3 color = agx((scene.rgb + texture2D(tBloom, vUv).rgb * uBloom) * uExposure);
+        vec3 bloom = texture2D(tBloom, vUv).rgb * uBloom;
+        // What was drawn as it's to be shown (its alpha over 1: the night world's crystals, the
+        // brand's blue exactly — AgX can't make that blue from any light) skips AgX; everything else
+        // covers as far as its alpha, up to 1
+        float shown = clamp(scene.a - 1.0, 0.0, 1.0);
+        scene.a = min(scene.a, 1.0);
+        vec3 color = mix(agx((scene.rgb + bloom) * uExposure), clamp(scene.rgb + bloom, 0.0, 1.0), shown);
 
         // The sky only shows where there's no land: the land's far reaches fade out (their alpha, the
         // haze, down to 0.08), but no star shows through the ground — it fades into the dark instead
@@ -294,19 +300,26 @@ export function createPost(
           vec3 ice = iceCut(screen);
           float shown = mix(1.0 - ice.x, ice.x, uIceSecond);
           // The far side of the crack is black, as the vacant space between the sections is (the
-          // user, 2026-12-10: black, not the night behind the page)
+          // user, 2026-12-10: black, not the night behind the page) — or, see-through (Home's hero),
+          // clear: the night behind the page shows there, as in its gap (the user, 2026-12-11)
+          #ifdef SEE_THROUGH
+          vec4 beyond = vec4(0.0);
+          #else
+          vec4 beyond = vec4(0.0, 0.0, 0.0, 1.0);
+          #endif
           if (shown <= 0.0) {
-            gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+            gl_FragColor = beyond;
             return;
           }
           vec4 noise = iceNoise();
           vec2 jolt = vec2(0.0, ${ICE_CUT.shift.toFixed(4)} * mix(-ice.z, 1.0 - ice.z, uIceSecond) / uIceScreen.x);
           float smear = mix(ice.y * noise.r, (1.0 - ice.y) * noise.g, uIceSecond);
           vec4 color = iceSmear(tFinish, vUv + jolt, iceDistortion(screen), smear);
-          // Premultiplied, as the canvas is: over black where the crack takes it
-          gl_FragColor = color * shown + vec4(0.0, 0.0, 0.0, 1.0 - shown);
+          // Premultiplied, as the canvas is: over what's beyond where the crack takes it
+          gl_FragColor = color * shown + beyond * (1.0 - shown);
         }
       `,
+      ...(seeThrough && { defines: { SEE_THROUGH: "" } }),
       depthTest: false,
       depthWrite: false,
     });

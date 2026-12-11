@@ -57,7 +57,7 @@ function Field({ name, label, error, textarea = false, ...props }) {
  * time from src/app/api/book/slots and shown in the visitor's own time zone (which they can
  * change); the last step books the time through src/app/api/book, and Cal.com emails the invite.
  * Then the confirmation, with the call for their own calendar, and the way to the work. `lead`
- * (the switch between the contact page's paths) sits at the start of the step row.
+ * (Back to the contact page’s question) sits at the start of the step row.
  */
 export default function ContactCall({ lead }) {
   const formRef = useRef(null);
@@ -218,16 +218,16 @@ export default function ContactCall({ lead }) {
 
   if (booked) {
     return (
-      <div role="status" className="flex flex-col items-start gap-6 md:mt-11">
+      <div role="status" className="flex flex-col items-center gap-6 text-center">
         <div className={cn(CARD, "w-full")}>
-          <span className="center size-10 rounded-full bg-brand">
+          <span className="mx-auto center size-10 rounded-full bg-brand">
             <RiCheckLine aria-hidden="true" className="size-6" />
           </span>
           <h2 className="h6 mt-5">You’re booked.</h2>
-          <p className="mt-2 max-w-md text-caption text-paper/75">
+          <p className="mx-auto mt-2 max-w-md text-caption text-paper/75">
             {dayLabel(day)} · {when} · {KIND}. The invite with the call link is on its way to your email.
           </p>
-          <p className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-caption">
+          <p className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-caption">
             <a href={booked.google} target="_blank" rel="noopener noreferrer" className={LINK}>
               Add to Google Calendar
             </a>
@@ -243,7 +243,7 @@ export default function ContactCall({ lead }) {
 
   return (
     <form ref={formRef} onSubmit={send} noValidate className="flex grow flex-col">
-      {/* The switch between the paths (ContactPaths), then where you are: the step, three bars, this one blue */}
+      {/* Back to the question (ContactPaths), then where you are: the step, three bars, this one blue */}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
         {lead}
         <div className="flex items-center gap-3">
@@ -433,7 +433,7 @@ export default function ContactCall({ lead }) {
             onClick={() => goTo(step - 1)}
             className="text-cta text-paper/70 transition-colors hover:text-paper"
           >
-            Back
+            Previous
           </button>
         )}
         <Button type="submit" disabled={status === "sending" || (step === 1 && !day) || (step === 2 && !slot)}>

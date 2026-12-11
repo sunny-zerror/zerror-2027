@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRef } from "react";
 import { clients } from "@/data/clients";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { cn } from "@/utils/cn";
 
 /** Seconds for one full lap of the logos when the page is still */
 const BASE_SPEED = 25;
@@ -26,10 +27,11 @@ function ClientLogos({ hidden = false }) {
 
 /**
  * Client logos in an endless row (as on zerrorstudios.com): it drifts left, runs faster the
- * faster the page scrolls, and turns round while scrolling up.
+ * faster the page scrolls, and turns round while scrolling up. It sits at the foot of every expertise
+ * hero (ExpertiseHero), over the room floor, so it is no section of its own: a part of that one.
  */
-export default function ClientMarquee() {
-  const sectionRef = useRef(null);
+export default function ClientMarquee({ className }) {
+  const rootRef = useRef(null);
   const trackRef = useRef(null);
 
   useGSAP(
@@ -64,17 +66,16 @@ export default function ClientMarquee() {
         return () => clearTimeout(settle);
       });
     },
-    { scope: sectionRef },
+    { scope: rootRef },
   );
 
   return (
-    // See-through: the page's backdrop and its shape stay on behind the logos (ParticleStage)
-    <section ref={sectionRef} data-shape="center" className="overflow-hidden md:pb-8">
+    <div ref={rootRef} className={cn("overflow-hidden", className)}>
       <h2 className="sr-only">Our clients</h2>
       <div ref={trackRef} className="flex w-max will-change-transform">
         <ClientLogos />
         <ClientLogos hidden />
       </div>
-    </section>
+    </div>
   );
 }

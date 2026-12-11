@@ -77,8 +77,6 @@ const START = {
   wave: 0,
   wave2: 0,
   sky: 0,
-  smoke: 0,
-  snow: 0,
   bloom: 1.5,
   grade: 0,
   weight: 0,
@@ -339,9 +337,8 @@ export function createIntro({ onUi, onEnd } = {}) {
     .catch((error) => console.warn("The hero's intro could not load:", error));
 
   // The clone's timeline, line for line (IglooScene.createIntroTimeline, with MainController's fade
-  // in from the flat colour alongside it); what it gives the clone's snow this world hasn't got (its
-  // LUT's gradient, `grade`, its smoke, `smoke` — the night's fog coming in — and its snow, `snow`,
-  // lie on the land: planet/igloo-land.js)
+  // in from the flat colour alongside it) — but for its smoke and its falling snow, which this world
+  // hasn't got; its LUT's gradient, `grade`, lies on the land (planet/igloo-land.js)
   const timeline = gsap.timeline({ paused: true, onComplete: end });
   timeline.fromTo(state, { fade: 0 }, { fade: 1, duration: 1, ease: "igloo-inOut3" }, 0);
   timeline.fromTo(state, { touch: 0 }, { touch: 1, duration: 5, ease: "power2.inOut" }, 2);
@@ -370,8 +367,6 @@ export function createIntro({ onUi, onEnd } = {}) {
   timeline.set(state, { digitsVisible: true }, 0);
   timeline.set(state, { digitsVisible: false }, 1.75 + 2);
   timeline.fromTo(state, { sky: 0 }, { sky: 1, duration: 3, ease: "power2.inOut" }, 1.5);
-  timeline.fromTo(state, { smoke: 0 }, { smoke: 1, duration: 3, ease: "power2.inOut" }, 2);
-  timeline.fromTo(state, { snow: 0 }, { snow: 1, duration: 4, ease: "power2.inOut" }, 2);
 
   // the finish
   timeline.fromTo(state, { bloom: 1.5 }, { bloom: 1, duration: 2, ease: "sine.inOut" }, 2.5);

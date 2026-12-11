@@ -27,7 +27,7 @@ export const walkStops = [
     heading: ["Made to look good.", "Built to perform."],
     accent: "perform.",
     line: "We work where design, technology and scale meet, so everything we make feels simple and is built to grow.",
-    place: "top-left",
+    place: "middle-left",
     still: "table",
   },
   {
@@ -44,7 +44,7 @@ export const walkStops = [
     id: "values",
     at: [0.52, 0.79],
     label: "What we stand for",
-    place: "top-left",
+    place: "middle-left",
     still: "lake",
   },
   {

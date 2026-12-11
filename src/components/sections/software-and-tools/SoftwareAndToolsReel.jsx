@@ -1,6 +1,11 @@
+import IceCut from "@/components/ui/IceCut";
 import Reel from "@/components/ui/Reel";
 
-/** The studio reel (public/videos/software-and-tools/) */
+/** The software and tools reel (public/videos/software-and-tools/, from zerrorstudios.com/expertise/software-and-tools), rising in below the hero through the ice cut (IceCut, ExpertiseHero) */
 export default function SoftwareAndToolsReel() {
-  return <Reel src="/videos/software-and-tools/reel.mp4" />;
+  return (
+    <IceCut arrive parallax>
+      <Reel src="/videos/software-and-tools/reel.mp4" />
+    </IceCut>
+  );
 }
