@@ -394,6 +394,43 @@
   }
 
   /*
+   * The loading screen's letters (components/layout/Loader.jsx): each one flickers like a failing
+   * tube, out of step with the others — stagger them with an inline animation-delay
+   */
+  --animate-loader-flicker: loader-flicker 1.6s steps(1, end) infinite;
+
+  @keyframes loader-flicker {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    8% {
+      opacity: 0.15;
+    }
+    12% {
+      opacity: 1;
+    }
+    18% {
+      opacity: 0.4;
+    }
+    22% {
+      opacity: 1;
+    }
+    55% {
+      opacity: 0.1;
+    }
+    60% {
+      opacity: 0.8;
+    }
+    63% {
+      opacity: 0.2;
+    }
+    68% {
+      opacity: 1;
+    }
+  }
+
+  /*
    * The sample dashboard (SoftwareAndToolsInAction): what a screen shows rises in as it opens —
    * stagger the pieces with an inline animation-delay; its dialog pops, its backdrop fades, the
    * bars that show it's listening rise and fall. Transforms, so they never fight translate-* / scale-*.
