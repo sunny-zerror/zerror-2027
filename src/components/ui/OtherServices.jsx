@@ -20,7 +20,13 @@ const VIEWS = { gear: { ...VIEW, scale: 1.15 } };
 /** Milliseconds between the cards' particle shapes starting, so their setup never lands in one frame */
 const STAGGER = 300;
 
-/** A service: its particle shape over the night haze, then its name and line — a link once its page exists */
+/**
+ * A service: its particle shape over the night haze, then its name and line — a link once its page
+ * exists, and then, pointed at, the card turns paper with its words in ink (the user, 2026-12-12).
+ * Its picture stays night: on a page with a backdrop the shape is drawn behind the card, through the
+ * picture, so the paper is no background of the card's — which would cover it — but floods out of
+ * the picture's box (shadow-flood), clipped to the card.
+ */
 function ServiceCard({ service, live }) {
   const cardRef = useRef(null);
   const linked = siteRoutes.some((route) => route.path === service.path);
@@ -32,8 +38,8 @@ function ServiceCard({ service, live }) {
       <Card
         {...(linked && { href: service.path })}
         className={cn(
-          "flex h-full flex-col rounded-xl border border-paper/10 p-3 transition-colors duration-300",
-          linked && "group hover:border-paper/25",
+          "flex h-full flex-col overflow-hidden rounded-xl border border-paper/10 p-3 transition-colors duration-300",
+          linked && "group hover:border-paper hover:text-ink",
         )}
       >
         {/*
@@ -44,7 +50,7 @@ function ServiceCard({ service, live }) {
         <div
           data-split-target={service.shape}
           data-split-scale={(VIEWS[service.shape] ?? VIEW).scale}
-          className="relative aspect-video overflow-hidden rounded-lg bg-night-haze on-backdrop:bg-transparent on-backdrop:bg-none"
+          className="relative aspect-video overflow-hidden rounded-lg bg-night-haze shadow-flood shadow-transparent transition-shadow duration-300 group-hover:shadow-paper on-backdrop:bg-transparent on-backdrop:bg-none"
         >
           {live && (
             <ParticleVolume
@@ -55,10 +61,13 @@ function ServiceCard({ service, live }) {
             />
           )}
         </div>
-        <div className="flex items-start justify-between gap-4 px-2 pt-5 pb-2">
+        {/* Positioned, so it's drawn over the picture's flood rather than under it */}
+        <div className="relative flex items-start justify-between gap-4 px-2 pt-5 pb-2">
           <div>
             <h3 className="h6">{service.title}</h3>
-            <p className="mt-1.5 text-caption text-mist">{service.text}</p>
+            <p className="mt-1.5 text-caption text-mist transition-colors duration-300 group-hover:text-muted">
+              {service.text}
+            </p>
           </div>
           {linked && (
             <RiArrowRightLine

@@ -3,14 +3,15 @@
 import { useRef, useSyncExternalStore } from "react";
 import { siteSound } from "@/lib/audio/site-sound";
 import { gsap, useGSAP } from "@/lib/gsap";
-import { chromeHeld, onChromeIn } from "@/utils/chrome";
+import { chromeHeld } from "@/utils/chrome";
 import { cn } from "@/utils/cn";
+import { whenEntered } from "@/utils/entry";
 import { prefersReducedMotion } from "@/utils/motion";
 
 /** The bars' resting heights (shares of their box), before they move */
 const BARS = [0.45, 0.8, 0.6, 1];
 
-/** Showing, where a page's intro has held it back: a fade over `duration` s */
+/** Showing, on a page whose intro holds the site's chrome back: a fade over `duration` s */
 const SHOW = { duration: 0.5, ease: "power2.out" };
 
 /**
@@ -18,9 +19,11 @@ const SHOW = { duration: 0.5, ease: "power2.out" };
  * it turns the site's sound on and off (src/lib/audio/site-sound.js) and remembers the choice. Its
  * bars move while the sound plays and lie low while it's off; drawn in difference, so it reads on
  * the dark pages and the white chapters alike — plain white on a page that's dark throughout (Home),
- * the same there, as that blend over a moving WebGL canvas costs every frame. On a page with an intro of its own (the Home hero)
- * it waits, hidden, till that lets the site's chrome in (src/utils/chrome.js) — then it shows, the
- * header following.
+ * the same there, as that blend over a moving WebGL canvas costs every frame. Entering the site turns
+ * the sound on (Loader), so this is there from that moment to turn it off (the user, 2026-12-12): on a
+ * page with an intro of its own (the Home hero), which holds the rest of the site's chrome back
+ * (src/utils/chrome.js), it no longer waits for that — it fades in as the visitor enters
+ * (src/utils/entry.js), the header still following the intro.
  */
 export default function SoundToggle() {
   const buttonRef = useRef(null);
@@ -36,11 +39,14 @@ export default function SoundToggle() {
       if (!chromeHeld()) return undefined;
       gsap.set(button, { autoAlpha: 0 });
       button.setAttribute("data-animated", "");
-      return onChromeIn(
-        contextSafe(() => {
-          gsap.to(button, { autoAlpha: 1, duration: prefersReducedMotion() ? 0 : SHOW.duration, ease: SHOW.ease });
-        }),
-      );
+      let gone = false;
+      const show = contextSafe(() => {
+        gsap.to(button, { autoAlpha: 1, duration: prefersReducedMotion() ? 0 : SHOW.duration, ease: SHOW.ease });
+      });
+      whenEntered().then(() => !gone && show());
+      return () => {
+        gone = true;
+      };
     },
     { scope: buttonRef },
   );

@@ -85,6 +85,11 @@ function bakingWorker() {
   return worker;
 }
 
+/** Starts the baking worker ahead of the first shape it bakes, so that one needn't wait for it to load */
+export function warmBaker() {
+  bakingWorker();
+}
+
 /**
  * The same, baked off the page's thread (voxel-field.js, run as a worker) — a few hundred ms that would
  * otherwise stall whatever's animating — resolving with the textures; on the spot where workers

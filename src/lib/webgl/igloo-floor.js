@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Mesh, ShaderMaterial, SRGBColorSpace, TextureLoader } from "three";
+import { BufferAttribute, BufferGeometry, ImageLoader, Mesh, ShaderMaterial, SRGBColorSpace, Texture } from "three";
 import { gsap } from "@/lib/gsap";
 
 /*
@@ -246,16 +246,36 @@ export class IglooFloor {
   }
 }
 
+/**
+ * Its two files — the rings and their colour — fetched and decoded once a visit: every page with the
+ * room builds its own floor from them, so the next page's is there at once (a failed load is tried again)
+ */
+let files = null;
+function floorFiles() {
+  files ??= Promise.all([
+    fetch(FLOOR_URL).then((response) => {
+      if (!response.ok) throw new Error(`${FLOOR_URL}: ${response.status}`);
+      return response.arrayBuffer();
+    }),
+    new ImageLoader().loadAsync(TEXTURE_URL),
+  ]).catch((error) => {
+    files = null;
+    throw error;
+  });
+  return files;
+}
+
+/** Fetches the floor's files ahead of the page that shows it (the menu, as its expertise pages fold open) */
+export function preloadIglooFloor() {
+  floorFiles().catch(() => {});
+}
+
 /** Loads the floor and its colour (see IglooFloor) — null if they can't load */
 export async function loadIglooFloor({ anisotropy = 1 } = {}) {
   try {
-    const [buffer, texture] = await Promise.all([
-      fetch(FLOOR_URL).then((response) => {
-        if (!response.ok) throw new Error(`${FLOOR_URL}: ${response.status}`);
-        return response.arrayBuffer();
-      }),
-      new TextureLoader().loadAsync(TEXTURE_URL),
-    ]);
+    const [buffer, image] = await floorFiles();
+    const texture = new Texture(image);
+    texture.needsUpdate = true;
     texture.colorSpace = SRGBColorSpace;
     // Its colour reads top row first, as the clone's KTX2 did
     texture.flipY = false;

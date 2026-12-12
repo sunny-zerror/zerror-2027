@@ -301,7 +301,8 @@ class NightWorld {
           });
         return () => {
           gsap.ticker.remove(this.tick);
-          trigger?.kill();
+          // false where it doesn't rise, not null: ?. would still call kill on it
+          if (trigger) trigger.kill();
           this.rise.to = 0;
         };
       },

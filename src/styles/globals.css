@@ -195,6 +195,10 @@
   --spacing-button-pixel-sm: calc(1.75rem / 3);
 
   /* Layout */
+  /* A colour flooding out of a box to fill whatever clips it, the box itself left clear → shadow-flood,
+     its colour a shadow-* one (Other services: a card turns paper round its see-through picture) */
+  --shadow-flood: 0 0 0 100vmax;
+
   --container-site: 120rem; /* max content width → .container, max-w-site */
   --container-menu: 26rem; /* the header menu from md up → md:w-menu */
   --container-demo: 64rem; /* the sample dashboard's window from md up → md:max-w-demo */
@@ -819,13 +823,9 @@
  * so nothing flashes before it starts — and show anyway after 3s.
  */
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  :is(
-    [data-heading-effect],
-    [data-img-effect],
-    [data-reveal],
-    [data-deck-rise],
-    [data-deck-fade]
-  ):not([data-animated]) {
+  :is([data-heading-effect], [data-img-effect], [data-reveal], [data-deck-rise], [data-deck-fade]):not(
+    [data-animated]
+  ) {
     visibility: hidden;
     animation: reveal-fallback 0s 3s forwards;
   }

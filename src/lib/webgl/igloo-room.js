@@ -3,12 +3,13 @@ import {
   CylinderGeometry,
   DoubleSide,
   Group,
+  ImageLoader,
   Mesh,
   PlaneGeometry,
   RepeatWrapping,
   ShaderMaterial,
   SRGBColorSpace,
-  TextureLoader,
+  Texture,
 } from "three";
 
 /*
@@ -241,10 +242,26 @@ export class IglooRoom {
   }
 }
 
+/** The triangles' image, fetched and decoded once a visit, as the floor's files are (igloo-floor.js) */
+let image = null;
+function trianglesImage() {
+  image ??= new ImageLoader().loadAsync(TRIANGLES_URL).catch((error) => {
+    image = null;
+    throw error;
+  });
+  return image;
+}
+
+/** Fetches the room's image ahead of the page that shows it */
+export function preloadIglooRoom() {
+  trianglesImage().catch(() => {});
+}
+
 /** Loads the room (its triangles) — null if they can't load */
 export async function loadIglooRoom({ anisotropy = 1 } = {}) {
   try {
-    const triangles = await new TextureLoader().loadAsync(TRIANGLES_URL);
+    const triangles = new Texture(await trianglesImage());
+    triangles.needsUpdate = true;
     // As the clone's KTX2: sRGB, repeating, read top row first
     triangles.colorSpace = SRGBColorSpace;
     triangles.flipY = false;

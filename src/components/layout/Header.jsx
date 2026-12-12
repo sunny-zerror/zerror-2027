@@ -14,6 +14,7 @@ import { chromeHeld, onChromeIn } from "@/utils/chrome";
 import { cn } from "@/utils/cn";
 import { prefersReducedMotion } from "@/utils/motion";
 import { isActivePath } from "@/utils/url";
+import { warmStage } from "@/utils/warm-stage";
 
 /** Menu links wait this long (ms) for the menu to fold away before the page changes */
 const CLOSE_DELAY = 500;
@@ -21,7 +22,8 @@ const CLOSE_DELAY = 500;
 /**
  * The bar dropping in: from `from` above the screen, `delay` s after the page opens — or, where a
  * page's intro holds the chrome back (waiting meanwhile at `held` opacity: unseen, but drawn),
- * `afterSound` s after it lets it in, as the sound toggle shows (SoundToggle) — over `duration` s
+ * `afterSound` s after it lets it in (the sound toggle is there already, from the moment the visitor
+ * entered: SoundToggle) — over `duration` s
  */
 const DROP = { from: "-6rem", delay: 1, held: 0.01, afterSound: 0.4, duration: 0.5, ease: "power2.inOut" };
 
@@ -55,13 +57,19 @@ function PlusMinus({ open }) {
   );
 }
 
-/** A nav group ("What we do"): a row that folds its pages open underneath */
+/**
+ * A nav group ("What we do"): a row that folds its pages open underneath. Its pages are the expertise
+ * ones, each with a WebGL hero: pointing at the row (or reaching it by keyboard or touch) gets that
+ * stage ready ahead (warmStage)
+ */
 function MenuGroup({ id, item, open, onToggle, pathname, onNavigate }) {
   return (
     <>
       <button
         type="button"
         onClick={onToggle}
+        onPointerEnter={warmStage}
+        onFocus={warmStage}
         aria-expanded={open}
         aria-controls={id}
         className="group flex h-11 w-full items-center justify-between px-5 transition-colors hover:bg-paper/10"
@@ -133,7 +141,7 @@ export default function Header() {
   const { pitchDeck, bookCall } = siteConfig.menuActions;
 
   // The bar drops in a moment after the page opens — or, on a page with an intro of its own (the
-  // Home hero), once that lets the site's chrome in, just after the sound toggle shows
+  // Home hero), a moment after that lets the site's chrome in
   // (src/utils/chrome.js). globals.css keeps it out of sight till its script takes over; with
   // reduced motion it simply appears
   useGSAP(

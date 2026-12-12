@@ -41,15 +41,15 @@ import { gsap } from "@/lib/gsap";
 import { ICE_CUT, SECTION_CUT } from "@/lib/ice-cut";
 import { loadBrickPlatform } from "@/lib/webgl/brick-platform";
 import { backdropCovered, setBackdropDrawing, warmUp } from "@/lib/webgl/cover";
-import { loadIglooFloor } from "@/lib/webgl/igloo-floor";
-import { loadIglooRoom } from "@/lib/webgl/igloo-room";
+import { loadIglooFloor, preloadIglooFloor } from "@/lib/webgl/igloo-floor";
+import { loadIglooRoom, preloadIglooRoom } from "@/lib/webgl/igloo-room";
 import { Fluid } from "@/lib/webgl/fluid";
 import { createIceCut, glslIceCut } from "@/lib/webgl/ice-cut";
 import { glslBitangentNoise, glslFit, glslLinearStep, glslRotateY, glslTiming } from "@/lib/webgl/glsl";
 import { DRIFT_SPEED, glslNightGradient, readHex, toOklab } from "@/lib/webgl/night-gradient";
 import { createFullscreenTriangle, createPassMaterial, Pass, passVertexShader } from "@/lib/webgl/pass";
 import { shapes } from "@/lib/webgl/shapes";
-import { bakeVoxelVolume, createVoxelVolume, TONES } from "@/lib/webgl/voxels";
+import { bakeVoxelVolume, createVoxelVolume, TONES, warmBaker } from "@/lib/webgl/voxels";
 
 /*
  * The Igloo footer's volumetric particles (LinkVolumes in the IGLOO clone), line for line, with
@@ -103,6 +103,50 @@ const IGLOO = {
  * Phones and small canvases keep the footer's count.
  */
 const DETAIL = { particles: 300000, minWidth: 768, volume: 128 };
+
+/**
+ * How much of that a device gets (the user, 2026-12-12: the expertise heroes must run without lag on
+ * low-end devices too) — the first as it was; then fewer particles (their beads larger, so the shape
+ * is as bright: uSize), a coarser volume, fewer pixels to a CSS px and a lighter SMAA: for a device
+ * with few cores or little memory, or one saving data; and for one with fewer still, or no GPU of
+ * its own. `particles` on a canvas DETAIL.minWidth wide or more, `phone` under it.
+ */
+const TIERS = [
+  { particles: DETAIL.particles, phone: IGLOO.particles, volume: DETAIL.volume, pixelRatio: 2, smaa: SMAAPreset.HIGH },
+  { particles: 150000, phone: 100000, volume: 96, pixelRatio: 1.5, smaa: SMAAPreset.MEDIUM },
+  { particles: 80000, phone: 60000, volume: 64, pixelRatio: 1, smaa: SMAAPreset.LOW },
+];
+
+/**
+ * The first shape's volume while its full one bakes off the page's thread (refineVolume): `draft`³,
+ * baked on the spot in a few ms where the full one would hold the page — as it's coming in — for
+ * a tenth of a second, and several times that on a slow device. Its particles are still unseen.
+ */
+const DRAFT_VOLUME = 48;
+
+/**
+ * Keeping pace on whatever GPU it meets: once the entrance is over (`after` s drawn) the frames are
+ * timed, `window` at a time (one over `stall` ms is the page busy, not the pace: the count starts
+ * over). Slower than `slow` ms a frame on average, it draws fewer pixels — the next of `steps`, a
+ * share of the tier's pixel ratio, never under `floor` — and times them again: no faster for it
+ * (not `gain` of the time it took), the screen is what's slow (a capped or throttled one) — it
+ * goes back a step and leaves it there. What it found holds for the visit's later pages (pace).
+ */
+const ADAPT = { after: 4, window: 90, stall: 100, slow: 24, steps: [1, 0.8, 0.65, 0.5], floor: 0.6, gain: 0.9 };
+const pace = { step: 0, settled: false };
+
+/** The device's TIERS entry, from what it says of itself and its GPU (`gl`) — a tier lower once it has had to halve its pixels */
+function deviceTier(gl) {
+  const cores = navigator.hardwareConcurrency || 8;
+  const memory = navigator.deviceMemory || 8;
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+  let tier = 0;
+  if (cores <= 4 || memory <= 4 || navigator.connection?.saveData) tier = 1;
+  if (cores <= 2 || memory <= 2 || /swiftshader|llvmpipe|software|basic render/i.test(gpu)) tier = 2;
+  if (pace.step >= 2) tier += 1;
+  return TIERS[Math.min(tier, TIERS.length - 1)];
+}
 
 /** This hero's framing: the share of the host's box the shape fills — its height, or its width on tall screens */
 const FRAME = { heightShare: 0.66, widthShare: 0.92 };
@@ -264,7 +308,7 @@ const MOTION = 0.5;
  * shape starts at `gather` of its strength and grows to full over `settle` seconds, so they drift
  * onto it rather than rush
  */
-const INTRO = { fadeIn: 2, glow: 0.15, gather: 0.5, settle: 2.6 };
+const INTRO = { fadeIn: 2, glow: 0.15, gather: 0.5, settle: 2.6, delay: 0.3, landing: { fadeIn: 1.2, delay: 0.05 } };
 
 /**
  * The shape leans in 3D to face the mouse (updateLean): up to `y` radians either way as it crosses
@@ -808,8 +852,9 @@ class ParticleVolume {
     host.append(canvas);
     if (process.env.NODE_ENV === "development") window.__pvTEMP = this;
 
-    // DETAIL's count on a big canvas, the footer's on a small one
-    const particles = host.clientWidth >= DETAIL.minWidth ? DETAIL.particles : IGLOO.particles;
+    // As much as the device can take (TIERS): its count for a big canvas, or for a small one
+    this.detail = deviceTier(this.renderer.getContext());
+    const particles = host.clientWidth >= DETAIL.minWidth ? this.detail.particles : this.detail.phone;
     const size = Math.max(Math.ceil(Math.sqrt(particles) / 4) * 4, 4);
     this.scene = new Scene();
     this.camera = new PerspectiveCamera(IGLOO.fov, 1, 0.1, 100);
@@ -846,8 +891,13 @@ class ParticleVolume {
     this.targets = [createTarget(), createTarget()];
     this.current = 0;
 
-    this.volume = createVoxelVolume(shapes[shape] ?? shapes.gear, {
-      resolution: DETAIL.volume,
+    // Its volume: in full on the spot where it's needed at once — formed ahead (view.formed), or
+    // settled for a still frame (reduced motion) — else a draft now, the full one taking over
+    // (refineVolume) while the entrance's particles are still unseen
+    const source = shapes[shape] ?? shapes.gear;
+    const atOnce = Boolean(this.view.formed) || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.volume = createVoxelVolume(source, {
+      resolution: atOnce ? this.detail.volume : DRAFT_VOLUME,
       fill: IGLOO.volumeFill,
     });
     // Where it stands, should it land
@@ -856,6 +906,7 @@ class ParticleVolume {
     // off the page's thread a few seconds in, so a switch never waits on one
     this.shapeName = shapes[shape] ? shape : "gear";
     this.shapeVolumes = new Map([[this.shapeName, this.volume]]);
+    if (!atOnce) this.draft = this.volume;
     this.shapeTimer = window.setTimeout(() => this.makeShapeVolumes(), 3500);
 
     // The split (updateSplit): shared by the simulation and the drawing, which both carry each
@@ -1032,12 +1083,13 @@ class ParticleVolume {
       this.cutPass.enabled = false;
       this.composer.addPass(this.cutPass);
     }
-    const finalPass = new EffectPass(this.camera, new SMAAEffect({ preset: SMAAPreset.HIGH }));
+    const finalPass = new EffectPass(this.camera, new SMAAEffect({ preset: this.detail.smaa }));
     finalPass.dithering = true;
     this.composer.addPass(finalPass);
 
     this.tick = this.tick.bind(this);
     this.listen();
+    if (this.draft) this.refineVolume(source);
 
     // Motion on, the footer as it plays — its entrance the first time the shape is on screen, as a
     // page may build it ahead of time (the hero's is on screen at once), or none for a shape the page
@@ -1064,6 +1116,62 @@ class ParticleVolume {
     // asked for now, for that
     this.preparePlatform();
     warmUp(() => this.warm());
+  }
+
+  /**
+   * The first shape's full volume, baked off the page's thread (bakeVoxelVolume), takes over from
+   * its draft — wherever that still is: the shape's own textures, and the split's till its groups'
+   * are made. A switch to another shape meanwhile keeps what it set.
+   */
+  refineVolume(source) {
+    const { draft, shapeName } = this;
+    bakeVoxelVolume(source, { resolution: this.detail.volume, fill: IGLOO.volumeFill }).then((volume) => {
+      if (this.disposed) return volume.dispose();
+      this.draft = null;
+      this.volume = volume;
+      this.shapeVolumes.set(shapeName, volume);
+      for (const uniform of [...Object.values(this.simulation.uniforms), ...Object.values(this.material.uniforms)]) {
+        if (uniform.value === draft.field) uniform.value = volume.field;
+        else if (uniform.value === draft.tone) uniform.value = volume.tone;
+      }
+      draft.dispose();
+    });
+  }
+
+  /**
+   * Keeps pace (ADAPT): times the frames drawn, `deltaTime` ms each, and draws fewer pixels when
+   * they come too slowly — unless that doesn't make them come any faster
+   */
+  watchPace(deltaTime) {
+    if (pace.settled || this.time < ADAPT.after || !this.box) return;
+    if (deltaTime > ADAPT.stall) {
+      this.paced = null;
+      return;
+    }
+    const paced = (this.paced ??= { ms: 0, frames: 0 });
+    paced.ms += deltaTime;
+    if (++paced.frames < ADAPT.window) return;
+    const mean = paced.ms / paced.frames;
+    this.paced = null;
+    const resize = () => this.setSize(this.box.width, this.box.height);
+    // A step down just now: no faster for it, the pace isn't the drawing's — back up, and left there
+    if (this.probing) {
+      const helped = mean < this.probing * ADAPT.gain;
+      this.probing = null;
+      if (!helped) {
+        pace.step -= 1;
+        pace.settled = true;
+        return resize();
+      }
+    }
+    if (mean <= ADAPT.slow) return;
+    if (pace.step === ADAPT.steps.length - 1) {
+      pace.settled = true;
+      return;
+    }
+    this.probing = mean;
+    pace.step += 1;
+    resize();
   }
 
   /**
@@ -1227,7 +1335,9 @@ class ParticleVolume {
     // The canvas reaches from the box's bottom up to the top of the section, behind the heading
     const lift = Math.max(0, this.host.getBoundingClientRect().top - this.section.getBoundingClientRect().top);
     const canvasHeight = height + lift;
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    // As many pixels as the tier allows — fewer where the frames came too slowly (ADAPT)
+    const sharpest = Math.min(window.devicePixelRatio || 1, this.detail.pixelRatio);
+    const pixelRatio = Math.max(Math.min(ADAPT.floor, sharpest), sharpest * ADAPT.steps[pace.step]);
     this.renderer.setPixelRatio(pixelRatio);
     // Sizes the canvas (CSS too: a canvas doesn't stretch between left / right like a box would)
     this.composer.setSize(width, canvasHeight);
@@ -1536,7 +1646,7 @@ class ParticleVolume {
     const name = (this.view.shapes ?? []).find((candidate) => shapes[candidate] && !this.shapeVolumes.has(candidate));
     if (!name) return;
     this.bakingShape = true;
-    bakeVoxelVolume(shapes[name], { resolution: DETAIL.volume, fill: IGLOO.volumeFill }).then((volume) => {
+    bakeVoxelVolume(shapes[name], { resolution: this.detail.volume, fill: IGLOO.volumeFill }).then((volume) => {
       this.bakingShape = false;
       // Gone, or a switch couldn't wait and baked it on the spot meanwhile
       if (this.disposed || this.shapeVolumes.has(name)) return volume.dispose();
@@ -1592,7 +1702,7 @@ class ParticleVolume {
     if (!shapes[name] || name === this.shapeName) return;
     let volume = this.shapeVolumes.get(name);
     if (!volume) {
-      volume = createVoxelVolume(shapes[name], { resolution: DETAIL.volume, fill: IGLOO.volumeFill });
+      volume = createVoxelVolume(shapes[name], { resolution: this.detail.volume, fill: IGLOO.volumeFill });
       this.shapeVolumes.set(name, volume);
     }
     // The page's order: the first shape, then its others
@@ -1648,7 +1758,7 @@ class ParticleVolume {
     const shape = (this.view.targets ?? []).map((target) => target.shape).find((name) => !this.splitVolumes.has(name));
     if (!shape) return;
     this.bakingSplit = true;
-    bakeVoxelVolume(shapes[shape] ?? shapes.gear, { resolution: DETAIL.volume, fill: IGLOO.volumeFill }).then(
+    bakeVoxelVolume(shapes[shape] ?? shapes.gear, { resolution: this.detail.volume, fill: IGLOO.volumeFill }).then(
       (volume) => {
         this.bakingSplit = false;
         if (this.disposed || this.splitVolumes.has(shape)) return volume.dispose();
@@ -1699,10 +1809,12 @@ class ParticleVolume {
   playIntro() {
     const { uVisible, uAlpha, uInitialGlow } = this.material.uniforms;
     const { uShowNoise, uInteractForce, uGather } = this.simulation.uniforms;
+    // Landed from the start (an expertise hero: the room is up at once), the shape isn't kept waiting
+    const { delay, fadeIn } = this.view.land > 0 ? INTRO.landing : INTRO;
     gsap
-      .timeline({ delay: 0.3 })
+      .timeline({ delay })
       .set(uVisible, { value: 1 }, 0)
-      .fromTo(uAlpha, { value: 0 }, { value: 1, duration: INTRO.fadeIn, ease: "power2.inOut" }, 0)
+      .fromTo(uAlpha, { value: 0 }, { value: 1, duration: fadeIn, ease: "power2.inOut" }, 0)
       .fromTo(uGather, { value: INTRO.gather }, { value: 1, duration: INTRO.settle, ease: "power1.inOut" }, 0)
       .fromTo(uShowNoise, { value: 1 }, { value: 0, duration: 1, ease: "power1.inOut" }, 0.8)
       .fromTo(uInitialGlow, { value: INTRO.glow }, { value: 0, duration: 0.8, ease: "power1.inOut" }, 1.6)
@@ -1798,6 +1910,7 @@ class ParticleVolume {
       this.simulate(ratio);
     }
     this.render(deltaTime / 1000);
+    if (this.points.visible) this.watchPace(deltaTime);
   }
 
   /**
@@ -1977,6 +2090,7 @@ class ParticleVolume {
     this.room?.dispose();
     this.splitVolumes.forEach((volume) => volume.dispose());
     this.shapeVolumes.forEach((volume) => volume !== this.volume && volume.dispose());
+    if (this.draft !== this.volume) this.draft?.dispose();
     this.motion.revert();
     gsap.ticker.remove(this.tick);
     this.flipping?.kill();
@@ -2008,6 +2122,16 @@ class ParticleVolume {
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
+}
+
+/**
+ * Ahead of a page that stands its shape in the room (the menu, as its expertise pages fold open):
+ * the room's files fetched and the baking worker started, so the page's stage has them the moment it's built
+ */
+export function warmParticleVolume() {
+  preloadIglooFloor();
+  preloadIglooRoom();
+  warmBaker();
 }
 
 /** Starts a particle shape in `host` (an element that fills its section) — null without WebGL 2 */

@@ -20,6 +20,7 @@ import { KEY_POINTS, storyAt } from "@/lib/hero-story";
 import { createBricks, FOOTPRINT, GROW, HALVES, STAGE, STORY } from "@/lib/webgl/brick-world/bricks";
 import { createIntro } from "@/lib/webgl/brick-world/intro";
 import { holdQuiet, liftCurtain, setCovering } from "@/lib/webgl/cover";
+import { whenEntered } from "@/utils/entry";
 import { SECTION_CUT } from "@/lib/ice-cut";
 import { createIceCut } from "@/lib/webgl/ice-cut";
 import { readHex } from "@/lib/webgl/night-gradient";
@@ -662,7 +663,8 @@ class BrickWorld {
       this.post.compileCut(),
     ]);
     this.renderer.setRenderTarget(null);
-    Promise.all([compiled, liftCurtain()])
+    // …and for the visitor: the first page waits behind the loading screen till they enter
+    Promise.all([compiled, liftCurtain(), whenEntered()])
       .catch(() => {})
       .then(() => {
         target.dispose();

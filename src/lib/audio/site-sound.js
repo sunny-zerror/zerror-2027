@@ -12,9 +12,10 @@
  * them, or other files in their place — change SOUNDS (each file as .ogg, with an .m4a beside it
  * for browsers that can't decode Ogg Opus).
  *
- * Off until the visitor turns it on (SoundToggle) — browsers only let sound start from a click or
- * a key — and nothing is downloaded until then. The choice is remembered; turned on before, it
- * starts again at their first click or key on the next visit. It fades out while the tab is hidden.
+ * Off until the visitor enters the site — the loading screen's Start the journey button turns it on
+ * (Loader; the user, 2026-12-12) — as browsers only let sound start from a click or a key, and
+ * nothing is downloaded until then. SoundToggle turns it off and on again; a new visit starts over,
+ * off till its own press. It fades out while the tab is hidden.
  *
  *   siteSound.setOn(true | false)       the toggle
  *   siteSound.subscribe(listener)       for the toggle's state; siteSound.on
@@ -75,7 +76,7 @@ class SiteSound {
 
   constructor() {
     if (typeof window === "undefined") return;
-    // Every visit opens with the sound off (the user, 2026-12-09) — only the toggle turns it on
+    // Every visit opens with the sound off (the user, 2026-12-09) — entering the site turns it on (Loader), the toggle off and on
     document.addEventListener("visibilitychange", () => this.onVisibility());
     // A click on anything clickable clicks (play() stays quiet while the sound's off)
     document.addEventListener(
