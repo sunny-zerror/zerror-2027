@@ -50,6 +50,7 @@ import { DRIFT_SPEED, glslNightGradient, readHex, toOklab } from "@/lib/webgl/ni
 import { createFullscreenTriangle, createPassMaterial, Pass, passVertexShader } from "@/lib/webgl/pass";
 import { shapes } from "@/lib/webgl/shapes";
 import { bakeVoxelVolume, createVoxelVolume, TONES, warmBaker } from "@/lib/webgl/voxels";
+import { whenEntered } from "@/utils/entry";
 
 /*
  * The Igloo footer's volumetric particles (LinkVolumes in the IGLOO clone), line for line, with
@@ -306,9 +307,23 @@ const MOTION = 0.5;
  * with only `glow` of the footer's white — its blending adds each particle's light over what's
  * behind it, so a whiter cloud of them, still spread out, burns to a flash — while the pull onto the
  * shape starts at `gather` of its strength and grows to full over `settle` seconds, so they drift
- * onto it rather than rush
+ * onto it rather than rush. It waits for the visitor to enter the site (src/utils/entry.js), or it
+ * would play out unseen behind the loading screen.
+ *
+ * `landing`: landed from the start (an expertise hero), the shape comes first and its room after it
+ * (the user, 2026-12-12) — the particles at once (`delay`) and quicker (`fadeIn`); `room` s on, the
+ * shape there, its floor opens from its middle out over `floor` s, its pieces stirring as on a
+ * landing; and `gap` s into that the forcefield and the ring of light come up round the shape over
+ * `walls` s (bringRoom). A floor still loading then comes in the same way once it's there.
  */
-const INTRO = { fadeIn: 2, glow: 0.15, gather: 0.5, settle: 2.6, delay: 0.3, landing: { fadeIn: 1.2, delay: 0.05 } };
+const INTRO = {
+  fadeIn: 2,
+  glow: 0.15,
+  gather: 0.5,
+  settle: 2.6,
+  delay: 0.3,
+  landing: { fadeIn: 1.2, delay: 0.05, room: 1.3, floor: 1.6, gap: 0.5, walls: 1.2 },
+};
 
 /**
  * The shape leans in 3D to face the mouse (updateLean): up to `y` radians either way as it crosses
@@ -776,8 +791,16 @@ class ParticleVolume {
   /** Been on screen yet — and whether the entrance is waiting for that */
   seen = false;
   introPending = false;
-  /** Seen, but the page's hero heading is still on: the entrance waits for it (startIntro) */
+  /** Seen, but the page's hero heading is still on, or the visitor hasn't entered the site: the entrance waits (startIntro) */
   introWaiting = false;
+  /** The visitor has entered the site (src/utils/entry.js): the loading screen is out of the way */
+  entered = false;
+  /**
+   * A landing's floor and the room on it, as far in as the entrance has brought them (0–1: INTRO.landing)
+   * — and when it's to bring them (seconds on the engine's clock), till it has
+   */
+  entrance = { floor: 1, room: 1 };
+  roomAt = null;
   /** Formed ahead (view.formed), its particles not yet settled on the shape (settle) */
   unsettled = false;
   /** The mouse on the page (client px), null while it's off it; the shape's lean towards it (radians about x and y) */
@@ -1088,6 +1111,7 @@ class ParticleVolume {
     this.composer.addPass(finalPass);
 
     this.tick = this.tick.bind(this);
+    whenEntered().then(() => (this.entered = true));
     this.listen();
     if (this.draft) this.refineVolume(source);
 
@@ -1100,12 +1124,19 @@ class ParticleVolume {
       ({ conditions }) => {
         if (conditions.reduce) return this.showStill();
         if (this.view.formed) this.formAhead();
-        else if (this.seen) this.startIntro();
-        else this.introPending = true;
+        else {
+          // An entrance to come: a landing's floor and room wait for it (playIntro), unseen till then
+          this.entrance.floor = this.entrance.room = 0;
+          if (this.seen) this.startIntro();
+          else this.introPending = true;
+        }
         gsap.ticker.add(this.tick);
         return () => {
           this.introPending = false;
           this.introWaiting = false;
+          this.roomAt = null;
+          gsap.killTweensOf(this.entrance);
+          this.entrance.floor = this.entrance.room = 1;
           gsap.ticker.remove(this.tick);
         };
       },
@@ -1485,8 +1516,8 @@ class ParticleVolume {
     // and its near part would still be drawn over what follows — fine under a covering section, not
     // over a see-through one (an expertise hero's reel)
     const shown = presence > 0 && target.bottom > 0 && top > -0.6 * fullHeight;
-    platform.mesh.visible = shown && Math.min(top, rimTop) < canvasHeight + 2;
-    platform.update(this.time, presence);
+    platform.mesh.visible = shown && this.entrance.floor > 0 && Math.min(top, rimTop) < canvasHeight + 2;
+    platform.update(this.time, presence * this.entrance.floor);
     platform.mesh.matrix.compose(
       this.platformPosition,
       this.baseQuaternion,
@@ -1498,11 +1529,11 @@ class ParticleVolume {
     // well above the floor (canvas px are model units at the foot's depth, times pixelsPerUnit)
     if (room) {
       const roomTop = top - room.height * fit.podium * this.pixelsPerUnit * perspective;
-      room.group.visible = shown && roomTop < canvasHeight + 2;
+      room.group.visible = shown && this.entrance.room > 0 && roomTop < canvasHeight + 2;
       room.group.position.copy(this.platformPosition);
       room.group.quaternion.copy(this.baseQuaternion);
       room.group.scale.setScalar(fit.podium);
-      room.update(this.time, presence);
+      room.update(this.time, presence * this.entrance.room);
     }
   }
 
@@ -1774,9 +1805,12 @@ class ParticleVolume {
    * shading — and from then on the pointer can stir them. The swirl calms well before the end, so
    * they've landed by then.
    */
-  /** The entrance now — or, while the page holds it (view.holdIntro: its hero heading is on), once it lets go */
+  /**
+   * The entrance now — or, while the page holds it (view.holdIntro: its hero heading is on) or the
+   * visitor is still at the loading screen, once that's over (tick)
+   */
   startIntro() {
-    if (this.view.holdIntro) this.introWaiting = true;
+    if (this.view.holdIntro || !this.entered) this.introWaiting = true;
     else this.playIntro();
   }
 
@@ -1810,7 +1844,11 @@ class ParticleVolume {
     const { uVisible, uAlpha, uInitialGlow } = this.material.uniforms;
     const { uShowNoise, uInteractForce, uGather } = this.simulation.uniforms;
     // Landed from the start (an expertise hero: the room is up at once), the shape isn't kept waiting
-    const { delay, fadeIn } = this.view.land > 0 ? INTRO.landing : INTRO;
+    const landing = this.view.land > 0;
+    const { delay, fadeIn } = landing ? INTRO.landing : INTRO;
+    // The room after the shape (tick → bringRoom) — or, no landing here, any later one's floor as it is
+    if (landing) this.roomAt = this.time + delay + INTRO.landing.room;
+    else this.entrance.floor = this.entrance.room = 1;
     gsap
       .timeline({ delay })
       .set(uVisible, { value: 1 }, 0)
@@ -1819,6 +1857,19 @@ class ParticleVolume {
       .fromTo(uShowNoise, { value: 1 }, { value: 0, duration: 1, ease: "power1.inOut" }, 0.8)
       .fromTo(uInitialGlow, { value: INTRO.glow }, { value: 0, duration: 0.8, ease: "power1.inOut" }, 1.6)
       .fromTo(uInteractForce, { value: 0 }, { value: 1, duration: 0.6, ease: "power1.inOut" }, 2.2);
+  }
+
+  /**
+   * The landing's floor and room come in, the shape there (INTRO.landing): the floor opens from its
+   * middle out, its pieces stirring as on a landing, then the forcefield and the ring come up round the shape
+   */
+  bringRoom() {
+    const { floor, gap, walls } = INTRO.landing;
+    this.platform?.land();
+    gsap
+      .timeline()
+      .to(this.entrance, { floor: 1, duration: floor, ease: "power2.out" }, 0)
+      .to(this.entrance, { room: 1, duration: walls, ease: "power2.inOut" }, gap);
   }
 
   /** Reduced motion: settle the particles on the shape, face on, and draw them — and the background — once */
@@ -1897,10 +1948,15 @@ class ParticleVolume {
     // Just come down onto the platform (it was coming up a moment ago)
     if (this.landed && this.wasLanded === false && this.platform?.mesh.visible) this.touchDown();
     this.wasLanded = this.landed;
-    // The page's heading has gone: the entrance can start
-    if (this.introWaiting && !this.view.holdIntro) {
+    // The page's heading has gone, the visitor is in: the entrance can start
+    if (this.introWaiting && !this.view.holdIntro && this.entered) {
       this.introWaiting = false;
       this.playIntro();
+    }
+    // The shape's there, and its floor is loaded: its room comes in
+    if (this.roomAt !== null && this.platform && this.time >= this.roomAt) {
+      this.roomAt = null;
+      this.bringRoom();
     }
     // Particles away (view.presence 0), or waiting for their entrance: the background drifts on
     // alone, nothing else is simulated — so the shape still forms when they come
@@ -2094,7 +2150,7 @@ class ParticleVolume {
     this.motion.revert();
     gsap.ticker.remove(this.tick);
     this.flipping?.kill();
-    gsap.killTweensOf([this.simulation.uniforms.uAdditionalNoise, this.points.position]);
+    gsap.killTweensOf([this.simulation.uniforms.uAdditionalNoise, this.points.position, this.entrance]);
     this.surface.removeEventListener("pointermove", this.onPointerMove);
     this.surface.removeEventListener("click", this.onClick);
     window.removeEventListener("pointermove", this.onAim);

@@ -11,7 +11,7 @@ import { cn } from "@/utils/cn";
  * (src/data/disciplines.js). See-through: the page's backdrop shows on its own behind it
  * (data-shape="none", the megaphone gone). The dial holds still on the left (on phones, at the
  * top) while the disciplines scroll by on the right; the one crossing the middle of the screen is
- * open — its heading lights up and its line shows beside it, the dial fills another fifth and the
+ * open — its heading lights up and its line shows under it, the dial fills another fifth and the
  * icon's pixels flip over to its own (PixelDial).
  */
 export default function BrandingMarketingAndSeoDisciplines() {
@@ -41,7 +41,7 @@ export default function BrandingMarketingAndSeoDisciplines() {
             step={active}
             from={from}
             steps={disciplines.length}
-            className="size-56 md:size-80"
+            className="size-56 md:size-96"
           />
         </div>
 
@@ -50,10 +50,7 @@ export default function BrandingMarketingAndSeoDisciplines() {
           {disciplines.map((discipline, index) => {
             const open = index === active;
             return (
-              <li
-                key={discipline.title}
-                className="grid h-step content-center gap-2 md:grid-cols-2 md:items-center md:gap-grid"
-              >
+              <li key={discipline.title} className="grid h-step content-center gap-2 md:gap-3">
                 <h3
                   data-heading-effect
                   className={cn(
