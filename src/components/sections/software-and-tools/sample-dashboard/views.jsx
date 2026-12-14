@@ -42,8 +42,8 @@ import {
 const WAY_ICONS = { room: RiTeamLine, call: RiVideoOnLine, notes: RiStickyNoteLine, translate: RiTranslate2 };
 const PROMISE_ICONS = { audio: RiShieldCheckLine, people: RiGroupLine };
 
-/** A screen's column: centred, with room round it from md up */
-const COLUMN = "mx-auto w-full px-4 pb-5 md:px-8 md:pt-6";
+/** A screen's column: the window's whole width, with room round it from md up — more in a wide window */
+const COLUMN = "mx-auto w-full px-4 pb-5 md:px-8 md:pt-6 md:pb-8 lg:px-10 lg:pt-8 lg:pb-10";
 
 /** The blue, filled button */
 const PRIMARY = "rounded-full bg-brand font-medium text-paper transition-colors hover:bg-brand/85";
@@ -58,7 +58,7 @@ function MeetingRow({ meeting, status, onClick }) {
     <Row
       {...(onClick && { type: "button", onClick })}
       className={cn(
-        "flex w-full items-center gap-3 px-4 py-2.5 text-left",
+        "flex w-full items-center gap-3 px-4 py-2.5 text-left lg:gap-6 lg:px-5 lg:py-3.5",
         onClick && "transition-colors hover:bg-surface/70",
       )}
     >
@@ -66,11 +66,11 @@ function MeetingRow({ meeting, status, onClick }) {
         <span className="block truncate text-ui font-medium">{meeting.title}</span>
         <span className="block truncate text-ui-sm text-muted">{meeting.where}</span>
       </span>
-      <span className="w-24 shrink-0 font-mono text-ui-sm text-muted max-md:hidden">
+      <span className="w-24 shrink-0 font-mono text-ui-sm text-muted max-md:hidden lg:w-32">
         {meeting.date} {meeting.time}
       </span>
-      <Avatars names={meeting.people} className="w-20 shrink-0 max-md:hidden" />
-      <span className="flex shrink-0 flex-col items-end gap-1 md:w-20">
+      <Avatars names={meeting.people} className="w-20 shrink-0 max-md:hidden lg:w-28" />
+      <span className="flex shrink-0 flex-col items-end gap-1 md:w-20 lg:w-24">
         <span className="font-mono text-ui-sm text-muted md:hidden">
           {meeting.date} {meeting.time}
         </span>
@@ -86,7 +86,7 @@ export function HomeView({ app, meetings, pendingOf, onOpenRecord, onStart, onRe
   const { next } = app;
 
   return (
-    <div className={cn(COLUMN, "flex max-w-2xl flex-col gap-4")}>
+    <div className={cn(COLUMN, "flex flex-col gap-4 lg:gap-6")}>
       {/* Phones greet in the header instead */}
       <div className="animate-rise text-center max-md:hidden">
         <h3 className="h5">
@@ -97,20 +97,20 @@ export function HomeView({ app, meetings, pendingOf, onOpenRecord, onStart, onRe
 
       <div
         style={rise(1)}
-        className="flex animate-rise items-end gap-3 rounded-xl bg-linear-to-br from-brand/20 via-brand/10 to-brand/5 p-4 md:p-5"
+        className="flex animate-rise items-end gap-3 rounded-xl bg-linear-to-br from-brand/20 via-brand/10 to-brand/5 p-4 md:p-5 lg:gap-6 lg:p-7"
       >
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2">
             <span className="font-mono text-ui-sm tracking-wider text-brand uppercase">Next meeting</span>
             <Pill tone="paper">{next.in}</Pill>
           </p>
-          <p className="mt-2 truncate text-ui font-semibold md:text-body">{next.title}</p>
-          <div className="mt-1.5 flex items-center gap-3">
+          <p className="mt-2 truncate text-ui font-semibold md:text-body lg:mt-3">{next.title}</p>
+          <div className="mt-1.5 flex items-center gap-3 lg:mt-2">
             <span className="h6">{next.time}</span>
             <Avatars names={next.people} className="max-md:hidden" />
             <span className="truncate text-ui-sm text-muted md:hidden">{next.where}</span>
           </div>
-          <p className="mt-2.5 flex items-center gap-1.5 text-ui-sm text-muted max-md:hidden">
+          <p className="mt-2.5 flex items-center gap-1.5 text-ui-sm text-muted max-md:hidden lg:mt-3">
             <RiChat3Line aria-hidden="true" className="size-3.5 shrink-0" />
             <span className="truncate">{next.thread}</span>
           </p>
@@ -128,7 +128,7 @@ export function HomeView({ app, meetings, pendingOf, onOpenRecord, onStart, onRe
       <div style={rise(2)} className="animate-rise">
         <p className={cn(LABEL, "mb-2 md:hidden")}>Take notes</p>
         {/* Phones: a row to swipe through */}
-        <div className="-mx-4 no-scrollbar flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 py-px md:mx-0 md:grid md:grid-cols-4 md:px-0">
+        <div className="-mx-4 no-scrollbar flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 py-px md:mx-0 md:grid md:grid-cols-4 md:px-0 lg:gap-4">
           {app.ways.map((way) => {
             const Icon = WAY_ICONS[way.icon];
             return (
@@ -136,7 +136,7 @@ export function HomeView({ app, meetings, pendingOf, onOpenRecord, onStart, onRe
                 key={way.title}
                 type="button"
                 onClick={() => onStart({ kind: way.kind })}
-                className="group flex w-36 shrink-0 snap-start flex-col gap-3 rounded-lg bg-paper p-3 text-left ring-1 ring-line transition-shadow hover:ring-brand/40 md:w-auto"
+                className="group flex w-36 shrink-0 snap-start flex-col gap-3 rounded-lg bg-paper p-3 text-left ring-1 ring-line transition-shadow hover:ring-brand/40 md:w-auto lg:gap-5 lg:p-4"
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="center size-7 shrink-0 rounded-md bg-ink text-paper">
@@ -178,15 +178,15 @@ export function HomeView({ app, meetings, pendingOf, onOpenRecord, onStart, onRe
             Open Records
           </button>
         </div>
-        <div className="mt-2.5 overflow-hidden rounded-lg bg-paper ring-1 ring-line">
+        <div className="mt-2.5 overflow-hidden rounded-lg bg-paper ring-1 ring-line lg:mt-3">
           <p
             aria-hidden="true"
-            className="flex h-8 items-center gap-3 border-b border-line px-4 text-ui-sm text-muted max-md:hidden"
+            className="flex h-8 items-center gap-3 border-b border-line px-4 text-ui-sm text-muted max-md:hidden lg:h-10 lg:gap-6 lg:px-5"
           >
             <span className="flex-1">Meeting</span>
-            <span className="w-24">When</span>
-            <span className="w-20">People</span>
-            <span className="w-20 text-right">Status</span>
+            <span className="w-24 lg:w-32">When</span>
+            <span className="w-20 lg:w-28">People</span>
+            <span className="w-20 text-right lg:w-24">Status</span>
           </p>
           <ul key={list} className="divide-y divide-line">
             {list === "recent"
@@ -224,7 +224,7 @@ export function RecordsView({ meetings, pendingOf, query, onOpenRecord, onStart 
   const shown = { all: found, open, sent }[filter];
 
   return (
-    <div className={cn(COLUMN, "max-w-2xl")}>
+    <div className={COLUMN}>
       <div className="flex animate-rise items-center justify-between gap-3 max-md:hidden">
         <h3 className="h6">Records</h3>
         <button
@@ -237,7 +237,7 @@ export function RecordsView({ meetings, pendingOf, query, onOpenRecord, onStart 
         </button>
       </div>
 
-      <div style={rise(1)} className="mt-4 animate-rise">
+      <div style={rise(1)} className="mt-4 animate-rise lg:mt-6">
         <Segmented
           label="Show"
           value={filter}
@@ -252,7 +252,10 @@ export function RecordsView({ meetings, pendingOf, query, onOpenRecord, onStart 
       </div>
 
       {shown.length > 0 ? (
-        <ul key={filter} className="mt-3 divide-y divide-line overflow-hidden rounded-lg bg-paper ring-1 ring-line">
+        <ul
+          key={filter}
+          className="mt-3 divide-y divide-line overflow-hidden rounded-lg bg-paper ring-1 ring-line lg:mt-4"
+        >
           {shown.map((meeting, index) => (
             <li key={meeting.id} style={rise(index + 2)} className="animate-rise">
               <MeetingRow
@@ -275,7 +278,9 @@ export function RecordsView({ meetings, pendingOf, query, onOpenRecord, onStart 
 /** The task beside the list from md up: who, when, where it came from, and the words that made it */
 function TaskDetail({ task, done, owner, from, onToggle, onOpenRecord, className }) {
   return (
-    <div className={cn("w-64 shrink-0 animate-rise rounded-lg bg-paper p-4 ring-1 ring-line", className)}>
+    <div
+      className={cn("w-64 shrink-0 animate-rise rounded-lg bg-paper p-4 ring-1 ring-line lg:w-72 lg:p-5", className)}
+    >
       <p className={LABEL}>Task</p>
       <p className="mt-2 text-ui font-semibold">{task.text}</p>
       <dl className="mt-3 space-y-2 border-t border-line pt-3 text-ui-sm">
@@ -326,7 +331,7 @@ export function TasksView({ app, done, onToggle, onOpenRecord }) {
   const titleOf = (id) => app.meetings.find((meeting) => meeting.id === id).title;
 
   return (
-    <div className={cn(COLUMN, "flex max-w-3xl items-start gap-5")}>
+    <div className={cn(COLUMN, "flex items-start gap-5 lg:gap-8")}>
       <div className="min-w-0 flex-1">
         <div className="flex animate-rise items-baseline justify-between gap-3 max-md:hidden">
           <h3 className="h6">Tasks</h3>
@@ -339,7 +344,7 @@ export function TasksView({ app, done, onToggle, onOpenRecord }) {
           const tasks = app.tasks.filter((task) => task.group === group);
           return (
             <div key={group} style={rise(groupIndex + 1)} className="animate-rise">
-              <p className={cn(LABEL, "mt-4 mb-1.5")}>
+              <p className={cn(LABEL, "mt-4 mb-1.5 lg:mt-6 lg:mb-2")}>
                 {group} {tasks.length}
               </p>
               <ul className="divide-y divide-line overflow-hidden rounded-lg bg-paper ring-1 ring-line">
@@ -350,7 +355,7 @@ export function TasksView({ app, done, onToggle, onOpenRecord }) {
                     <li key={task.id}>
                       <div
                         className={cn(
-                          "flex items-center gap-3 px-3 py-2.5 transition-colors",
+                          "flex items-center gap-3 px-3 py-2.5 transition-colors lg:gap-4 lg:px-4 lg:py-3",
                           current && "md:bg-brand/5",
                         )}
                       >
@@ -491,7 +496,7 @@ export function AskView({ app, onOpenRecord }) {
   const titleOf = (id) => app.meetings.find((meeting) => meeting.id === id).title;
 
   return (
-    <div className={cn(COLUMN, "flex min-h-full max-w-xl flex-col")}>
+    <div className={cn(COLUMN, "flex min-h-full max-w-2xl flex-col")}>
       {item ? (
         <div key={asked} className="flex flex-col gap-4 md:pt-4">
           <p className="ml-12 animate-rise self-end rounded-2xl rounded-br-md bg-brand px-3.5 py-2 text-ui text-paper">
@@ -544,8 +549,8 @@ function Flagged({ text, children }) {
 /** A heading for a part of a record, with its count */
 function Block({ title, count, children }) {
   return (
-    <div className="mt-4">
-      <p className="mb-2 flex items-baseline gap-2 text-ui font-semibold">
+    <div className="mt-4 lg:mt-6">
+      <p className="mb-2 flex items-baseline gap-2 text-ui font-semibold lg:mb-3">
         {title}
         <span className="font-mono text-ui-sm font-normal text-muted">{count}</span>
       </p>
@@ -578,8 +583,8 @@ function SendButton({ meeting, onSend, wide, className }) {
  */
 export function RecordView({ meeting, pending, isVerified, onVerify, onSend }) {
   return (
-    <div className={cn(COLUMN, "flex max-w-4xl items-start gap-4 max-md:flex-col")}>
-      <article className="w-full min-w-0 flex-1 animate-rise rounded-xl bg-paper p-4 ring-1 ring-line md:p-6">
+    <div className={cn(COLUMN, "flex items-start gap-4 max-md:flex-col lg:gap-6")}>
+      <article className="w-full min-w-0 flex-1 animate-rise rounded-xl bg-paper p-4 ring-1 ring-line md:p-6 lg:p-8">
         <div className="flex flex-wrap items-center gap-1.5">
           {meeting.sent ? (
             <Pill tone="accent">
@@ -670,7 +675,7 @@ export function RecordView({ meeting, pending, isVerified, onVerify, onSend }) {
       {meeting.transcript && (
         <aside
           style={rise(2)}
-          className="w-full animate-rise rounded-xl bg-paper p-4 ring-1 ring-line md:w-64 md:shrink-0"
+          className="w-full animate-rise rounded-xl bg-paper p-4 ring-1 ring-line md:w-64 md:shrink-0 lg:w-72 lg:p-5"
         >
           <p className="flex items-center justify-between gap-2">
             <span className="text-ui font-semibold">Transcript</span>

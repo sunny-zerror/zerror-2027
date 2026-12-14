@@ -4,8 +4,12 @@ import Image from "next/image";
 import { useRef } from "react";
 import Button from "@/components/ui/Button";
 import NightWorld from "@/components/ui/NightWorld";
+import ScrambleText from "@/components/ui/ScrambleText";
+import usePrefersReducedMotion from "@/hooks/usePrefersReducedMotion";
+import { siteSound } from "@/lib/audio/site-sound";
 import { createGlitch, GLITCH_SCALE } from "@/lib/glitch";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { createScramble } from "@/lib/text-scramble";
 
 /**
  * The sentence's four pictures, in reading order — each falls onto the footer letter that names it
@@ -34,6 +38,13 @@ const FALL = { fade: [0, 0.25], dim: 0.3, lift: 40, land: 0.97, size: 1.45, ease
  * in reading order: a frame every `frame` ms with that much of the letter in it, then the letter
  */
 const GLITCH = { frame: 80, stagger: 90, mixes: [0.3, 0.55, 0.8] };
+
+/**
+ * The sentence scrambles in (text-scramble.js, fading as it comes — the user, 2026-12-14: "add my
+ * text scramble animation here as well, with opacity"), the clone's timings × `scale` and the
+ * manifesto cue with it, once its top is `start` down the screen; out again if scrolled back above
+ */
+const SCRAMBLE_IN = { start: "top 80%", scale: 1.2, outScale: 0.6 };
 
 /** Only where the footer shows its letters (md up), and for those who don't mind motion */
 const MOTION = "(min-width: 48rem) and (prefers-reduced-motion: no-preference)";
@@ -79,6 +90,26 @@ export default function HomeClosing() {
   const sentenceRef = useRef(null);
   const fallingRefs = useRef([]);
   const glitchRefs = useRef([]);
+  const calm = usePrefersReducedMotion();
+
+  useGSAP(
+    () => {
+      const scramble = createScramble(sentenceRef.current, { fades: true });
+      const show = () =>
+        calm
+          ? scramble.set(true)
+          : scramble.show({ scale: SCRAMBLE_IN.scale, onStart: () => siteSound.play("manifesto") });
+      const hide = () => (calm ? scramble.set(false) : scramble.hide({ scale: SCRAMBLE_IN.outScale }));
+      ScrollTrigger.create({
+        trigger: sentenceRef.current,
+        start: SCRAMBLE_IN.start,
+        onEnter: show,
+        onLeaveBack: hide,
+      });
+      return () => scramble.set(false);
+    },
+    { scope: sectionRef, dependencies: [calm], revertOnUpdate: true },
+  );
 
   useGSAP(
     () => {
@@ -232,12 +263,16 @@ export default function HomeClosing() {
       >
         <NightWorld rise className="-z-10" />
         <div ref={wordsRef} className="container flex flex-col items-center gap-stack py-section text-center">
-          <h2 ref={sentenceRef} id="closing-title" className="text-h2 leading-tight md:text-h1" data-reveal="fade">
-            Bring us an idea <Tile index={0} />
-            <br />
-            We design it <Tile index={1} /> build it <Tile index={2} />
-            <br />
-            and launch it, with <em className="secondary-font">intent.</em> <Tile index={3} />
+          <h2 ref={sentenceRef} id="closing-title" className="text-h2 leading-tight md:text-h1">
+            <ScrambleText
+              lines={[
+                ["Bring us an idea ", <Tile key="idea" index={0} />],
+                ["We design it ", <Tile key="design" index={1} />, " build it ", <Tile key="build" index={2} />],
+                ["and launch it, with intent. ", <Tile key="launch" index={3} />],
+              ]}
+              accent="intent."
+              accentClassName="secondary-font"
+            />
           </h2>
           <div data-reveal="fade">
             <Button href="/contact">Tell us about your project</Button>

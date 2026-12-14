@@ -37,7 +37,7 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { siteSound } from "@/lib/audio/site-sound";
-import { gsap } from "@/lib/gsap";
+import { CustomEase, gsap } from "@/lib/gsap";
 import { ICE_CUT, SECTION_CUT } from "@/lib/ice-cut";
 import { loadBrickPlatform } from "@/lib/webgl/brick-platform";
 import { backdropCovered, setBackdropDrawing, warmUp } from "@/lib/webgl/cover";
@@ -175,7 +175,11 @@ const SHAPE_SIZE = (IGLOO.cubeSize / IGLOO.volumeScale) * IGLOO.volumeFill;
  * as it does, so the shape keeps its size and the room round it stretches out as through a wide
  * angle — or, with `recede`, the camera holding back and then pulling back `recede` × its distance
  * more, so the whole scene goes far off as the lens opens (Home's What we do, as it cuts away to
- * Clients: the user, 2026-12-11, "make the scene far from the screen"). A page can
+ * Clients: the user, 2026-12-11, "make the scene far from the screen"). With `pull`, as view.pull
+ * goes from 0 to 1 the camera moves as the clone's does when its links room hands over to the next
+ * scene (PULL): backing off to twice its distance and tilting down, its lens and height held — the
+ * room shrinking away and sliding up the screen (every expertise hero as it cuts away to its reel:
+ * the user, 2026-12-14, "my platform gets wide angle view or scale down"). A page can
  * change any of these for its own landing (view.landing — Home's What we do floats its shape in the
  * Igloo's links room, through the clone's own lens, and rides its section across the page's fixed
  * backdrop).
@@ -194,7 +198,33 @@ const LAND = {
   room: false,
   ride: false,
   wide: null,
+  pull: false,
 };
+
+/**
+ * LAND.pull: the clone's camera as its links room hands over to the next scene — EntryScene.js's
+ * timeline from 7.2 s to its end, spread over the cut here. Its height `eye` held, it backs off the
+ * room's axis from `back.from` to `back.to` (entry_ease_2) while the height it aims at sinks from
+ * `aim.from` to `aim.to` (power2.in); world units, the shape's middle at 9.785 down. Here the camera
+ * backs off by the same factor from wherever the framing has it, and tilts down by the same angle
+ */
+const PULL = {
+  eye: -9.83,
+  back: { from: 1.5, to: 3, ease: "M0,0 C0.388,0.082 0.924,0.862 1,1" },
+  aim: { from: -9.81, to: -10.35, ease: "power2.in" },
+};
+
+let pullEases = null;
+
+/** The camera `progress` (0–1) into its pull away (PULL): its distance, times the framing's, and its tilt down (radians) */
+function pullAway(progress) {
+  pullEases ??= { back: CustomEase.create("entry_ease_2", PULL.back.ease), aim: gsap.parseEase(PULL.aim.ease) };
+  const at = MathUtils.clamp(progress, 0, 1);
+  const back = MathUtils.lerp(PULL.back.from, PULL.back.to, pullEases.back(at));
+  const aim = MathUtils.lerp(PULL.aim.from, PULL.aim.to, pullEases.aim(at));
+  const tilt = Math.atan2(PULL.eye - aim, back) - Math.atan2(PULL.eye - PULL.aim.from, PULL.back.from);
+  return { distance: back / PULL.back.from, tilt };
+}
 
 /**
  * The footer's links room (LAND.room): it kept every particle inside its forcefield — `radius` round
@@ -729,6 +759,10 @@ const backgroundFragmentShader = /* glsl */ `
   uniform float uSplitRadius;
   uniform vec2 uCanvasSize;
 
+  // Outside them, how far the night has gone to --color-void (view.blackout: Other services is black)
+  uniform vec3 uVoidLab;
+  uniform float uBlackout;
+
   varying vec2 vUv;
 
   ${glslNightGradient}
@@ -741,6 +775,7 @@ const backgroundFragmentShader = /* glsl */ `
   void main() {
     // The drifting night (night-gradient.js), the same field the Home hero's sphere sits in
     float amount = nightAmount(vUv, uAspect, uTime);
+    vec3 lab = mix(mix(uNightLab, uGlowLab, amount), uVoidLab, uBlackout);
 
     // Each split element keeps the haze it had on a canvas of its own (bg-night-haze): night,
     // deepening a little down its lower half, and a glow rising from its bottom edge
@@ -754,10 +789,11 @@ const backgroundFragmentShader = /* glsl */ `
       float down = clamp((rect.w - px.y) / (2.0 * halfSize.y), 0.0, 1.0);
       float base = 0.2 * clamp((down - 0.4) / 0.6, 0.0, 1.0);
       vec2 glow = (px - vec2(centre.x, rect.y + 0.08 * halfSize.y)) / (halfSize * vec2(1.5, 0.9));
-      amount = mix(amount, mix(base, 1.0, 0.75 * clamp(1.0 - length(glow), 0.0, 1.0)), inside);
+      float haze = mix(base, 1.0, 0.75 * clamp(1.0 - length(glow), 0.0, 1.0));
+      lab = mix(lab, mix(uNightLab, uGlowLab, haze), inside);
     }
 
-    gl_FragColor = vec4(max(oklabToLinear(mix(uNightLab, uGlowLab, amount)), 0.0), 1.0);
+    gl_FragColor = vec4(max(oklabToLinear(lab), 0.0), 1.0);
   }
 `;
 
@@ -1281,6 +1317,7 @@ class ParticleVolume {
   createBackground() {
     const night = readHex(this.host, "--color-night") ?? [0, 0, 0];
     const glow = readHex(this.host, "--color-night-glow") ?? night;
+    const black = readHex(this.host, "--color-void") ?? [0, 0, 0];
     const mesh = new Mesh(
       createFullscreenTriangle(),
       new ShaderMaterial({
@@ -1293,6 +1330,8 @@ class ParticleVolume {
           uSplitRectCount: { value: 0 },
           uSplitRadius: { value: 0 },
           uCanvasSize: { value: new Vector2(1, 1) },
+          uVoidLab: { value: toOklab(black) },
+          uBlackout: { value: 0 },
         },
         vertexShader: /* glsl */ `
           varying vec2 vUv;
@@ -1450,6 +1489,10 @@ class ParticleVolume {
     const framed = recede ? lens : fov;
     this.distance =
       (fullHeight / this.pixelsPerUnit / 2 / Math.tan(MathUtils.degToRad(framed / 2))) * (1 + recede * widen);
+    // Pulling away as the clone's camera does out of its links room: backed off, and tilted down (updateCamera)
+    const pull = fit.pull && this.view.pull > 0 ? pullAway(this.view.pull) : null;
+    if (pull) this.distance *= pull.distance;
+    this.tilt = pull?.tilt ?? 0;
 
     // Sliding the visible window the other way puts the shape at the part's centre — and, landing,
     // down to where it rides its platform
@@ -1605,6 +1648,7 @@ class ParticleVolume {
     const targets = (this.view.targets ?? []).slice(0, SPLIT.groups);
     const { uSplit, uSplitCount, uSplitCenters } = this.splitUniforms;
     const background = this.background.material.uniforms;
+    background.uBlackout.value = MathUtils.clamp(this.view.blackout ?? 0, 0, 1);
     if (!targets.length || !this.box) {
       uSplitCount.value = 0;
       background.uSplitRectCount.value = 0;
@@ -1898,7 +1942,7 @@ class ParticleVolume {
       }
       const { left, width, scale, turn, presence, land = 0, drop = 0, landTarget } = this.view;
       const landAt = land > 0 && landTarget ? Math.round(landTarget.getBoundingClientRect().top) : 0;
-      const place = `${left} ${width} ${scale} ${turn} ${presence} ${land} ${landAt} ${Boolean(this.platform)} ${this.shapeName} ${this.view.cut} ${this.view.cutOut}`;
+      const place = `${left} ${width} ${scale} ${turn} ${presence} ${land} ${landAt} ${Boolean(this.platform)} ${this.shapeName} ${this.view.cut} ${this.view.cutOut} ${this.view.pull}`;
       if (place === drawn) return;
       drawn = place;
       this.updateCamera();
@@ -2044,6 +2088,8 @@ class ParticleVolume {
     this.updateView();
     this.camera.position.set(0, 0, -this.distance);
     this.camera.lookAt(0, 0, 0);
+    // Pulling away (LAND.pull), it tilts down where it stands: a turn about its own x-axis, up is positive
+    if (this.tilt) this.camera.rotateX(-this.tilt);
     this.camera.updateMatrixWorld();
   }
 

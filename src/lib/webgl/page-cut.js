@@ -102,12 +102,15 @@ class PageArrival {
     Object.assign(this.picture, { width, height });
     const context = this.picture.getContext("2d");
     context.imageSmoothingQuality = "high";
-    const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+    // Its own pixels: picked from a srcset, an <img>'s natural size is scaled by the candidate's
+    // density — drawImage's crop isn't, and would take a corner of it, zoomed in
+    const bitmap = await createImageBitmap(image);
+    const scale = Math.max(width / bitmap.width, height / bitmap.height);
     const [cropWidth, cropHeight] = [width / scale, height / scale];
     context.drawImage(
-      image,
-      (image.naturalWidth - cropWidth) / 2,
-      (image.naturalHeight - cropHeight) / 2,
+      bitmap,
+      (bitmap.width - cropWidth) / 2,
+      (bitmap.height - cropHeight) / 2,
       cropWidth,
       cropHeight,
       0,
@@ -115,6 +118,7 @@ class PageArrival {
       width,
       height,
     );
+    bitmap.close();
     const [r, g, b] = rgbOf(getComputedStyle(document.documentElement).getPropertyValue("--color-void").trim());
     const top = height * (1 - SHADE.reach);
     const shade = context.createLinearGradient(0, height, 0, top);

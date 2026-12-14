@@ -1,7 +1,7 @@
 /*
  * The eCommerce page's Zcom chapters: the three problems every store has (each with the `key` of
- * its picture — EcommerceProblemsArt draws it, from public/images/ecommerce/problems/ — and `alt`,
- * what that shows), and Meet Zcom's six cards — what Zcom
+ * its picture — EcommerceProblemsArt draws it, from public/images/ecommerce/problems/ — `alt`,
+ * what that shows, and the problem in a `title` and a line of `text`), and Meet Zcom's six cards — what Zcom
  * adds, each with its art (public/images/ecommerce/meet-zcom/), and for two of them the chat they
  * show, as live text.
  */
@@ -10,17 +10,20 @@ export const storeProblems = [
   {
     key: "same",
     alt: "One store between identical boxes, built from the same template",
-    lines: ["Every store looks the same.", "Same themes, same layouts."],
+    title: "Every store looks the same.",
+    text: "Same themes, same layouts.",
   },
   {
     key: "upfront",
     alt: "A card held to a terminal, and the long bill it prints",
-    lines: ["You pay before you sell.", "Theme, apps, developer, upfront."],
+    title: "You pay before you sell.",
+    text: "Theme, apps, developer, upfront.",
   },
   {
     key: "unread",
     alt: "An assistant over its pedestal, waiting to be asked",
-    lines: ["Nobody acts on your data.", "The numbers sit there, unread."],
+    title: "Nobody acts on your data.",
+    text: "The numbers sit there, unread.",
   },
 ];
 

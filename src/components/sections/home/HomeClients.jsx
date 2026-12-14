@@ -2,6 +2,7 @@ import Image from "next/image";
 import Eyebrow from "@/components/ui/Eyebrow";
 import IceCut from "@/components/ui/IceCut";
 import PlusMark from "@/components/ui/PlusMark";
+import StarSky from "@/components/ui/StarSky";
 import { homeClients } from "@/data/homeClients";
 import { cn } from "@/utils/cn";
 import { blink } from "@/utils/motion";
@@ -65,15 +66,21 @@ function plusesOf(index, count) {
  * appears bottom left (300 ms ease-out). Otherwise each logo blinks on its own beat, as the footer's
  * pieces do (animate-flicker). The logos are the proof — no heading, the label only. Behind it all,
  * a few words glow out of focus in the brand blue (GLOW_WORDS).
- * It comes in right after What we do as the page scrolls (the user, 2026-12-11: normal scroll, no
- * vacant space between them), its top frosted in by the IGLOO clone's level ice crack as What we
- * do's foot is frosted away. It goes on to the closing call as the page scrolls.
+ * All on the Home hero's starry black sky (StarSky). It comes in right after What we do as the page
+ * scrolls (the user, 2026-12-11: normal scroll, no vacant space between them), its top cut by the
+ * IGLOO clone's level ice crack as What we do's foot is — as About's team comes in out of the walk
+ * (the user, 2026-12-14): the sky cutting its own side, smeared, its logos and words masked
+ * (data-cut-mask). It goes on to the closing call as the page scrolls.
  */
 export default function HomeClients() {
   return (
     <IceCut arrive space={false}>
-      <section aria-labelledby="clients-title" className="section relative isolate overflow-hidden bg-void text-paper">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 select-none">
+      <section aria-labelledby="clients-title" className="section relative isolate overflow-clip text-paper">
+        {/* Its black, cut by the crack as its words are — the sky cuts its own side, clear beyond it, so
+            What we do's backdrop shows above the crack as it goes */}
+        <div data-cut-mask aria-hidden="true" className="absolute inset-0 -z-30 bg-void" />
+        <StarSky cut className="-z-20" />
+        <div data-cut-mask aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 select-none">
           {GLOW_WORDS.map(({ text, at, fade }) => (
             <span
               key={text}
@@ -89,7 +96,7 @@ export default function HomeClients() {
           ))}
         </div>
 
-        <div className="container">
+        <div data-cut-mask className="container">
           <Eyebrow as="h2" id="clients-title" data-reveal="fade">
             Clients
           </Eyebrow>

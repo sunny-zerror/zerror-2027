@@ -80,8 +80,16 @@ const START = {
   bloom: 1.5,
   grade: 0,
   weight: 0,
+  crystals: 0,
 };
 const UI_AT = 4.5;
+
+/**
+ * The crystals come last (the user, 2026-12-14: "appear after my overall hero section animation"):
+ * once the camera has come down (`at` s, where its move ends) they rise out of the snow, over
+ * `duration` s — not the clone's, which has none
+ */
+const CRYSTALS_IN = { at: 7.5, duration: 1.6, ease: "power3.out" };
 
 /**
  * Scrolled during the intro (the clone holds the scroll till it's over; this page doesn't): the
@@ -376,6 +384,14 @@ export function createIntro({ onUi, onEnd } = {}) {
 
   // camera: from the intro view down to the rest view
   timeline.fromTo(state, { weight: 0 }, { weight: 1, duration: 5.5, ease: "igloo-inOut1" }, 2);
+
+  // the crystals, once it's all in
+  timeline.fromTo(
+    state,
+    { crystals: 0 },
+    { crystals: 1, duration: CRYSTALS_IN.duration, ease: CRYSTALS_IN.ease },
+    CRYSTALS_IN.at,
+  );
 
   // Created at its start, so nothing shows before it plays
   timeline.progress(0, true);

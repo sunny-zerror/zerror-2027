@@ -8,12 +8,13 @@ import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
  * Where the gear sits behind a section marked data-shape: a part of the screen's width, its size
  * there, its turn about its upright axis (radians) — on either side it faces the section's text —
  * whether it's there at all (`presence` 0: the backdrop shows on its own), and how far it's come
- * down onto a landing's platform (`land`)
+ * down onto a landing's platform (`land`). On either side it's big, its middle a fifth in from the
+ * screen's edge, so the edge crops it (Why custom, How we build)
  */
 const PLACES = {
   center: { left: 0, width: 1, scale: 1, turn: 0, presence: 1, land: 0 },
-  right: { left: 0.5, width: 0.5, scale: 1.25, turn: -0.5, presence: 1, land: 0 },
-  left: { left: 0, width: 0.5, scale: 1.25, turn: 0.5, presence: 1, land: 0 },
+  right: { left: 0.42, width: 0.76, scale: 1.4, turn: -0.5, presence: 1, land: 0 },
+  left: { left: -0.18, width: 0.76, scale: 1.4, turn: 0.5, presence: 1, land: 0 },
   // Small in the middle, then gone once it's tucked away behind what fills it (See one in action's
   // sample dashboard) — so nothing peeks out as that scrolls on
   behind: { left: 0, width: 1, scale: 0.3, turn: 0, presence: 0, land: 0 },
@@ -33,9 +34,10 @@ const PLACES = {
  * do (its LANDING) — the IGLOO clone's footer floor (`platform`) at its own size (`podium` 1), its
  * forcefield and ring of light (`room`), seen face level (`tilt` 0) through the clone's lens (`fov`
  * 30°), the floor under the shape's middle as the clone has it — and, as the hero cuts away to its
- * reel, the lens opening on to a `wide` angle with the cut (view.wide), as Home's does to Clients
+ * reel, the camera pulling away with the cut as the clone's does out of its links room (`pull`,
+ * view.pull: the user, 2026-12-14)
  */
-const ROOM_LANDING = { fov: 30, tilt: 0, podium: 1, platform: "floor", room: true, wide: 75 };
+const ROOM_LANDING = { fov: 30, tilt: 0, podium: 1, platform: "floor", room: true, pull: true };
 
 /**
  * The stage a section stands on, for one that directs the shape itself while it's on screen:
@@ -45,10 +47,20 @@ const ROOM_LANDING = { fov: 30, tilt: 0, podium: 1, platform: "floor", room: tru
  * `shapes`, which are baked ahead so each change is instant) and leaves the rest; what it leaves
  * alone is the page's again the next frame. Returns how to give the shape back. `set(values)` hands
  * the view what a section drives itself, outside the places — the hero's cut out to its reel
- * (`cutOut`, `wide`). Null off a stage.
+ * (`cutOut`, `pull`). Null off a stage.
  */
 const StageContext = createContext(null);
 export const useStage = () => use(StageContext);
+
+/**
+ * From a side into a section with no shape (presence 0: See one in action, How it usually runs), it
+ * doesn't come back to the middle: as that section scrolls in over it, it slides out past its own
+ * edge of the screen — this share of the screen's width, at its size, enough to clear it — and goes
+ */
+const EXIT = 0.65;
+
+/** A side place's way off the screen: further out on its own side */
+const offScreen = (place) => ({ ...place, left: place.left + (place.left + place.width / 2 < 0.5 ? -EXIT : EXIT) });
 
 /** Seconds the gear takes to catch up with the scroll — what makes its glide soft */
 const CATCH_UP = 1.2;
@@ -63,6 +75,9 @@ const SPLIT_RANGE = { appear: "top 60%", whole: "clamp(top 30%)" };
 /** The split plays out on its own once triggered, not with the scroll: this long, eased so */
 const SPLIT_PLAY = { duration: 2.2, ease: "power1.inOut" };
 
+/** How the night goes black under the split section as it comes in, and back as it leaves */
+const BLACKOUT = { duration: 0.6, ease: "power1.out" };
+
 /** Whether anything comes between two see-through sections — then, for a while, it covers the backdrop */
 const apart = (above, below) => below.getBoundingClientRect().top - above.getBoundingClientRect().bottom > 1;
 
@@ -72,16 +87,17 @@ const apart = (above, below) => below.getBoundingClientRect().top - above.getBou
  * sections marked data-shape="center" | "right" | "left" | "behind" are see-through and show it —
  * and so does the site's footer (data-shape="none": the backdrop alone, see on-backdrop in
  * globals.css). From md up the gear glides and turns to each section's place as it scrolls in,
- * fading in or out where it comes or goes (with reduced motion it jumps there); phones keep it
- * centred. While only covering sections fill the screen, it pauses.
+ * fading in or out where it comes or goes (with reduced motion it jumps there) — from beside a
+ * section's words into one with no shape, it slides out past its own edge instead (EXIT); phones
+ * keep it centred. While only covering sections fill the screen, it pauses.
  *
  * data-shape="split" (Other services) brings it back to the middle as that section scrolls in, and
  * once the section's far enough in, parts it into the shapes of its data-split-target elements (the
  * cards' pictures) — played out on its own, not with the scroll, and back the other way when the
  * page is scrolled back above that: each particle flies to one of them, and they stay with their
- * cards as the page scrolls on. With
- * reduced motion it doesn't split — that section shows the backdrop alone, and the cards draw
- * their own shapes (OtherServices).
+ * cards as the page scrolls on. The section is black: under it the backdrop's night goes black
+ * outside the cards' pictures (BLACKOUT). With reduced motion it doesn't split — the cards draw
+ * their own shapes (OtherServices) on that black.
  *
  * data-shape="land" (every expertise hero, ExpertiseHero) brings it down onto a platform in Home's
  * What we do room (ROOM_LANDING, unless `landing` asks for another) — standing in the section's box
@@ -103,9 +119,10 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
     hidden: false,
     split: 0,
     targets: [],
+    blackout: 0,
     cut: 0,
     cutOut: 0,
-    wide: 0,
+    pull: 0,
     cutNight: true,
   }));
   const [stage] = useState(() => ({
@@ -153,6 +170,18 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
           onToggle: ({ isActive }) => (view.hidden = isActive),
         });
       });
+
+      // The split section is black (the user, 2026-12-14) but see-through, for the split: as it comes
+      // in, the backdrop's night outside its cards' pictures goes black under it (view.blackout)
+      if (splitSection) {
+        ScrollTrigger.create({
+          trigger: splitSection,
+          start: "top bottom",
+          end: "max",
+          animation: gsap.to(view, { blackout: 1, ...BLACKOUT, paused: true }),
+          toggleActions: "play none none reverse",
+        });
+      }
 
       // The page's own shape, level with the middle — then whatever a section directing it wants (useStage)
       const direct = () => {
@@ -256,9 +285,12 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
           // ScrollTriggers only keep where in the scroll that happens
           const stops = sections.slice(1).map((section, index) => {
             const previous = sections[index];
-            const to = afterSplit(index + 1) ? { ...place(section), presence: 1 } : place(section);
+            const placed = afterSplit(index + 1) ? { ...place(section), presence: 1 } : place(section);
             // Gone with its landing's platform, into a place of its own: it fades in there
-            const from = pastLanding(previous) && !pastLanding(section) ? { ...to, presence: 0 } : place(previous);
+            const from = pastLanding(previous) && !pastLanding(section) ? { ...placed, presence: 0 } : place(previous);
+            // From a side into no shape: out past that side, whole till it's off the screen (EXIT)
+            const exit = ["left", "right"].includes(kind(previous)) && placed.presence === 0;
+            const to = exit ? { ...offScreen(from), presence: 0 } : placed;
             // Into a section with no shape at all (data-shape="none") after others have covered the
             // backdrop: gone the moment its top comes in, while they still fill the middle of the
             // screen — a glide would leave it in view till the end. Otherwise it glides over the
@@ -267,16 +299,17 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
             // all the way in — and by the end of the page at the latest (clamp). ("behind" glides
             // on: the gear tucks itself away behind that one.) Into the split, over SPLIT_RANGE's
             // appear → whole, before it parts. Into a landing, by the time the section's top is
-            // halfway up too: shrunk and turned before its platform comes into view.
+            // halfway up too: shrunk and turned before its platform comes into view. Sliding out
+            // (exit), over the whole way in, as the section comes up over it.
             const away = kind(section) === "none" && from.presence !== 0 && apart(previous, section);
             const split = kind(section) === "split";
-            const halfway = kind(section) === "none" || kind(section) === "land";
+            const halfway = !exit && (kind(section) === "none" || kind(section) === "land");
             const range = ScrollTrigger.create({
               trigger: section,
               start: split ? SPLIT_RANGE.appear : away || conditions.glide ? "top bottom" : "clamp(top center)",
               end: split ? SPLIT_RANGE.whole : halfway ? "clamp(top center)" : "clamp(top top)",
             });
-            return { from, to, range, instant: away || !conditions.glide };
+            return { from, to, range, exit, instant: away || !conditions.glide };
           });
 
           // Where the gear is for a point in the scroll, the glides read at `smooth` (which trails
@@ -284,7 +317,7 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
           // section wants it
           const placeAt = (scroll, smooth) => {
             let at = place(sections[0]);
-            for (const { from, to, range, instant } of stops) {
+            for (const { from, to, range, exit, instant } of stops) {
               if (instant) {
                 if (scroll < range.start) break;
                 at = to;
@@ -295,9 +328,13 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
               if (progress <= 0) break;
               if (progress < 1) {
                 const eased = ease(progress);
-                // Coming back from a landing it was sent away from: unlanded at once, while it's unseen
-                const at = (key) =>
-                  key === "land" && from.presence === 0 ? to[key] : from[key] + (to[key] - from[key]) * eased;
+                // Coming back from a landing it was sent away from: unlanded at once, while it's unseen;
+                // sliding out (exit), it stays whole till it's off the screen
+                const at = (key) => {
+                  if (key === "presence" && exit) return from[key];
+                  if (key === "land" && from.presence === 0) return to[key];
+                  return from[key] + (to[key] - from[key]) * eased;
+                };
                 return Object.fromEntries(Object.keys(from).map((key) => [key, at(key)]));
               }
               at = to;

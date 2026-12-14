@@ -72,7 +72,7 @@ function Label({ pad, children }) {
  * The site's one button, everywhere: a white frame, the label in the brand blue and a blue brick
  * holding a pixel arrow. Hovered or focused, the brick breaks into pixels that wipe the whole button
  * blue, right to left (PIXELS), the label's letters turning white as they're reached, while the
- * arrow steps out to the right and its twin steps in from the left; on leave the pixels scatter.
+ * arrow glides out to the right and its twin glides in from the left; on leave the pixels scatter.
  * Pressed, it gives a little. With reduced motion it simply turns blue.
  *
  *   <Button href="/contact">Get in touch</Button>        a page (NavLink: page transition; `delay` to wait)
@@ -81,7 +81,8 @@ function Label({ pad, children }) {
  *   <Button type="submit">Send</Button>                  no href → <button>
  *
  * `tone="dark"` on a white section: an ink frame and a white label, the same blue brick and pixels.
- * `size="sm"` (the header menu): the same button, smaller — a 14px label and a smaller brick.
+ * `size="sm"` (the default, everywhere): a text-sm label and a small brick. `size="md"` is the
+ * bigger brick, kept for a button that needs to stand out.
  */
 const TONES = {
   light: "bg-paper text-brand ring-ink/10",
@@ -98,7 +99,7 @@ const SIZES = {
     label: "px-2.5 md:px-3",
   },
   sm: {
-    frame: "p-1 text-menu md:p-1.5",
+    frame: "p-1 text-sm md:p-1.5",
     fill: "inset-1 auto-cols-(--spacing-button-pixel-sm) md:inset-1.5",
     brick: "size-7 md:size-8",
     arrow: "h-2.75 w-3.5",
@@ -106,7 +107,7 @@ const SIZES = {
   },
 };
 
-export default function Button({ href, tone = "light", size = "md", delay, className, children, ...props }) {
+export default function Button({ href, tone = "light", size = "sm", delay, className, children, ...props }) {
   const sized = SIZES[size];
   const classes = cn(
     "group relative isolate inline-flex items-center justify-between gap-2 rounded-md text-left font-medium whitespace-nowrap ring-1 transition-transform duration-200 active:scale-97 disabled:pointer-events-none disabled:opacity-50",
@@ -138,13 +139,13 @@ export default function Button({ href, tone = "light", size = "md", delay, class
         <PixelArrow
           className={cn(
             sized.arrow,
-            "transition-transform duration-300 ease-pixel group-hover:translate-x-10 group-focus-visible:translate-x-10 motion-reduce:transition-none",
+            "transition-transform duration-500 ease-out-expo group-hover:translate-x-10 group-focus-visible:translate-x-10 motion-reduce:transition-none",
           )}
         />
         <PixelArrow
           className={cn(
             sized.arrow,
-            "absolute -translate-x-10 transition-transform duration-300 ease-pixel group-hover:translate-x-0 group-focus-visible:translate-x-0 motion-reduce:transition-none",
+            "absolute -translate-x-10 transition-transform duration-500 ease-out-expo group-hover:translate-x-0 group-focus-visible:translate-x-0 motion-reduce:transition-none",
           )}
         />
       </span>

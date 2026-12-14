@@ -10,7 +10,7 @@ import ProjectReel from "@/components/sections/project/ProjectReel";
  */
 export default function ProjectHero({ project }) {
   return (
-    <section className="relative isolate flex h-svh items-end overflow-hidden bg-void text-paper">
+    <section className="relative isolate flex h-screen w-full items-end overflow-hidden bg-void text-paper">
       <Image
         src={project.image}
         alt={project.imageAlt}

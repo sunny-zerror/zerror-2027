@@ -3,7 +3,8 @@
  * its wind, the igloo's hum and its UI cues), played as the clone's SiteAudio and AudioController
  * play them: the music under every page at 0.2; on Home's hero the wind at 0.4 while the planet is
  * there, the igloo's hum at 0.5 while the pointer pushes the gate's bricks, and the short blip at
- * 0.3 as each idea comes up beside the halves; in What we do the clone's links room — its
+ * 0.3 as each idea comes up beside the halves — and its manifesto's cue at 0.3 as the hero's words
+ * scramble in, the short blip as they go; in What we do the clone's links room — its
  * particles' sound, low while the room's in view and swelling as the pointer moves over them or the
  * service changes, and its cues at 0.3: its long blip as the service changes, its logo tick on an
  * arrow; everything fading in and out over the clone's 0.35 s.
@@ -20,7 +21,7 @@
  *   siteSound.setOn(true | false)       the toggle
  *   siteSound.subscribe(listener)       for the toggle's state; siteSound.on
  *   siteSound.setLevel("wind" | "hum" | "particles", 0–1)
- *   siteSound.play("point" | "switch" | "arrow" | "click")   a cue, once (nothing while the sound's off)
+ *   siteSound.play("point" | "manifesto" | "switch" | "arrow" | "click")   a cue, once (nothing while the sound's off)
  *
  * Every click on something clickable (CLICKABLE) plays "click" by itself — one listener for the page
  */
@@ -44,6 +45,8 @@ const SOUNDS = {
  */
 const CUES = {
   point: { file: "/audio/igloo/ui-short", volume: 0.3, gap: 0.08 },
+  // Home's hero words scrambling in (text-scramble.js), as the clone's manifesto plays it
+  manifesto: { file: "/audio/igloo/manifesto", volume: 0.3, gap: 0.08 },
   // Home's What we do, as the clone's links room: a change of service, and the pointer on an arrow
   switch: { file: "/audio/igloo/ui-long", volume: 0.3, gap: 0.08 },
   arrow: { file: "/audio/igloo/logo", volume: 0.3, gap: 0.08 },

@@ -1,57 +1,52 @@
 "use client";
 
 import Image from "next/image";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Eyebrow from "@/components/ui/Eyebrow";
+import ScrambleText from "@/components/ui/ScrambleText";
 import { siteConfig } from "@/config/site";
 import { walkStills, walkStops, walkValues } from "@/data/aboutWalk";
-import { gsap, ScrollTrigger, SplitText, useGSAP } from "@/lib/gsap";
-import { cutMask, cutShift, PARALLAX_SCROLL } from "@/lib/ice-cut";
+import { siteSound } from "@/lib/audio/site-sound";
+import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { CUT_SCROLL, cutEdge, cutMask } from "@/lib/ice-cut";
+import { createScramble } from "@/lib/text-scramble";
+import { whenEntered } from "@/utils/entry";
 import { cn } from "@/utils/cn";
 import { prefersReducedMotion } from "@/utils/motion";
 
-/** A heading's lines, the accent word — its last appearance, as a whole word — in italics */
-function Heading({ lines, accent }) {
-  const accentLine = accent ? lines.findLastIndex((line) => line.split(" ").includes(accent)) : -1;
-  return lines.map((line, index) => {
-    const words = line.split(" ");
-    const accentAt = index === accentLine ? words.lastIndexOf(accent) : -1;
-    return (
-      <Fragment key={line}>
-        {index > 0 && <br />}
-        {words.map((word, at) => (
-          <Fragment key={at}>
-            {at === accentAt ? <em className="secondary-font italic">{word}</em> : word}
-            {at < words.length - 1 && " "}
-          </Fragment>
-        ))}
-      </Fragment>
-    );
-  });
-}
-
 /**
  * Where a stop's words sit — each in the calm part of its frame, never over the object. On phones
- * the middle of the frame is the object's, so "middle-left" words go up under the header there
+ * the middle of the frame is the object's, so "middle-" words go up under the header there
  */
 const PLACES = {
   "top-left": "top-page left-gutter md:top-12",
   "bottom-right": "right-gutter bottom-16 text-right md:bottom-20",
   "middle-left": "top-page left-gutter md:top-1/2 md:-translate-y-1/2",
+  "middle-right": "top-page right-gutter md:top-1/2 md:-translate-y-1/2",
 };
 
 /**
- * A stop's words (shares of the walk): they start rising in this `early`, as the camera comes in,
- * and rise away `late` before it moves on — each word a little after the last
+ * A stop's words (shares of the walk): they start coming in this `early`, as the camera comes in,
+ * and go `late` before it moves on. They scramble in and out as Home's do (text-scramble.js; the
+ * user, 2026-12-14: no clip — no words rising out of masks — anywhere on About): the heading at the
+ * clone's timings × `scale`, its line `line` s after it, leaving at × `outScale`; the label fades
+ * (`part`). Played in time once the scroll reaches them — never scrubbed half-way (the user, 2026-12-09)
  */
 const WORDS = {
   early: 0.016,
   late: 0.026,
-  // Played in time once the scroll reaches them — never scrubbed half-way (the user, 2026-12-09)
-  in: { duration: 1, stagger: 0.05, ease: "expo.out" },
-  out: { duration: 0.5, stagger: 0.025, ease: "power2.in" },
+  scale: 1,
+  outScale: 0.6,
+  line: 0.15,
   part: { in: 0.7, out: 0.35 },
 };
+
+/**
+ * The lit value's words, under the lake's label (the user, 2026-12-14: no card, no hover — the scroll
+ * lights each value in turn): on to the next, the old name and line scramble away, and `out` s later
+ * the new ones scramble in, the line `line` s after its name
+ */
+const VALUE_WORDS = { out: 0.2, line: 0.15 };
 
 /** Stops in a row under one label share a block: the label stays while their words take turns */
 const blocks = walkStops.reduce((list, stop, index) => {
@@ -67,9 +62,6 @@ const stillAt = (progress) => walkStops.findLast((stop) => progress >= stop.at[0
 /** The lake's stop, where the values stand */
 const VALUES = walkStops.find((stop) => stop.id === "values");
 
-/** A value's target over its icon: as big as the icon, never smaller than a fingertip (px) */
-const TARGET = { scale: 1.1, min: 44 };
-
 /** The last stop: its words stay to the walk's end, for the cut into the team to take them */
 const LAST = walkStops.length - 1;
 
@@ -77,55 +69,36 @@ const LAST = walkStops.length - 1;
  * About's planet (docs/about-copy-deck.md, "The planet walk"), live (src/lib/webgl/about-world.js):
  * the studio room, across to the table, out through the arched door, down to the lake where the
  * four values stand in the water together, then up into the universe — scrubbed by the scroll. At
- * each stop the camera holds and the words rise in from behind their lines, then rise away as it
- * moves on. At the lake the values wait, dim: hovered, focused or tapped, one glows and its name and
- * line show over it.
+ * each stop the camera holds and the words scramble in, then scramble away as it moves on. At the
+ * lake the values wait, dim: the scroll lights each in turn, its name and line under the label
+ * (VALUE_WORDS).
  *
  * The camera glides on one smooth path, slowing into each stop and easing out of it (the user,
  * 2026-12-09: no jolts — about-world.js), a screen or so of scroll for each move. The last stop's
  * words — who we build for — stay to the walk's end, and the walk cuts away into the team through the
- * IGLOO clone's ice cut, as Home's What we do does into Clients (src/lib/ice-cut.js, PARALLAX_SCROLL;
- * the user, 2026-12-10): the stage held, drifting up only a little, above a level crack climbing the
- * screen — the world cutting its side and its lens opening wide, the words following the crack — the
- * team rising in below it (IceCut parallax). Without WebGL the designer's frames stand in; with reduced motion the camera cuts from stop to
+ * IGLOO clone's ice cut (src/lib/ice-cut.js, CUT_SCROLL): nothing pinned through it — the walk scrolls
+ * off at the page's pace, its foot frosted away into a level crack, the world cutting its side and
+ * its lens opening wide, the team scrolling in under the same crack (IceCut; the user, 2026-12-14). Without WebGL the designer's frames stand in; with reduced motion the camera cuts from stop to
  * stop and the words fade.
  */
 export default function AboutWalk() {
   const rootRef = useRef(null);
-  // The stage, held as the walk leaves, and its words (and stills, without WebGL), which the crack takes
-  const stageRef = useRef(null);
+  // The stage's words (and stills, without WebGL), which the crack takes as the walk leaves
   const overlayRef = useRef(null);
   const hostRef = useRef(null);
   const worldRef = useRef(null);
   const progressRef = useRef(0);
   // How far the cut into the team has gone (0–1), the stage with it, and the lens's opening (0–1)
   const cutRef = useRef({ progress: 0, lift: 0, wide: 0 });
-  const valuesRef = useRef(null);
-  const targetRefs = useRef({});
   const [failed, setFailed] = useState(false);
   const [still, setStill] = useState(walkStops[0].still);
-  const [hovered, setHovered] = useState(null);
-  // The value the scroll's on at the lake (a quarter of the stop each); the pointer's wins over it
-  const [scrolled, setScrolled] = useState(null);
-  const active = hovered ?? scrolled;
+  // The value the scroll's on at the lake (a quarter of the stop each)
+  const [active, setActive] = useState(null);
   // Plays a value's name and line in, the others' out (set up with the motion, below)
   const showValueRef = useRef(null);
   const activeRef = useRef(null);
-
-  /** Each frame at the lake, the world says where the icons are (null once past): the targets follow */
-  const placeIcons = (icons) => {
-    if (!icons) setHovered(null);
-    walkValues.forEach(({ key }) => {
-      const target = targetRefs.current[key];
-      const icon = icons?.find((item) => item.key === key);
-      if (!target) return;
-      target.hidden = !icon?.front;
-      if (!icon?.front) return;
-      const size = Math.max(TARGET.min, icon.size * TARGET.scale);
-      target.style.width = target.style.height = `${size}px`;
-      target.style.transform = `translate(${icon.x - size / 2}px, ${icon.y - size / 2}px)`;
-    });
-  };
+  // The values' words, under the lake's label
+  const valueWordsRef = useRef(null);
 
   // The world: three.js is only downloaded here
   useEffect(() => {
@@ -136,7 +109,6 @@ export default function AboutWalk() {
       world = createAboutWorld(hostRef.current, {
         surface: rootRef.current,
         logo: siteConfig.logoLight,
-        onIcons: placeIcons,
       });
       worldRef.current = world;
       if (!world) setFailed(true);
@@ -153,7 +125,7 @@ export default function AboutWalk() {
     };
   }, []);
 
-  // The value the scroll or the pointer is on glows, its name and line in their place
+  // The value the scroll is on glows, its name and line under the label
   useEffect(() => {
     activeRef.current = active;
     worldRef.current?.setHover(active);
@@ -189,21 +161,14 @@ export default function AboutWalk() {
           // The walk runs 0 → 1 on the timeline, as on the scroll
           timeline.set({}, {}, 1);
 
-          // Each stop's words and each block's label: before (waiting below), in, or after (risen away) —
-          // by where the walk is; each change plays in time, whole, however fast the scroll goes
-          // One way for every heading, label and line, whichever way the scroll goes: in from below,
-          // out going up. Coming in, what's hidden starts again from below (what's still half there
-          // goes on from where it is, without a jump)
+          // Each stop's words and each block's label: before (waiting), in, or after (gone) — by where
+          // the walk is; each change plays in time, whole, however fast the scroll goes. The words
+          // scramble in and out (text-scramble.js); a label fades. Coming in, a label that's hidden
+          // starts again from below (one still half there goes on from where it is, without a jump)
           const below = (targets, from) =>
             gsap.utils.toArray(targets).forEach((target) => {
               if (Number(gsap.getProperty(target, "opacity")) < 0.5) gsap.set(target, from);
             });
-          const wordsIn = (words, delay = 0) => {
-            below(words, { yPercent: 110, opacity: 0 });
-            gsap.to(words, { yPercent: 0, opacity: 1, ...WORDS.in, delay, overwrite: true });
-          };
-          const wordsOut = (words, onComplete) =>
-            gsap.to(words, { yPercent: -110, opacity: 0, ...WORDS.out, overwrite: true, onComplete });
           const partIn = (targets, delay = 0.15) => {
             below(targets, { autoAlpha: 0, y: 16 });
             gsap.to(targets, {
@@ -218,18 +183,30 @@ export default function AboutWalk() {
           const partOut = (targets) =>
             gsap.to(targets, { autoAlpha: 0, y: -16, duration: WORDS.part.out, ease: "power2.in", overwrite: true });
 
+          // Every scramble made here, put back (hidden) when the motion setting changes
+          const scrambles = [];
+          const scramble = (element) => {
+            const made = createScramble(element);
+            scrambles.push(made);
+            return made;
+          };
+
+          // The page's door (the loading screen): the room's words wait behind it till the visitor
+          // enters, or they'd have scrambled in unseen
+          const door = { open: false, waiting: null };
+          whenEntered().then(() => {
+            door.open = true;
+            door.waiting?.();
+            door.waiting = null;
+          });
+
           const players = [];
-          let onValue = null;
           const place = (progress) => {
             if (VALUES) {
               const [from, to] = VALUES.at;
               const into = (progress - from) / (to - WORDS.late - from);
               const at = Math.min(walkValues.length - 1, Math.max(0, Math.floor(into * walkValues.length)));
-              const value = progress >= from - WORDS.early && progress < to - WORDS.late ? walkValues[at].key : null;
-              // A step of the scroll takes over from a pointer resting on a value (the camera's still under it)
-              if (value !== onValue) setHovered(null);
-              onValue = value;
-              setScrolled(value);
+              setActive(progress >= from - WORDS.early && progress < to - WORDS.late ? walkValues[at].key : null);
             }
             players.forEach((player) => {
               const state = progress < player.from ? "before" : player.stays || progress < player.to ? "in" : "after";
@@ -243,13 +220,17 @@ export default function AboutWalk() {
             const index = Number(copy.dataset.copy);
             const [from, to] = walkStops[index].at;
             const words = copy.querySelector("[data-words]");
-            const parts = copy.querySelectorAll("[data-part]");
+            const line = copy.querySelector("[data-line]");
             const first = from === 0;
             // The last stop's words stay: the cut into the team takes them
             const stays = index === LAST;
             const arrive = first ? -Infinity : from - WORDS.early;
             const leave = to - WORDS.late;
-            if (!motion || !words) {
+            const heading = words && scramble(words);
+            const after = line && scramble(line);
+            if (!motion || !heading) {
+              heading?.set(true);
+              after?.set(true);
               players.push({
                 from: arrive,
                 to: leave,
@@ -259,13 +240,7 @@ export default function AboutWalk() {
               });
               return;
             }
-            const split = SplitText.create(words, { type: "lines,words", mask: "lines" });
-            split.masks.forEach((mask) =>
-              Object.assign(mask.style, { paddingBottom: "0.12em", marginBottom: "-0.12em" }),
-            );
             gsap.set(copy, { autoAlpha: 1 });
-            gsap.set(split.words, { yPercent: 110, opacity: 0 });
-            if (parts.length) gsap.set(parts, { autoAlpha: 0, y: 16 });
             players.push({
               from: arrive,
               to: leave,
@@ -273,16 +248,19 @@ export default function AboutWalk() {
               state: "before",
               play(state) {
                 if (state === "in") {
-                  gsap.set(copy, { autoAlpha: 1 });
+                  if (first && !door.open) {
+                    door.waiting = () => this.state === "in" && this.play("in");
+                    return;
+                  }
                   // The page opens on the room's line: it waits a moment for the page
-                  wordsIn(split.words, first && !this.played ? 0.6 : 0);
+                  const delay = first && !this.played ? 0.6 : 0;
                   this.played = true;
-                  if (parts.length) partIn(parts);
+                  heading.show({ delay, scale: WORDS.scale, onStart: () => siteSound.play("manifesto") });
+                  after?.show({ delay: delay + WORDS.line, scale: WORDS.scale });
                   return;
                 }
-                // Away, up and out — then hidden, no sliver at a mask's edge
-                wordsOut(split.words, () => gsap.set(copy, { autoAlpha: 0 }));
-                if (parts.length) partOut(parts);
+                heading.hide({ scale: WORDS.outScale });
+                after?.hide({ scale: WORDS.outScale });
               },
             });
           });
@@ -306,37 +284,51 @@ export default function AboutWalk() {
           });
           labels.forEach((label) => gsap.set(label, { autoAlpha: 0, y: motion ? 16 : 0 }));
 
-          const names = gsap.utils.toArray("[data-value-copy]").map((copy) => {
-            const title = copy.querySelector("[data-value-title]");
-            const line = copy.querySelector("[data-value-line]");
-            const split = motion ? SplitText.create(title, { type: "lines,words", mask: "lines" }) : null;
-            split?.masks.forEach((mask) =>
-              Object.assign(mask.style, { paddingBottom: "0.12em", marginBottom: "-0.12em" }),
-            );
-            gsap.set(copy, { autoAlpha: 0 });
-            if (split) gsap.set(split.words, { yPercent: 110, opacity: 0 });
-            if (motion) gsap.set(line, { autoAlpha: 0, y: 16 });
-            return { key: copy.dataset.valueCopy, copy, line, split, shown: false };
+          // The values' words: one value's name and line at a time, scrambling in under the label —
+          // with the words' sound, as every heading's; on to another, the old words scramble away first
+          const wordsBox = valueWordsRef.current;
+          const values = walkValues.map(({ key }) => {
+            const copy = wordsBox.querySelector(`[data-value-copy="${key}"]`);
+            return {
+              key,
+              title: scramble(copy.querySelector("[data-value-title]")),
+              line: scramble(copy.querySelector("[data-value-line]")),
+            };
           });
-          // One value's words at a time: going from one to the next, the new name waits for the old to rise away
+          let current = null;
+          let entering = null;
           showValueRef.current = (key) => {
-            const after = names.some((name) => name.shown && name.key !== key) ? WORDS.out.duration : 0;
-            names.forEach((name) => {
-              const show = name.key === key;
-              if (show === name.shown) return;
-              name.shown = show;
-              if (!name.split) return gsap.set(name.copy, { autoAlpha: show ? 1 : 0 });
-              if (show) {
-                // (back to one still half there: it comes straight back)
-                const wait = Number(gsap.getProperty(name.split.words[0], "opacity")) < 0.5 ? after : 0;
-                gsap.set(name.copy, { autoAlpha: 1 });
-                wordsIn(name.split.words, wait);
-                partIn(name.line, wait + 0.15);
+            if (key === current) return;
+            const previous = values.find((value) => value.key === current);
+            const next = values.find((value) => value.key === key);
+            current = key;
+            entering?.kill();
+            const enter = () => {
+              values.forEach((value) => {
+                if (value === next) return;
+                value.title.set(false);
+                value.line.set(false);
+              });
+              if (!motion) {
+                next.title.set(true);
+                next.line.set(true);
                 return;
               }
-              wordsOut(name.split.words, () => gsap.set(name.copy, { autoAlpha: 0 }));
-              partOut(name.line);
-            });
+              next.title.show({ scale: WORDS.scale, onStart: () => siteSound.play("manifesto") });
+              next.line.show({ delay: VALUE_WORDS.line, scale: WORDS.scale });
+            };
+            if (!motion || !previous) {
+              if (next) enter();
+              else
+                values.forEach((value) => {
+                  value.title.set(false);
+                  value.line.set(false);
+                });
+              return;
+            }
+            previous.title.hide({ scale: WORDS.outScale });
+            previous.line.hide({ scale: WORDS.outScale });
+            if (next) entering = gsap.delayedCall(VALUE_WORDS.out, enter);
           };
           showValueRef.current(activeRef.current);
           place(progressRef.current);
@@ -347,19 +339,11 @@ export default function AboutWalk() {
             setStill(stillAt(progress));
             place(progress);
           });
-
-          // The values' targets: there while the camera holds at the lake
-          if (VALUES) {
-            timeline.fromTo(
-              valuesRef.current,
-              { autoAlpha: 0 },
-              { autoAlpha: 1, duration: 0.01 },
-              VALUES.at[0] - WORDS.early,
-            );
-            timeline.to(valuesRef.current, { autoAlpha: 0, duration: 0.01 }, VALUES.at[1] - WORDS.late);
-          }
           return () => {
+            entering?.kill();
+            door.waiting = null;
             showValueRef.current = null;
+            scrambles.forEach((made) => made.set(false));
           };
         },
       );
@@ -367,50 +351,37 @@ export default function AboutWalk() {
     { scope: rootRef },
   );
 
-  // The ice cut into the team (PARALLAX_SCROLL), over the screen of scroll in which the walk's foot
-  // comes up: the stage held, drifting up only cutShift's way, its words above the level crack climbing
-  // the screen, the world cutting its side and opening its lens wide — the team rising in below
-  // (IceCut). Scrubbed by the scroll, no snap; with reduced motion the stage scrolls off as ever, the
-  // crack crossing it, the lens as it was
+  // The ice cut into the team (CUT_SCROLL.leave: the crack's band running along the walk's foot, the
+  // team's own along its top, IceCut): nothing held or pinned — the walk scrolls off at the
+  // page's pace (the user, 2026-12-14), its foot frosted away into the level crack, its words
+  // following it, the world cutting its side and opening its lens wide — the team scrolling in under
+  // it, its top cut too (IceCut). With reduced motion, the lens as it was
   useGSAP(
     () => {
-      const stage = stageRef.current;
       const overlay = overlayRef.current;
       const cut = ({ progress }) => {
         const screen = window.innerHeight;
         const calm = prefersReducedMotion();
-        const { leaving: lift } = cutShift(progress, calm);
-        const cutting = progress > 0 && progress < 1;
-        stage.style.transform = cutting ? `translate3d(0, ${((progress - lift) * screen).toFixed(2)}px, 0)` : "";
+        // How far up the screen the walk's foot has gone (screens), at the page's own pace
+        const lift = Math.max(0, cutEdge.leave(progress));
         const mask = cutMask({ leave: progress }, { bottom: lift * screen, screen });
         Object.assign(overlay.style, { maskImage: mask, webkitMaskImage: mask });
         const wide = calm ? 0 : progress * progress * (3 - 2 * progress);
         cutRef.current = { progress, lift, wide };
         worldRef.current?.setCut(progress, lift, wide);
       };
-      ScrollTrigger.create({ trigger: rootRef.current, ...PARALLAX_SCROLL.leave, onUpdate: cut, onRefresh: cut });
+      ScrollTrigger.create({ trigger: rootRef.current, ...CUT_SCROLL.leave, onUpdate: cut, onRefresh: cut });
       return () => {
-        stage.style.transform = "";
         Object.assign(overlay.style, { maskImage: "", webkitMaskImage: "" });
       };
     },
     { scope: rootRef },
   );
 
-  // A tap off the values lets go of the one shown
-  const release = (event) => {
-    if (event.pointerType === "touch" && !event.target.closest("[data-value]")) setHovered(null);
-  };
-
   return (
-    <section
-      ref={rootRef}
-      aria-label={`About ${siteConfig.name}`}
-      onPointerDown={release}
-      className="relative h-walk bg-void text-paper"
-    >
+    <section ref={rootRef} aria-label={`About ${siteConfig.name}`} className="relative h-walk bg-void text-paper">
       {/* The stage, pinned while the walk plays */}
-      <div ref={stageRef} className="sticky top-0 h-svh overflow-hidden">
+      <div className="sticky top-0 h-svh overflow-hidden">
         {/* The world */}
         <div ref={hostRef} aria-hidden="true" className="absolute inset-0" />
         {/* Over it, what the crack takes with it: the designer's frames where WebGL can't run, the words */}
@@ -433,7 +404,10 @@ export default function AboutWalk() {
           {blocks.map(({ label, place, stops }) => {
             const titled = stops.some((index) => walkStops[index].heading);
             return (
-              <div key={stops[0]} className={cn("absolute flex max-w-xl flex-col gap-6 drop-shadow-lg", PLACES[place])}>
+              <div
+                key={stops[0]}
+                className={cn("absolute flex max-w-xl flex-col gap-6 drop-shadow-lg lg:max-w-4xl", PLACES[place])}
+              >
                 {label && (
                   <Eyebrow
                     as={titled ? "p" : "h2"}
@@ -458,41 +432,44 @@ export default function AboutWalk() {
                           <Title className="text-h2 leading-none md:text-h1">
                             {index === 0 && <span className="sr-only">About {siteConfig.name}: </span>}
                             <span data-words className="block">
-                              <Heading lines={stop.heading} accent={stop.accent} />
+                              <ScrambleText
+                                lines={stop.heading}
+                                accent={stop.accent}
+                                accentClassName="secondary-font italic"
+                              />
                             </span>
                           </Title>
                         ) : (
-                          // The lake: a word on how to hear the values, then — the pointer on one —
-                          // its name and line in its place (its target carries them for screen readers)
-                          <div aria-hidden="true" className="grid">
-                            <p
-                              className={cn(
-                                "col-start-1 row-start-1 text-caption text-paper/60 transition-opacity duration-300",
-                                active && "opacity-0",
-                              )}
-                            >
-                              <span className="pointer-coarse:hidden">Hover a value</span>
-                              <span className="hidden pointer-coarse:inline">Tap a value</span>
-                            </p>
+                          // The lake: the lit value's name and line, one at a time (VALUE_WORDS)
+                          <ul ref={valueWordsRef} className="grid">
                             {walkValues.map(({ key, title, line }) => (
-                              <div
+                              <li
                                 key={key}
                                 data-value-copy={key}
-                                className="invisible col-start-1 row-start-1 flex flex-col gap-6"
+                                aria-current={active === key || undefined}
+                                className="col-start-1 row-start-1 flex flex-col gap-6"
                               >
-                                <span data-value-title className="h2 block text-h2 leading-none md:text-h1">
-                                  {title}
-                                </span>
-                                <span data-value-line className="max-w-sm text-body-lg text-paper/75">
-                                  {line}
-                                </span>
-                              </div>
+                                <h3 data-value-title className="text-h2 leading-none md:text-h1">
+                                  <ScrambleText lines={[title]} />
+                                </h3>
+                                <p data-value-line className="max-w-sm text-body-lg text-paper/75 md:max-w-xl">
+                                  <ScrambleText lines={[line]} />
+                                </p>
+                              </li>
                             ))}
-                          </div>
+                          </ul>
                         )}
                         {stop.line && (
-                          <p data-part className="max-w-sm text-body-lg text-paper/75">
-                            {stop.line}
+                          // Each line in two on wide screens (the user, 2026-12-14); Why we exist's
+                          // narrower, clear of the arch
+                          <p
+                            data-line
+                            className={cn(
+                              "max-w-sm text-body-lg text-paper/75",
+                              place === "middle-right" ? "md:max-w-md" : "md:max-w-xl",
+                            )}
+                          >
+                            <ScrambleText lines={[stop.line]} />
                           </p>
                         )}
                       </div>
@@ -502,35 +479,6 @@ export default function AboutWalk() {
               </div>
             );
           })}
-
-          {/* The values at the lake: a target over each icon, placed by the world each frame */}
-          {/* (pointer-events-auto on each: the layer lets the pointer through) */}
-          <div ref={valuesRef} className="pointer-events-none invisible absolute inset-0">
-            {walkValues.map(({ key, title, line }) => (
-              <button
-                key={key}
-                ref={(node) => (targetRefs.current[key] = node)}
-                type="button"
-                data-value={key}
-                hidden
-                aria-pressed={active === key}
-                onPointerEnter={(event) => event.pointerType !== "touch" && setHovered(key)}
-                onPointerLeave={(event) =>
-                  event.pointerType !== "touch" && setHovered((current) => (current === key ? null : current))
-                }
-                onFocus={(event) => event.target.matches(":focus-visible") && setHovered(key)}
-                onBlur={() => setHovered((current) => (current === key ? null : current))}
-                onClick={(event) =>
-                  event.nativeEvent.pointerType === "touch" && setHovered((current) => (current === key ? null : key))
-                }
-                className="pointer-events-auto absolute top-0 left-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-paper"
-              >
-                <span className="sr-only">
-                  {title} {line}
-                </span>
-              </button>
-            ))}
-          </div>
         </div>
       </div>
     </section>

@@ -105,11 +105,11 @@ export default function Loader() {
       {/* At the foot of the screen, in the middle: in once the site has loaded */}
       <div
         className={cn(
-          "absolute bottom-10 left-1/2 -translate-x-1/2 transition duration-700 ease-out-expo md:bottom-16",
+          "absolute bottom-8 left-1/2 -translate-x-1/2 transition duration-700 ease-out-expo",
           state === "loading" && "invisible translate-y-3 opacity-0",
         )}
       >
-        <Button onClick={enter} disabled={state === "loading"}>
+        <Button size="sm" onClick={enter} disabled={state === "loading"}>
           Start the journey
         </Button>
       </div>

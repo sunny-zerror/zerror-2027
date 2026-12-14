@@ -23,10 +23,10 @@ import { LIGHTS } from "@/lib/webgl/planet/night";
  * with a blue light of its own that glows on the piers and the dust around it. About's lake has
  * two clusters of its own on its far bank (lake2.py).
  *
- * The Home hero's are polished (`glass`): the brand's blue, clear-coated and reflective — the
- * night sky's lights in their facets (createCrystalEnvironment) and the moon glinting off them —
- * and still lit from inside near the ground. The night world's (the pages' calls and the contact
- * page) are `solid`: the brand's blue as cut stone, opaque, every facet polished.
+ * `glass`: the brand's blue, clear-coated and reflective — the night sky's lights in their facets
+ * (createCrystalEnvironment) and the moon glinting off them — and still lit from inside near the
+ * ground (the Home hero's till 2026-12-14). The night world's (the pages' calls and the contact
+ * page) and now the Home hero's are `solid`: the brand's blue as cut stone, opaque, every facet polished.
  */
 
 /** Clusters: where (x, z in front of the gate), how big, how many crystals — the hero script's three */
@@ -271,12 +271,14 @@ const SOLID = {
  * deep blue glow round the horizon, the Milky Way's pale band, the moon — and the moonlit snow below
  * the horizon), so there's no environment to make, nor any light to add, before it can be drawn
  */
-function createSolidMaterial(geometry, { color }, uniforms) {
+function createSolidMaterial(geometry, { color, look: own = {} }, uniforms) {
+  // The night world's look, but for what `own` changes (the Home hero's: seen further off, more of it)
+  const look = { ...SOLID, ...own, lit: { ...SOLID.lit, ...own.lit }, shine: { ...SOLID.shine, ...own.shine } };
   flatNormals(geometry);
   const light = ({ color: rgb, intensity }) => new Vector3(...rgb).multiplyScalar(intensity);
   Object.assign(uniforms, {
     uColor: { value: new Color().setRGB(...color, "srgb") },
-    uPale: { value: new Color().setRGB(...color.map((c) => c + (1 - c) * SOLID.pale), "srgb") },
+    uPale: { value: new Color().setRGB(...color.map((c) => c + (1 - c) * look.pale), "srgb") },
     uFill: {
       value: new Vector3(...LIGHTS.skyFill.from).sub(new Vector3(...LIGHTS.skyFill.to)).normalize(),
     },
@@ -355,11 +357,11 @@ function createSolidMaterial(geometry, { color }, uniforms) {
         // light and what it mirrors meet it (pow() of a hair below zero is NaN, which the bloom spreads)
         vec3 mirrored = reflect(-view, normal);
         float graze = pow(clamp(1.0 - facing, 0.0, 1.0), 5.0);
-        float lit = ${SOLID.lit.base.toFixed(2)}
-          + ${SOLID.lit.fill.toFixed(2)} * max(dot(normal, uFill), 0.0)
-          + ${SOLID.lit.moon.toFixed(2)} * max(dot(normal, uMoon), 0.0)
-          + ${SOLID.facets.toFixed(2)} * (facet - 0.5)
-          + dot(night(mirrored), vec3(0.2126, 0.7152, 0.0722)) * mix(${SOLID.reflect.toFixed(2)}, 1.0, graze) * ${SOLID.mirror.toFixed(1)};
+        float lit = ${look.lit.base.toFixed(2)}
+          + ${look.lit.fill.toFixed(2)} * max(dot(normal, uFill), 0.0)
+          + ${look.lit.moon.toFixed(2)} * max(dot(normal, uMoon), 0.0)
+          + ${look.facets.toFixed(2)} * (facet - 0.5)
+          + dot(night(mirrored), vec3(0.2126, 0.7152, 0.0722)) * mix(${look.reflect.toFixed(2)}, 1.0, graze) * ${look.mirror.toFixed(1)};
         vec3 display = mix(uColor * clamp(lit, 0.0, 1.0), uPale, clamp(lit - 1.0, 0.0, 1.0));
 
         // Its edges, polished bevels catching the light: a line along each of the crystal's own edges
@@ -371,21 +373,21 @@ function createSolidMaterial(geometry, { color }, uniforms) {
         float pixel = fwidth(nearest);
         float bevel = (1.0 - smoothstep(0.0, pixel * 1.25, nearest)) * (1.0 - smoothstep(0.04, 0.12, pixel));
         float rim = pow(clamp(1.0 - facing, 0.0, 1.0), 3.0);
-        display = mix(display, uPale, clamp(bevel * ${SOLID.bevel.toFixed(2)} + rim * ${SOLID.rim.toFixed(2)}, 0.0, 1.0));
+        display = mix(display, uPale, clamp(bevel * ${look.bevel.toFixed(2)} + rim * ${look.rim.toFixed(2)}, 0.0, 1.0));
         vec3 color = display;
 
         // Glass over it: the moon and the fill glinting on the facets that catch them
-        color += uMoonLight * pow(max(dot(mirrored, uMoon), 0.0), ${SOLID.sharp.toFixed(1)}) * ${SOLID.glint[0].toFixed(1)};
-        color += uFillLight * pow(max(dot(mirrored, uFill), 0.0), ${SOLID.sharp.toFixed(1)}) * ${SOLID.glint[1].toFixed(1)};
+        color += uMoonLight * pow(max(dot(mirrored, uMoon), 0.0), ${look.sharp.toFixed(1)}) * ${look.glint[0].toFixed(1)};
+        color += uFillLight * pow(max(dot(mirrored, uFill), 0.0), ${look.sharp.toFixed(1)}) * ${look.glint[1].toFixed(1)};
 
         // The shine: now and then a band of light sweeps up through the cluster, from below its foot
         // to past its point — each cluster at its own pace, out of step with the others
-        float period = mix(${SOLID.shine.every[0].toFixed(1)}, ${SOLID.shine.every[1].toFixed(1)}, vCluster);
+        float period = mix(${look.shine.every[0].toFixed(1)}, ${look.shine.every[1].toFixed(1)}, vCluster);
         float since = mod(uTime + vCluster * 37.0, period);
-        float front = since / ${SOLID.shine.sweep.toFixed(2)} * 1.6 - 0.3;
-        float across = (vHeight + 0.15 * (facet - 0.5) - front) / ${SOLID.shine.width.toFixed(2)};
-        float shine = exp(-across * across) * step(since, ${SOLID.shine.sweep.toFixed(2)}) * uShine;
-        color += vec3(0.75, 0.88, 1.0) * shine * (0.5 + 0.5 * facet) * ${SOLID.shine.strength.toFixed(1)};
+        float front = since / ${look.shine.sweep.toFixed(2)} * 1.6 - 0.3;
+        float across = (vHeight + 0.15 * (facet - 0.5) - front) / ${look.shine.width.toFixed(2)};
+        float shine = exp(-across * across) * step(since, ${look.shine.sweep.toFixed(2)}) * uShine;
+        color += vec3(0.75, 0.88, 1.0) * shine * (0.5 + 0.5 * facet) * ${look.shine.strength.toFixed(1)};
 
         // As it's to be shown: past the finish (post.js), but for the bloom round its glints
         gl_FragColor = vec4(min(color, vec3(24.0)), 2.0 * uWorld);
@@ -396,8 +398,8 @@ function createSolidMaterial(geometry, { color }, uniforms) {
 
 /**
  * The crystals and their lights. `ground(x, y)` (y is −z) puts each cluster on the land; `glass`
- * ({ color, envMap }) polishes them (the Home hero's); `solid` ({ color }) makes them cut stone
- * (the night world's); `spread` scatters each cluster's crystals that many times wider
+ * ({ color, envMap }) polishes them; `solid` ({ color, look }) makes them cut stone (the night
+ * world's, and the Home hero's since 2026-12-14 — `look` changing any of SOLID's numbers); `spread` scatters each cluster's crystals that many times wider
  */
 export function createCrystals({
   ground,

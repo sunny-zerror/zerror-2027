@@ -1,5 +1,6 @@
 import JoinForm from "@/components/sections/about/JoinForm";
 import Eyebrow from "@/components/ui/Eyebrow";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 import NightWorld from "@/components/ui/NightWorld";
 
 /**
@@ -24,10 +25,8 @@ export default function AboutJoin() {
       <NightWorld ahead={AHEAD} rise className="-z-10" />
       <div className="container flex flex-col items-center gap-6 py-section text-center md:-mt-section">
         <Eyebrow data-reveal="fade">Join us</Eyebrow>
-        <h2 id="join-title" className="text-h2 leading-tight md:text-h1" data-heading-effect>
-          Become a
-          <br />
-          Zerrorian
+        <h2 id="join-title" className="text-h2 leading-tight md:text-h1">
+          <ScrambleReveal lines={["Become a", "Zerrorian"]} />
         </h2>
         <div className="mt-6" data-reveal="fade">
           <JoinForm />

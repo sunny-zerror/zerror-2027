@@ -9,7 +9,6 @@ import { homeServices } from "@/data/homeServices";
 import { siteSound } from "@/lib/audio/site-sound";
 import { ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { CUT_SCROLL, cutEdge, cutMask, PARALLAX_SCROLL } from "@/lib/ice-cut";
-import { prefersReducedMotion } from "@/utils/motion";
 
 /**
  * The object's place (particle-volume.js LAND, as view.landing): its larger side `width` of the
@@ -19,10 +18,8 @@ import { prefersReducedMotion } from "@/utils/motion";
  * its forcefield and under its ring of light (`room`, igloo-room.js) — every shape centred, floating
  * where the clone's do, the floor's top 0.345 under its middle — so the room reaches across the
  * screen round it. The engine is fixed behind the page, so object and room `ride` the stage: they
- * come in and go with it, and stay while it's held. As it cuts away to Clients, the lens opens on to
- * a `wide` angle (the user, 2026-12-10), along with the cut (view.wide) — and the camera pulls back
- * `recede` × its distance more, the whole room going far off from the screen (the user, 2026-12-11:
- * "more wide angle… make the scene far from the screen")
+ * come in and go with it, and stay while it's held. Cutting away to Clients it keeps its view — no
+ * wide angle, no pulling back (the user, 2026-12-14)
  */
 const LANDING = {
   width: 0.48,
@@ -34,8 +31,6 @@ const LANDING = {
   platform: "floor",
   room: true,
   ride: true,
-  wide: 90,
-  recede: 0.6,
 };
 
 /**
@@ -216,7 +211,7 @@ export default function HomeWhatWeDo() {
   // rides its top — the engine cuts its side, the words follow); `arrive` (its top up the screen, 0–1)
   // times its controls and sound. Out to Clients the same way (the user, 2026-12-11: not held — normal
   // scroll, then Clients right after — no gap): its foot frosted away by the crack (CUT_SCROLL.leave,
-  // `leave`), the night beyond it (view.cutNight) — Clients' top frosted in after the gap (IceCut)
+  // `leave`), black beyond it (view.cutNight off) — Clients' top frosted in after the gap (IceCut)
   useGSAP(
     () => {
       const stage = stageRef.current;
@@ -224,7 +219,6 @@ export default function HomeWhatWeDo() {
       const apply = () => {
         const { arrive, leave, edge } = cuts;
         const screen = window.innerHeight;
-        const calm = prefersReducedMotion();
         // Coming in, the stage's foot is a screen below its top (screens down: cutEdge.arrive); leaving,
         // the section's foot (up the screen: cutEdge.leave) — at the screen's foot while it's held
         const mask =
@@ -234,9 +228,8 @@ export default function HomeWhatWeDo() {
         Object.assign(stage.style, { maskImage: mask, webkitMaskImage: mask });
         view.cut = edge;
         view.cutOut = leave;
-        view.cutNight = true;
-        // The lens opening wide with the cut, easing in and out of it (not with reduced motion)
-        view.wide = calm ? 0 : leave * leave * (3 - 2 * leave);
+        // Black beyond the crack leaving, not the night's blue glow: no blue strip over Clients (the user, 2026-12-14)
+        view.cutNight = false;
         setLive(arrive >= CONTROLS.revealed && leave <= 1 - CONTROLS.revealed);
         // The particles' sound, all there while the room's held, easing out as it goes either way
         const near = clamp((Math.min(arrive, 1 - leave) - (1 - SOUND.reach)) / SOUND.reach);

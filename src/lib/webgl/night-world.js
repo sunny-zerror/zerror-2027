@@ -68,31 +68,25 @@ const LOOK = { yaw: 4, pitch: 1.5, follow: 0.03 };
 const RISE = { tilt: 42, lift: 1.2, follow: 0.08, start: "top bottom", end: "top top" };
 
 /**
- * The crystals: where (x, z on the land), how big, how many — eight clusters over the snow (the
- * user, 2026-12-11: "increase the count… around 8… over my ground surface"), each where the view
- * sees its foot over the land's mounds: a large one near on the left and one on the right, two
- * smaller ones nearer the middle, one further back on the left, one on the mound on the right, a
- * larger one beyond it and one far off past the middle. A portrait screen's narrow view sees few of
- * those: it gets six of its own, nearer the middle (`narrow`)
+ * The crystals: where (x, z on the land), how big, how many — four clusters over the snow, a fifth
+ * bigger than they were (the user, 2026-12-14: "reduce the count… max to max 4… increase their size
+ * by 20%"), each where the view sees its foot over the land's mounds: a large one near on the left
+ * and one on the right, one further back on the left and one on the mound on the right. A portrait
+ * screen's narrow view sees few of those: it gets four of its own, nearer the middle (`narrow`)
  */
+const GROW = 1.2;
 const CLUSTERS = {
   wide: [
-    { x: -3.4, z: 3.0, size: 1.4, count: 6 },
-    { x: 3.5, z: 1.8, size: 1.15, count: 5 },
-    { x: -4.5, z: -2.5, size: 0.9, count: 4 },
-    { x: 5, z: -3.5, size: 1.0, count: 4 },
-    { x: 8, z: -9, size: 1.5, count: 5 },
-    { x: -1.6, z: 2.4, size: 0.7, count: 3 },
-    { x: 1.9, z: 3.8, size: 0.75, count: 4 },
-    { x: 1.2, z: -6, size: 1.0, count: 4 },
+    { x: -3.4, z: 3.0, size: 1.4 * GROW, count: 6 },
+    { x: 3.5, z: 1.8, size: 1.15 * GROW, count: 5 },
+    { x: -4.5, z: -2.5, size: 0.9 * GROW, count: 4 },
+    { x: 5, z: -3.5, size: 1.0 * GROW, count: 4 },
   ],
   narrow: [
-    { x: -0.9, z: 3.5, size: 0.9, count: 5 },
-    { x: 1.3, z: 5.2, size: 0.8, count: 4 },
-    { x: -1.5, z: 0.5, size: 0.8, count: 3 },
-    { x: 0.6, z: -3, size: 0.9, count: 4 },
-    { x: -2.8, z: -5.5, size: 0.9, count: 3 },
-    { x: 1.2, z: -6, size: 1.0, count: 4 },
+    { x: -0.9, z: 3.5, size: 0.9 * GROW, count: 5 },
+    { x: 1.3, z: 5.2, size: 0.8 * GROW, count: 4 },
+    { x: 0.6, z: -3, size: 0.9 * GROW, count: 4 },
+    { x: -2.8, z: -5.5, size: 0.9 * GROW, count: 3 },
   ],
 };
 

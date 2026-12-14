@@ -20,6 +20,7 @@ import {
   Vector3,
   Vector4,
 } from "three";
+import { BEATS } from "@/lib/hero-story";
 import { createPlexus } from "@/lib/webgl/brick-world/plexus";
 import { glslFalloff } from "@/lib/webgl/glsl";
 import { seededRandom } from "@/lib/webgl/noise";
@@ -120,19 +121,36 @@ export const FOOTPRINT = {
  * `lift`, the keystone first and the piers' feet last, each gliding to its place in its half over
  * `liftFor`, while the bricks that complete the halves sweep in round them over `sweep`, each over
  * `sweepFor`. From `apart` the two halves hang apart — the gap between design and development —
- * while the story holds (hero-story.js HOLD), then glide together over `close`, their teeth
- * interlocking, lock, and are one sphere from `one`.
+ * then over `close` their bricks leave them one by one, both halves at once in a random order, for
+ * one sphere between them (WIND), whole — locked — from `one`, held still till `spin`, then turning. All of it once
+ * the view has pulled back and the land has gone (hero-story.js BEATS, the user, 2026-12-14): till
+ * then the gate stands whole.
  */
 export const STORY = {
-  exhale: [0.025, 0.075],
-  lift: [0.06, 0.27],
-  liftFor: 0.13,
-  sweep: [0.12, 0.27],
-  sweepFor: 0.13,
-  apart: 0.4,
-  close: [0.56, 0.8],
-  one: 0.82,
+  exhale: [BEATS.detach, BEATS.detach + 0.05],
+  lift: [BEATS.detach + 0.035, 0.36],
+  liftFor: BEATS.apart - 0.36,
+  sweep: [0.27, 0.36],
+  sweepFor: BEATS.apart - 0.36,
+  apart: BEATS.apart,
+  close: BEATS.close,
+  one: BEATS.one,
+  spin: BEATS.spin,
 };
+
+/**
+ * The halves into one sphere, a brick at a time (the user, 2026-12-14: "one by one bricks combine…
+ * not like 2 hemispheres combined in a single shot"; then: "both the hemisphere bricks… randomly
+ * come… in center simultaneously", not the left half's first and then the right's): the sphere
+ * forms between the halves, standing as it always has, and both halves' bricks leave for it at once
+ * in a random order (`seed`) — each out through its half's open face, tumbling (FLIGHT.flip), and
+ * in to its place from `dock` × the sphere's radius out. A flight takes `flight` of the close (the
+ * starts spread over the rest of it), so many are in the air together, from both sides
+ */
+const WIND = { flight: 0.35, dock: 0.6, seed: 11 };
+
+/** A point of the close (0–1, STORY.close) as the story's progress */
+const closeAt = (t) => STORY.close[0] + (STORY.close[1] - STORY.close[0]) * t;
 
 /** Where the story plays: the sphere's centre — in front of the gate, halfway up it, clear of the land */
 export const STAGE = { center: new Vector3(0, 1.9, 2.2).multiplyScalar(GROW) };
@@ -160,15 +178,18 @@ const FLIGHT = {
  * spread; the user, 2026-12-09: wider apart than the 0.62 they were), `wide` more from md up — the
  * room they form in from the first (the user, 2026-12-11: never a narrower gap that then widens;
  * not on phones, where they'd leave the screen — update's `split`), and turned `turn` radians to
- * show its hollow, drifting `bob` up and down. As they lock, a flash of blue runs down the seam — the
- * bricks within `seam` of it, top to bottom over `run` s, each lit for `flash` s — and the sphere
- * gives a little (`thud` of its size, settling over `settle` s).
+ * show its hollow, drifting `bob` up and down. As the sphere starts forming between them (WIND),
+ * halves nearer than `clear` × its radius from the middle (phones) move out to it, clear of it. Once
+ * it's whole, a flash of blue runs down its seam — the bricks within `seam` of it, top to bottom
+ * over `run` s, each lit for `flash` s — and it gives a little (`thud` of its size, settling over
+ * `settle` s).
  */
 export const HALVES = {
   gap: 1.05 * GROW,
   wide: 1.2 * GROW,
   turn: 0.32,
   bob: 0.05 * GROW,
+  clear: 1.15,
   seam: 0.2 * GROW,
   run: 0.5,
   flash: 0.55,
@@ -934,6 +955,14 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
     });
   }
 
+  // Each brick's way into the one sphere (WIND): when it leaves its half — at random, both halves'
+  // bricks mixed, so the sphere fills from both sides at once
+  const leave = seededRandom(WIND.seed);
+  for (const brick of bricks) {
+    const start = leave() * (1 - WIND.flight);
+    brick.close = [closeAt(start), closeAt(start + WIND.flight)];
+  }
+
   // The ideas' bricks: whichever brick lands in each idea's slot, lit while its idea shows
   const markedSlots = markSlots(slots, points);
   for (const brick of bricks) {
@@ -1052,12 +1081,14 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
   let tilt = 0;
   const ballQuat = new Quaternion();
 
-  // The two halves: where each is (from the sphere's centre) and how it's turned, and how much the
-  // sphere gives as they lock; when they last locked, and whether they're locked now
+  // The two halves: where each is (from the sphere's centre) and how it's turned; the sphere their
+  // bricks fly into (WIND); and how much it gives as it locks, when it
+  // last locked, and whether it's locked now
   const halves = {
     design: { offset: new Vector3(), quaternion: new Quaternion() },
     development: { offset: new Vector3(), quaternion: new Quaternion() },
   };
+  const whole = { offset: new Vector3(), quaternion: new Quaternion() };
   let give = 1;
   let sealAt = -Infinity;
   let locked = null;
@@ -1077,14 +1108,21 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
   const size = new Vector3();
 
   /**
-   * Where a brick's place is now: its place in its half — the halves apart, turned and drifting
-   * until they lock — the half forward while it's hovered; all of it turned with the ball. Its
-   * outward line too, for a brick coming in to dock. A brick sweeping in is still `around` radians
-   * back round its half's axis and `away` times as far out.
+   * Where a brick's place is now: its place in its half — the halves apart, turned and drifting —
+   * or (`pose`: `whole`) in the sphere their bricks fly into; forward while its half is hovered;
+   * all of it turned with the ball. Its outward line too, for a brick coming in to dock. A brick
+   * sweeping in is still `around` radians back round its half's axis and `away` times as far out.
    */
-  function slotPose(brick, out, outQuat, outNormal, around = 0, away = 1) {
+  function slotPose(
+    brick,
+    out,
+    outQuat,
+    outNormal,
+    around = 0,
+    away = 1,
+    pose = brick.design ? halves.design : halves.development,
+  ) {
     const { slot } = brick;
-    const pose = brick.design ? halves.design : halves.development;
     swept.setFromAxisAngle(_xAxis, around);
     slotPos
       .copy(slot.position)
@@ -1178,9 +1216,10 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
     if (pointer) mouse.lerp(_v.set(pointer.x, pointer.y, 0), 1 - Math.pow(1 - REST.mouse, frames));
     mouseStrength = lerpFPS(mouseStrength, pointer ? pointer.strength : 0, REST.mouse, frames);
 
-    // The ball's turn: its own slow spin once it's one, paused while a half is hovered. Dragged, it
-    // turns with the pointer (keeping its speed) and tips with it; let go, it coasts on back into
-    // its own spin and rights itself. Before it's one it turns back home, so the halves part where
+    // The ball's turn: none while the third caption reads under it (one → spin: it eases to a
+    // stop), then its own slow spin, paused while a half is hovered. Dragged, it turns with the
+    // pointer (keeping its speed) and tips with it; let go, it coasts on back into its own spin (or
+    // to a stop) and rights itself. Before it's one it turns back home, so the halves part where
     // they met — all at once with reduced motion
     const seconds = Math.max(frames / 60, 1e-3);
     if (drag) {
@@ -1195,30 +1234,31 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
       spinSpeed = 0;
       tilt = still ? 0 : lerpFPS(tilt, 0, SPIN.right, frames);
     } else {
-      const spinTo = !hoverHalf && !still ? (Math.PI * 2) / SPIN.period : 0;
+      const spinTo = p >= STORY.spin && !hoverHalf && !still ? (Math.PI * 2) / SPIN.period : 0;
       spinSpeed = still ? 0 : lerpFPS(spinSpeed, spinTo, SPIN.ease, frames);
       spin += spinSpeed * seconds;
       tilt = still ? 0 : lerpFPS(tilt, 0, SPIN.right, frames);
     }
     ballQuat.setFromAxisAngle(_xAxis, tilt).multiply(_q.setFromAxisAngle(_yAxis, spin));
 
-    // The halves: apart — turned to show their hollows, drifting — until they glide together (the
-    // turn undone a little before they meet, so the teeth slide straight in)
-    const apart = 1 - ease(smooth(STORY.close[0], STORY.close[1], p));
+    // The halves hang apart — turned to show their hollows, drifting — while their bricks leave them
+    // one by one (WIND); any nearer the middle than `clear` (phones) move out to it as the close
+    // begins, so the sphere forming between them has its room
     const wide = split ? 1 : 0;
-    const turned = 1 - ease(smooth(STORY.close[0], STORY.close[1] - 0.05, p));
+    const clear = SPHERE.radius * HALVES.clear;
+    const opening = ease(smooth(closeAt(0), closeAt(WIND.flight), p));
     for (const [name, side] of [
       ["design", -1],
       ["development", 1],
     ]) {
       const pose = halves[name];
       const drift = still ? 0 : HALVES.bob * Math.sin(time * 0.9 + side * 1.3);
-      pose.offset.set(side * (HALVES.gap + HALVES.wide * wide) * spread * apart, drift * apart, 0);
-      pose.quaternion.setFromAxisAngle(_yAxis, side * HALVES.turn * turned);
+      const reach = (HALVES.gap + HALVES.wide * wide) * spread;
+      pose.offset.set(side * (reach + Math.max(0, clear - reach) * opening), drift, 0);
+      pose.quaternion.setFromAxisAngle(_yAxis, side * HALVES.turn);
     }
-
-    // Locked: the flash runs down the seam and the sphere gives a little — each time they close
-    // (not on arriving at a page already scrolled there, nor with reduced motion)
+    // Locked, its last brick in: the flash runs down the seam and the sphere gives a little — each
+    // time it's whole (not on arriving at a page already scrolled there, nor with reduced motion)
     const nowLocked = p >= STORY.close[1] - 0.004;
     if (locked === false && nowLocked && !still) sealAt = time;
     locked = nowLocked;
@@ -1281,10 +1321,24 @@ export function createBricks({ anisotropy = 1, onPoint, points = [] } = {}) {
         quaternion.multiply(_q.setFromAxisAngle(brick.flipAxis, brick.flipBy * 0.6 * Math.sin(Math.PI * t)));
         half.copy(slot.half);
         grown = smooth(0, 0.35, t);
+      } else if (p >= brick.close[0] && p < brick.close[1]) {
+        // Into the sphere (WIND): out of its half through the half's open face, then round to its
+        // place in the sphere, in along the place's outward line —
+        // tumbling on the way, the tumble undone by the time it lands
+        const t = ease((p - brick.close[0]) / (brick.close[1] - brick.close[0]));
+        slotPose(brick, from, fromQuat, null);
+        slotPose(brick, to, toQuat, toNormal, 0, 1, whole);
+        halfCentre(brick.design ? "design" : "development", lift);
+        dock.copy(to).addScaledVector(toNormal, WIND.dock * SPHERE.radius);
+        bezier(position, from, lift, dock, to, t);
+        quaternion
+          .slerpQuaternions(fromQuat, toQuat, smooth(0.1, 0.9, t))
+          .multiply(_q.setFromAxisAngle(brick.flipAxis, brick.flipBy * Math.sin(Math.PI * t)));
+        half.copy(slot.half);
       } else {
-        // In its half — or, the halves locked, in the sphere; an idea's brick says where it is
+        // In its half — or, its flight done, in the sphere; an idea's brick says where it is
         const marked = brick.point !== undefined;
-        slotPose(brick, position, quaternion, marked ? toNormal : null);
+        slotPose(brick, position, quaternion, marked ? toNormal : null, 0, 1, p < brick.close[0] ? undefined : whole);
         half.copy(slot.half);
         if (marked) anchors[brick.point].copy(position).addScaledVector(toNormal, slot.half.z);
       }

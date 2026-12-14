@@ -4,8 +4,8 @@
  * `id`, the camera's shot there; `at`, where on the scroll it holds (0–1 across the pinned walk),
  * the camera holding while its words show; and what it says — `heading` lines, the word in `accent`
  * set in italics, an optional `label` and `line`, and where the words sit (`place`, the calm part of
- * the frame). At the lake (`values`) the four values stand in the water together, the label alone
- * over them: each value's name and line come with the pointer (walkValues). `still` is the frame
+ * the frame). At the lake (`values`) the four values stand in the water together, lit in turn by
+ * the scroll, each one's name and line under the label (walkValues). `still` is the frame
  * shown instead where WebGL can't run. The first stop's heading is the page's title. The moves
  * between stops get about a screen of scroll each (the user, 2026-12-09: the camera "too fast, too
  * rigid"); the last stop holds to the walk's end, its words staying, and the walk cuts away into the
@@ -36,8 +36,8 @@ export const walkStops = [
     label: "Why we exist",
     heading: ["Zerror.", "Zero error."],
     accent: "error.",
-    line: "Naming a studio after perfection is a risk. Every launch has to keep the promise. That is the point.",
-    place: "middle-left",
+    line: "Naming a studio after perfection is a risk. Every launch keeps the promise.",
+    place: "middle-right",
     still: "arch",
   },
   {
@@ -80,7 +80,7 @@ export const walkStills = [
   { id: "arch", alt: "The arched door at the end of the room, and through it the four value icons standing in a lake" },
   {
     id: "lake",
-    alt: "The lake under the Milky Way: a bolt, a heart, a light bulb and a smile, built from glowing bricks, standing in the water",
+    alt: "The lake under a starry night sky: a bolt, a heart, a light bulb and a smile, built from glowing bricks, standing in the water",
   },
-  { id: "sky", alt: "The Milky Way over the planet's dark horizon" },
+  { id: "sky", alt: "A black, starry night sky over the planet's dark horizon" },
 ];

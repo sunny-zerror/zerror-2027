@@ -30,7 +30,7 @@ export default function ProjectMoreWork({ slug }) {
             <li key={project.slug}>
               <Link
                 href={`/work/${project.slug}`}
-                className="group flex h-full flex-col rounded-xl border border-paper/10 p-3 transition-colors duration-300 hover:border-paper/25"
+                className="group flex h-full flex-col rounded-xl border border-paper/10 p-3 transition-colors duration-300 hover:border-brand hover:bg-brand focus-visible:border-brand focus-visible:bg-brand"
               >
                 <div className="relative aspect-video overflow-hidden rounded-lg bg-paper/5">
                   <Image
@@ -44,7 +44,7 @@ export default function ProjectMoreWork({ slug }) {
                 <div className="flex items-start justify-between gap-4 px-2 pt-5 pb-2">
                   <div>
                     <h3 className="h6">{project.title}</h3>
-                    <p className="mt-1.5 text-caption text-mist">{project.industry}</p>
+                    <p className="mt-1.5 text-caption text-mist transition-colors duration-300 group-hover:text-paper group-focus-visible:text-paper">{project.industry}</p>
                   </div>
                   <RiArrowRightLine
                     aria-hidden="true"

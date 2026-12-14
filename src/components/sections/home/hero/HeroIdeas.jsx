@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef } from "react";
+import { useImperativeHandle, useRef } from "react";
 import Eyebrow from "@/components/ui/Eyebrow";
-import { captions, keyPoints } from "@/data/heroStory";
-import { siteSound } from "@/lib/audio/site-sound";
+import { keyPoints } from "@/data/heroStory";
 import { KEY_POINTS } from "@/lib/hero-story";
 import { cn } from "@/utils/cn";
 
@@ -21,14 +20,13 @@ const POINTS = Object.entries(keyPoints).flatMap(([half, { points }], h, all) =>
  * While the hero's two halves hang apart (HeroStage): beside the half the pointer is on (`half`), its
  * key points, one by one (KEY_POINTS) — each a label as a section's own (the brand square and a
  * caption: Eyebrow), level with its brick, and a line drawing from it to the brick, which pops out
- * of the half as the line reaches it (the world) — with a blip as each caption (`caption`, the one
- * showing) comes in. The brick world says where things are through `ref.current.place(layout)`:
+ * of the half as the line reaches it (the world). The brick world says where things are through `ref.current.place(layout)`:
  * { beside, left, right, middle, points: [{ x, y }] } in the stage's px. From md up (`beside`, the
  * world standing the camera where they fit) the labels stand from each half's side (`left`,
  * `right`) out towards the gutter; on phones there's no room beside them, and no hover. The points
  * are read out to screen readers whatever the pointer does.
  */
-export default function HeroIdeas({ ref, caption, half }) {
+export default function HeroIdeas({ ref, half }) {
   const rootRef = useRef(null);
 
   useImperativeHandle(
@@ -49,10 +47,6 @@ export default function HeroIdeas({ ref, caption, half }) {
     }),
     [],
   );
-
-  useEffect(() => {
-    if (caption >= 0 && caption < captions.length) siteSound.play("point");
-  }, [caption]);
 
   return (
     <div

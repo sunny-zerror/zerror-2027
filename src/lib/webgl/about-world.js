@@ -277,7 +277,8 @@ class AboutWorld {
       waiting -= 1;
       if (waiting === 0 && !this.disposed) this.start();
     };
-    this.universe = createUniverse({ small: this.small });
+    // A pure black sky like the Home hero's: stars and shooting stars only, no Milky Way haze (the user, 2026-12-14)
+    this.universe = createUniverse({ small: this.small, milkyWay: false });
     createTerrain({
       height: this.land.height,
       grids: GRIDS,
@@ -696,7 +697,7 @@ class AboutWorld {
     this.lake.uniforms.uMirror.value = lakeInView && draw(this.waterMirror, this.lake.water) ? 1 : 0;
   }
 
-  /** The universe as `camera` sees it: the stars and the Milky Way wheeling, now and then a shooting star */
+  /** The universe as `camera` sees it: the stars wheeling, now and then a shooting star */
   aimUniverse(camera, opacity = 1) {
     this.universe.update({
       camera,

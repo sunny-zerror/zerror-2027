@@ -119,7 +119,14 @@ export default function JoinForm() {
         onClose={onClose}
         aria-labelledby="join-title-dialog"
         data-lenis-prevent
-        className="m-auto w-full max-w-4xl overflow-y-auto overscroll-contain rounded-lg bg-paper p-6 text-left text-ink shadow-2xl backdrop:bg-void/70 backdrop:backdrop-blur-sm md:p-10"
+        className={cn(
+          "m-auto w-full max-w-demo-wide overflow-y-auto overscroll-contain rounded-lg bg-paper p-6 text-left text-ink shadow-2xl backdrop:bg-void/70 backdrop:backdrop-blur-sm md:p-10",
+          // Fades in as it opens and out as it closes, its backdrop with it (display and overlay
+          // held till the fade-out ends); with reduced motion it simply appears and goes
+          "opacity-0 transition-[opacity,display,overlay] transition-discrete duration-500 ease-in-out open:opacity-100 starting:open:opacity-0",
+          "backdrop:opacity-0 backdrop:transition-[opacity,display,overlay] backdrop:transition-discrete backdrop:duration-500 backdrop:ease-in-out open:backdrop:opacity-100 starting:open:backdrop:opacity-0",
+          "motion-reduce:transition-none motion-reduce:backdrop:transition-none",
+        )}
       >
         <button
           type="button"

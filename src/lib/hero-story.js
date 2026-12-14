@@ -1,20 +1,30 @@
 /*
- * The Home hero's pinned scroll, as its story. The story — the gate coming apart into its two
- * halves, the halves closing into the sphere (brick-world/bricks.js STORY), the captions, the closing
- * statement and the sphere's moments (HeroStage) — runs with the scroll, except for a stretch where
- * it holds still (HOLD): the two halves split apart, design and development, the third caption under
- * them (src/data/heroStory.js captions) and each half's key points under the pointer. The section is
- * that much longer (globals.css --spacing-hero-story), so every other beat keeps its length of scroll.
+ * The Home hero's pinned scroll, as its story. The story — the view pulling back, the land going,
+ * the gate coming apart into its two halves, their bricks winding one by one into the sphere
+ * (BEATS, brick-world/bricks.js STORY), the captions and the sphere's moments (HeroStage) — runs
+ * with the scroll, evenly from its start to its end: no stretch where it holds still while the page
+ * scrolls on (the user, 2026-12-14: "scrolling should be equal for all overall complete animation").
  *
  * Nothing of three.js here: the page reads it as well as the world.
  */
 
 /**
- * Where the story holds — its progress: the halves formed and split apart — and for how long, as a
- * share of the story's own length of scroll (the user, 2026-12-10: a step a scroll — so about 70svh
- * of scroll a step on desktop); the third caption comes once `lead` of it has passed
+ * The story's beats, its progress (the user, 2026-12-14): the camera pulls back to a wide view
+ * (`wide`), then the planet's surface fades away (`land`), the gate left standing whole among the
+ * stars; then it comes apart (`detach`), the first caption scrambling in, and its bricks form the two
+ * halves (`apart`), the second; over `close` both halves' bricks fly into one sphere between them
+ * at once, in a random order — in about a scroll and a half (the user, 2026-12-14) — whole at `one`,
+ * held still, the third caption; then the words go and the sphere turns (`spin`)
  */
-export const HOLD = { at: 0.47, length: 0.4, lead: 0.06 };
+export const BEATS = {
+  wide: 0.1,
+  land: [0.1, 0.2],
+  detach: 0.2,
+  apart: 0.44,
+  close: [0.48, 0.72],
+  one: 0.72,
+  spin: 0.86,
+};
 
 /**
  * A half's key points, under the pointer as the halves hang apart (HeroIdeas, brick-world): one
@@ -24,10 +34,7 @@ export const HOLD = { at: 0.47, length: 0.4, lead: 0.06 };
  */
 export const KEY_POINTS = { step: 0.35, draw: 0.3 };
 
-/** The story's progress for the scroll's (0–1 across the pinned hero), and how far through the hold the scroll is (`held`: 0 before it, 1 after) */
+/** The story's progress for the scroll's (0–1 across the pinned hero): the same, evenly all the way */
 export function storyAt(scroll) {
-  const at = scroll * (1 + HOLD.length);
-  if (at <= HOLD.at) return { story: at, held: 0 };
-  if (at < HOLD.at + HOLD.length) return { story: HOLD.at, held: (at - HOLD.at) / HOLD.length };
-  return { story: Math.min(1, at - HOLD.length), held: 1 };
+  return { story: Math.min(1, Math.max(0, scroll)) };
 }

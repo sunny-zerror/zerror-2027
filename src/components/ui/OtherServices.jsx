@@ -22,7 +22,7 @@ const STAGGER = 300;
 
 /**
  * A service: its particle shape over the night haze, then its name and line — a link once its page
- * exists, and then, pointed at, the card turns paper with its words in ink (the user, 2026-12-12).
+ * exists, and then, pointed at, the card turns brand blue, its words white (the user, 2026-12-14; paper with ink words before).
  * Its picture stays night: on a page with a backdrop the shape is drawn behind the card, through the
  * picture, so the paper is no background of the card's — which would cover it — but floods out of
  * the picture's box (shadow-flood), clipped to the card.
@@ -39,7 +39,7 @@ function ServiceCard({ service, live }) {
         {...(linked && { href: service.path })}
         className={cn(
           "flex h-full flex-col overflow-hidden rounded-xl border border-paper/10 p-3 transition-colors duration-300",
-          linked && "group hover:border-paper hover:text-ink",
+          linked && "group hover:border-brand focus-visible:border-brand",
         )}
       >
         {/*
@@ -50,7 +50,7 @@ function ServiceCard({ service, live }) {
         <div
           data-split-target={service.shape}
           data-split-scale={(VIEWS[service.shape] ?? VIEW).scale}
-          className="relative aspect-video overflow-hidden rounded-lg bg-night-haze shadow-flood shadow-transparent transition-shadow duration-300 group-hover:shadow-paper on-backdrop:bg-transparent on-backdrop:bg-none"
+          className="relative aspect-video overflow-hidden rounded-lg bg-night-haze shadow-flood shadow-transparent transition-shadow duration-300 group-hover:shadow-brand group-focus-visible:shadow-brand on-backdrop:bg-transparent on-backdrop:bg-none"
         >
           {live && (
             <ParticleVolume
@@ -65,7 +65,7 @@ function ServiceCard({ service, live }) {
         <div className="relative flex items-start justify-between gap-4 px-2 pt-5 pb-2">
           <div>
             <h3 className="h6">{service.title}</h3>
-            <p className="mt-1.5 text-caption text-mist transition-colors duration-300 group-hover:text-muted">
+            <p className="mt-1.5 text-caption text-mist transition-colors duration-300 group-hover:text-paper group-focus-visible:text-paper">
               {service.text}
             </p>
           </div>
@@ -87,7 +87,9 @@ function ServiceCard({ service, live }) {
  * on. Each card's shape — a browser, a cart, a gear, a megaphone — is made of the hero's particles:
  * on a page with a particle backdrop (ParticleStage) the section is see-through and the hero's own
  * shape splits into the cards' as it scrolls in (data-shape="split"), each card's picture a target
- * (data-split-target). Without one, or with reduced motion, each card draws its own (ParticleVolume):
+ * (data-split-target); the backdrop goes black around the pictures under it, so the section is
+ * black all the same (the user, 2026-12-14). Without one, or with reduced motion, each card draws
+ * its own (ParticleVolume):
  * its particles gather onto it the first time the card is on screen, and the pointer stirs them.
  * Each is its own WebGL canvas then, so they only start once the section is a screen away, one
  * after another, and rest while off screen.

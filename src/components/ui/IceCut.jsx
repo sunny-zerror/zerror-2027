@@ -17,9 +17,9 @@ import { prefersReducedMotion } from "@/utils/motion";
  * section below it.
  *
  * Without `space` there's no vacant space before it: its top meets the last section's foot, the one
- * crack cutting both (Home's Clients after What we do — the user, 2026-12-11).
+ * crack cutting both (the expertise reels under their held heroes, ExpertiseHero's HAND_OFF).
  *
- * `parallax` (the expertise reels): the clone's own cut instead, coming in —
+ * `parallax` (About's team): the clone's own cut instead, coming in —
  * no gap, the crack climbing the screen over the one screen of scroll in which its top comes up, the
  * section showing below it and rising the last of the way into place (cutShift), the pointer let
  * through to what's still above meanwhile. Scrubbed by the scroll, no snap; with reduced motion it

@@ -77,6 +77,14 @@ export const PARALLAX_SCROLL = {
 };
 
 /**
+ * The clone's cut with the second section scrolling in at the page's pace (every expertise hero →
+ * its reel, the user, 2026-12-14: the reel "will come normally as normal scroll"): the first held
+ * above the crack, drifting up only cutShift's way, the crack running along the second's top — read
+ * off the first's foot, so its progress is the second's CUT_SCROLL.arrive and both cut at one crack
+ */
+export const HAND_OFF = { start: "bottom bottom", end: `bottom ${-100 * BAND}%` };
+
+/**
  * How far each section has travelled `progress` into the clone's cut, in screens: the first up
  * (`leaving`), the second still to rise (`arriving`) — the Work page's page cut, and Home's What we do
  * → Clients. With reduced motion (`calm`) they move with the page, as ever — only the crack crosses them

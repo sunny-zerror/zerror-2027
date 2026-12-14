@@ -49,7 +49,7 @@ function WindowButtons() {
 function SetupCard() {
   const { done, total } = app.setup;
   return (
-    <div className="flex items-center gap-2.5 rounded-lg bg-surface p-2.5">
+    <div className="flex items-center gap-3 rounded-lg bg-surface p-3">
       <svg viewBox="0 0 36 36" aria-hidden="true" className="size-7 shrink-0 -rotate-90">
         <circle cx="18" cy="18" r="15" fill="none" strokeWidth="4" className="stroke-ink/10" />
         <circle
@@ -79,28 +79,28 @@ function Sidebar({ tab, counts, onTab, onStart }) {
   const index = TABS.findIndex((item) => item.view === tab);
 
   return (
-    <aside className="flex w-52 shrink-0 flex-col border-r border-line bg-paper p-3 max-md:hidden">
+    <aside className="flex w-52 shrink-0 flex-col border-r border-line bg-paper p-3 max-md:hidden lg:w-60 lg:p-4">
       <WindowButtons />
-      <p className="mt-4 flex items-center gap-2 px-1.5 primary-font text-body-lg">
+      <p className="mt-5 flex items-center gap-2 px-1.5 primary-font text-body-lg">
         <Mark className="size-5 text-brand" />
         {app.product}
       </p>
       <button
         type="button"
         onClick={() => onStart()}
-        className="mt-4 flex h-8 items-center gap-2 rounded-full bg-surface px-3 text-ui ring-1 ring-line transition-colors hover:bg-brand/5"
+        className="mt-5 flex h-9 items-center gap-2 rounded-full bg-surface px-3.5 text-ui ring-1 ring-line transition-colors hover:bg-brand/5"
       >
         <RiAddLine aria-hidden="true" className="size-4" />
         Take notes
         <kbd className="ml-auto font-mono text-ui-sm text-muted">⌘N</kbd>
       </button>
 
-      <p className="mt-5 px-2.5 text-ui-sm text-muted">General</p>
-      <nav aria-label={app.product} className="relative mt-1.5">
+      <p className="mt-6 px-2.5 text-ui-sm text-muted">General</p>
+      <nav aria-label={app.product} className="relative mt-2">
         {/* The highlight glides to the open section */}
         <span
           aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-8 rounded-md bg-surface transition-transform duration-500 ease-out-expo"
+          className="absolute inset-x-0 top-0 h-9 rounded-md bg-surface transition-transform duration-500 ease-out-expo"
           style={{ transform: `translateY(${index * 100}%)` }}
         />
         {TABS.map((item) => {
@@ -113,7 +113,7 @@ function Sidebar({ tab, counts, onTab, onStart }) {
               aria-current={active ? "page" : undefined}
               onClick={() => onTab(item.view)}
               className={cn(
-                "relative flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-ui transition-colors",
+                "relative flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-ui transition-colors",
                 active ? "font-medium text-ink" : "text-muted hover:text-ink",
               )}
             >
@@ -129,7 +129,7 @@ function Sidebar({ tab, counts, onTab, onStart }) {
 
       <div className="mt-auto">
         <SetupCard />
-        <div className="mt-3 flex items-center gap-2.5 border-t border-line px-1 pt-3">
+        <div className="mt-4 flex items-center gap-2.5 border-t border-line px-1 pt-4">
           <Avatar name={app.user.name} size="lg" />
           <p className="min-w-0">
             <span className="block truncate text-ui font-medium">{app.user.name}</span>
@@ -144,7 +144,7 @@ function Sidebar({ tab, counts, onTab, onStart }) {
 /** From md up: where you are, search (it filters Records), notifications and the account */
 function TopBar({ view, record, query, onSearch, onRecords }) {
   return (
-    <div className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-paper px-5 max-md:hidden">
+    <div className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-paper px-5 max-md:hidden lg:h-14 lg:gap-5 lg:px-8">
       <p className="flex min-w-0 items-center gap-1.5 text-ui">
         {view === "record" ? (
           <>
@@ -158,7 +158,7 @@ function TopBar({ view, record, query, onSearch, onRecords }) {
           <span className="font-medium">{labelOf(view)}</span>
         )}
       </p>
-      <label className="ml-auto flex h-8 w-66 items-center gap-2 rounded-full bg-surface px-3 text-muted ring-1 ring-transparent transition-shadow focus-within:ring-brand/40">
+      <label className="ml-auto flex h-8 w-66 items-center gap-2 rounded-full bg-surface px-3 text-muted ring-1 ring-transparent transition-shadow focus-within:ring-brand/40 lg:h-9 lg:w-72 lg:px-3.5">
         <RiSearchLine aria-hidden="true" className="size-4 shrink-0" />
         <input
           type="search"
@@ -404,7 +404,7 @@ export default function SampleDashboard() {
   }[view];
 
   return (
-    <div className="relative mx-auto aspect-9/16 w-full max-w-demo-phone overflow-hidden rounded-4xl bg-surface text-ink ring-1 ring-paper/15 md:aspect-16/10 md:max-w-demo md:rounded-xl">
+    <div className="relative mx-auto aspect-9/16 w-full max-w-demo-phone overflow-hidden rounded-4xl bg-surface text-ink ring-1 ring-paper/15 md:aspect-16/10 md:max-w-demo-wide md:rounded-xl">
       {/* Out of reach while a session or the dialog covers it */}
       <div inert={Boolean(session || consent)} className="flex size-full flex-col md:flex-row">
         <PhoneStatusBar />
