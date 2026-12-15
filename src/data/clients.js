@@ -1,6 +1,5 @@
 /**
- * Clients whose logos run in the marquee at the foot of every expertise hero (ClientMarquee) and on the
- * pitch deck's clients slide. White marks in public/images/software-and-tools/clients/: each a square
+ * Clients whose logos run in the marquee at the foot of every expertise hero (ClientMarquee). White marks in public/images/software-and-tools/clients/: each a square
  * with the mark in a band across its middle — a 576px WebP (twice the 288px they're drawn at), or an
  * SVG where the mark is all vector paths. An SVG that only wraps a PNG weighs up to a megabyte: export
  * a new logo as a WebP like these instead.

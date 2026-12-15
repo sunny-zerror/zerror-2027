@@ -176,25 +176,26 @@
   --spacing-work-tile: 11.05rem;
   --spacing-work-gap: 4rem;
   --spacing-work-peek: 14.3rem;
-  /* The pitch deck (/pitchdeck). From md up its slides are cards stacked on one screen: a card is held
-     under the header, with room above it for the edges of the two cards before it → top-deck-top; over
-     the foot's line, which names the slide in view beside the sound toggle → bottom-deck-foot,
-     h-deck-foot; and left of the dial's strip → right-deck-rail. On phones the deck is a column of
-     cards, each at least this tall → min-h-deck-slide */
-  --spacing-deck-top: calc(var(--spacing-header) + 1.75rem);
+  /* The pitch deck (/pitchdeck): slides as 16:9 cards. From md up a card is this wide, centred on the
+     screen it sticks to — 70vw, a little more of a narrow screen (px: a rem shrinks with the screen
+     there), never taller than the screen has room for → w-deck-card; everything inside it is sized by the card itself (cqw: a
+     hundredth of its width — fonts.css sets its type the same way), so a slide reads the same at any
+     size, the overview's thumbnails included: its padding → p-deck-pad; between its columns →
+     gap-deck-gap; a ruled row's padding → py-deck-row; a project's picture in the list →
+     w-deck-thumb. After the last slide there is this much more scroll → h-deck-tail, at whose end
+     the cards fly apart into a grid this wide → w-deck-grid. On phones the
+     deck is a story: one card filling the screen under the header and the progress bars' strip →
+     h-deck-bars, top-deck-top — and over the sound toggle → bottom-deck-foot — in rem there */
+  --spacing-deck-card: min(max(70vw, min(80vw, 912px)), 124svh);
+  --spacing-deck-grid: min(64vw, 110svh);
+  --spacing-deck-tail: 10svh;
+  --spacing-deck-pad: 1.25rem;
+  --spacing-deck-gap: 1rem;
+  --spacing-deck-row: 0.75rem;
+  --spacing-deck-thumb: 4.5rem;
+  --spacing-deck-bars: 1.75rem;
+  --spacing-deck-top: calc(var(--spacing-header) + var(--spacing-deck-bars));
   --spacing-deck-foot: 4rem;
-  --spacing-deck-rail: 8rem;
-  --spacing-deck-slide: 68svh;
-  /* Its dial (PitchdeckDial): a ring of this radius → size-deck-dial-ring across, its centre this far
-     beyond the screen's right edge, so only an arc of it shows → -right-deck-dial-out; a slide's number
-     and name are set outside the ring in this much room → w-deck-dial-fan, the whole reaching this far
-     from the centre → w-deck-dial-reach; and the shade behind the names when they fan out → size-deck-dial-shade */
-  --spacing-deck-dial: 20rem;
-  --spacing-deck-dial-ring: calc(var(--spacing-deck-dial) * 2);
-  --spacing-deck-dial-out: calc(var(--spacing-deck-dial) - 5rem);
-  --spacing-deck-dial-fan: 13rem;
-  --spacing-deck-dial-reach: calc(var(--spacing-deck-dial) + var(--spacing-deck-dial-fan));
-  --spacing-deck-dial-shade: calc(var(--spacing-deck-dial-reach) * 2);
   /* The site's button (Button.jsx): the pixels of its fill, a third of its brick (size-9, md up size-10) → auto-cols-(--spacing-button-pixel) */
   --spacing-button-pixel: 0.75rem;
   /* …and the small one's, the default (size-7, md up size-8) → auto-cols-(--spacing-button-pixel-sm) */
@@ -252,6 +253,10 @@
     --spacing-work-info: 5rem;
     --spacing-work-tile: 12.35rem;
     --spacing-work-gap: 7.25rem;
+    --spacing-deck-pad: 4cqw;
+    --spacing-deck-gap: 2cqw;
+    --spacing-deck-row: 1.5cqw;
+    --spacing-deck-thumb: 7.5cqw;
     --spacing-button-pixel: calc(2.5rem / 3);
     --spacing-button-pixel-sm: calc(2rem / 3);
   }
@@ -822,14 +827,11 @@
 }
 
 /*
- * Scroll-animated elements (src/components/animation/GlobalAnimations.jsx; the pitch deck's own,
- * data-deck-rise and data-deck-fade — PitchdeckDeck.jsx) stay hidden until their animation is ready,
- * so nothing flashes before it starts — and show anyway after 3s.
+ * Scroll-animated elements (src/components/animation/GlobalAnimations.jsx) stay hidden until their
+ * animation is ready, so nothing flashes before it starts — and show anyway after 3s.
  */
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  :is([data-heading-effect], [data-img-effect], [data-reveal], [data-deck-rise], [data-deck-fade]):not(
-    [data-animated]
-  ) {
+  :is([data-heading-effect], [data-img-effect], [data-reveal]):not([data-animated]) {
     visibility: hidden;
     animation: reveal-fallback 0s 3s forwards;
   }

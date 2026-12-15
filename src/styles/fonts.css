@@ -233,7 +233,7 @@
   --text-phone-xl--line-height: 1.15;
 }
 
-/* The pitch deck's largest lines (/pitchdeck): its divider slide's title and a case study's step numbers → text-display */
+/* The largest lines: the words glowing behind Home's client grid (HomeClients) → text-display */
 @theme static {
   /* Phones */
   --text-display: 3.5rem;
@@ -245,6 +245,40 @@
   :root {
     /* Desktop */
     --text-display: 6rem;
+  }
+}
+
+/*
+ * The pitch deck's slides (/pitchdeck). From md up a slide's type is sized by its card (cqw: a
+ * hundredth of the card's width), so a slide is set the same at any size — never under a readable
+ * floor, in px, as a rem shrinks with the screen there; on phones, where a card fills the screen,
+ * in rem → text-deck-title (a slide's line), text-deck-lead (its paragraphs), text-deck-body (lists,
+ * rows), text-deck-label (its mono captions, with font-mono uppercase), text-deck-micro (the
+ * cover's cells)
+ */
+@theme static {
+  /* Phones */
+  --text-deck-title: 1.625rem;
+  --text-deck-title--line-height: 1.25;
+  --text-deck-title--letter-spacing: -0.01em;
+  --text-deck-lead: 1.0625rem;
+  --text-deck-lead--line-height: 1.55;
+  --text-deck-body: 1rem;
+  --text-deck-body--line-height: 1.45;
+  --text-deck-label: 0.75rem;
+  --text-deck-label--line-height: 1.25;
+  --text-deck-micro: 0.625rem;
+  --text-deck-micro--line-height: 1.2;
+}
+
+@media (width >= 48rem) {
+  :root {
+    /* Desktop */
+    --text-deck-title: max(22px, 4.17cqw);
+    --text-deck-lead: max(13px, 1.69cqw);
+    --text-deck-body: max(12px, 1.59cqw);
+    --text-deck-label: max(10px, 1.29cqw);
+    --text-deck-micro: max(8px, 1cqw);
   }
 }
 
