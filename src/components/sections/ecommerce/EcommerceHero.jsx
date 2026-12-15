@@ -1,11 +1,12 @@
-import StageHeading from "@/components/ui/StageHeading";
+import ExpertiseHero from "@/components/ui/ExpertiseHero";
 
+/** A new foundation for your store: the cart in Home's What we do room, the client logos at its foot (ExpertiseHero) */
 export default function EcommerceHero() {
   return (
-    // See-through: the cart and its moving background are the page's stage behind (ParticleStage)
-    <section data-shape="center" className="relative min-h-svh">
-      {/* Plays first, then leaves the hero to the cart (the line from zerrorstudios.com/expertise/ecommerce) */}
-      <StageHeading name="eCommerce" lines={["Stores built to sell.", "And to look like you."]} />
-    </section>
+    <ExpertiseHero
+      name="eCommerce"
+      title={["A new foundation", "for your store."]}
+      intro="Zcom is our AI commerce platform, built by the team behind 250+ websites."
+    />
   );
 }

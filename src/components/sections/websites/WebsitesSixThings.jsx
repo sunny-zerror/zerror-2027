@@ -5,12 +5,13 @@ import PixelDial from "@/components/ui/PixelDial";
 import { sixThings } from "@/data/sixThings";
 import { useActiveStep } from "@/lib/useActiveStep";
 import { cn } from "@/utils/cn";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 /**
  * Six things. Every site. — a white section read one step at a time (src/data/sixThings.js): the
  * dial holds still on the left (on phones, at the top) while the six things scroll by on the
  * right. The one crossing the middle of the screen is the open step: its heading darkens and its
- * line shows beside it, the dial fills another sixth — sweeping round, or back on the way up —
+ * line shows under it, the dial fills another sixth — sweeping round, or back on the way up —
  * and the icon's pixels flip over to the step's own (PixelDial).
  */
 export default function WebsitesSixThings() {
@@ -34,7 +35,7 @@ export default function WebsitesSixThings() {
             step={active}
             from={from}
             steps={sixThings.length}
-            className="size-56 md:size-80"
+            className="size-56 md:size-96"
           />
         </div>
 
@@ -43,18 +44,14 @@ export default function WebsitesSixThings() {
           {sixThings.map((thing, index) => {
             const open = index === active;
             return (
-              <li
-                key={thing.title}
-                className="grid h-step content-center gap-2 md:grid-cols-2 md:items-center md:gap-grid"
-              >
+              <li key={thing.title} className="grid h-step content-center gap-2 md:gap-3">
                 <h3
-                  data-heading-effect
                   className={cn(
                     "h4 leading-tight uppercase transition-colors duration-500",
                     open ? "text-ink" : "text-ink/30",
                   )}
                 >
-                  {thing.title}
+                  <ScrambleReveal lines={[thing.title]} />
                 </h3>
                 <p
                   className={cn(

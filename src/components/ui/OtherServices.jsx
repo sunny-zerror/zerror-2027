@@ -4,10 +4,11 @@ import { RiArrowRightLine } from "@remixicon/react";
 import { Link } from "next-view-transitions";
 import { useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
+import DecodeSwap from "@/components/ui/DecodeSwap";
 import ParticleVolume from "@/components/ui/ParticleVolume";
 import { siteConfig, siteRoutes } from "@/config/site";
 import { otherServices } from "@/data/otherServices";
-import { loadCal, openCal } from "@/lib/cal";
+import { siteSound } from "@/lib/audio/site-sound";
 import { cn } from "@/utils/cn";
 
 /**
@@ -21,54 +22,34 @@ const VIEWS = { gear: { ...VIEW, scale: 1.15 } };
 /** Milliseconds between the cards' particle shapes starting, so their setup never lands in one frame */
 const STAGGER = 300;
 
-/** "Book a call": Cal.com's popup (src/lib/cal.js), its script fetched as the pointer or focus arrives */
-function BookCall() {
-  const calRef = useRef(null);
-  const { calLink } = siteConfig.menuActions;
-  if (!calLink) return null;
-
-  const prepare = () => {
-    loadCal()
-      .then((cal) => {
-        calRef.current = cal;
-      })
-      .catch(() => {});
-  };
-
-  // Not loaded yet (or blocked): the link opens the booking page in a new tab
-  const book = (event) => {
-    if (!calRef.current) return;
-    event.preventDefault();
-    openCal(calRef.current);
-  };
-
-  return (
-    <Button
-      href={`https://cal.com/${calLink}`}
-      onPointerEnter={prepare}
-      onFocus={prepare}
-      onClick={book}
-      className="shrink-0"
-    >
-      Book a call
-    </Button>
-  );
-}
-
-/** A service: its particle shape over the night haze, then its name and line — a link once its page exists */
+/**
+ * A service: its particle shape over the night haze, then its name and line — a link once its page
+ * exists, and then, pointed at, the card turns brand blue, its words white (the user, 2026-12-14; paper with ink words before).
+ * Its picture stays night: on a page with a backdrop the shape is drawn behind the card, through the
+ * picture, so the paper is no background of the card's — which would cover it — but floods out of
+ * the picture's box (shadow-flood), clipped to the card.
+ */
 function ServiceCard({ service, live }) {
   const cardRef = useRef(null);
   const linked = siteRoutes.some((route) => route.path === service.path);
   const Card = linked ? Link : "div";
+  // Hovered or focused, its name and line decode in again, with the manifesto cue (as More work's cards)
+  const [replay, setReplay] = useState(0);
+  const decode = () => {
+    setReplay((count) => count + 1);
+    siteSound.play("manifesto");
+  };
 
   return (
     // Moving anywhere over the card stirs its particles
     <li ref={cardRef}>
       <Card
         {...(linked && { href: service.path })}
+        onMouseEnter={decode}
+        onFocus={decode}
         className={cn(
-          "flex h-full flex-col rounded-xl border border-paper/10 p-3 transition-colors duration-300",
-          linked && "group hover:border-paper/25",
+          "flex h-full flex-col overflow-hidden rounded-xl border border-paper/10 p-3 transition-colors duration-300",
+          linked && "group hover:border-brand focus-visible:border-brand",
         )}
       >
         {/*
@@ -79,7 +60,7 @@ function ServiceCard({ service, live }) {
         <div
           data-split-target={service.shape}
           data-split-scale={(VIEWS[service.shape] ?? VIEW).scale}
-          className="relative aspect-video overflow-hidden rounded-lg bg-night-haze on-backdrop:bg-transparent on-backdrop:bg-none"
+          className="relative aspect-video overflow-hidden rounded-lg bg-night-haze shadow-flood shadow-transparent transition-shadow duration-300 group-hover:shadow-brand group-focus-visible:shadow-brand on-backdrop:bg-transparent on-backdrop:bg-none"
         >
           {live && (
             <ParticleVolume
@@ -90,10 +71,15 @@ function ServiceCard({ service, live }) {
             />
           )}
         </div>
-        <div className="flex items-start justify-between gap-4 px-2 pt-5 pb-2">
+        {/* Positioned, so it's drawn over the picture's flood rather than under it */}
+        <div className="relative flex items-start justify-between gap-4 px-2 pt-5 pb-2">
           <div>
-            <h3 className="h6">{service.title}</h3>
-            <p className="mt-1.5 text-caption text-mist">{service.text}</p>
+            <h3 className="h6">
+              <DecodeSwap text={service.title} replay={replay} speed={30} />
+            </h3>
+            <p className="mt-1.5 text-caption text-mist transition-colors duration-300 group-hover:text-paper group-focus-visible:text-paper">
+              <DecodeSwap text={service.text} replay={replay} speed={30} />
+            </p>
           </div>
           {linked && (
             <RiArrowRightLine
@@ -113,12 +99,15 @@ function ServiceCard({ service, live }) {
  * on. Each card's shape — a browser, a cart, a gear, a megaphone — is made of the hero's particles:
  * on a page with a particle backdrop (ParticleStage) the section is see-through and the hero's own
  * shape splits into the cards' as it scrolls in (data-shape="split"), each card's picture a target
- * (data-split-target). Without one, or with reduced motion, each card draws its own (ParticleVolume):
+ * (data-split-target); the backdrop goes black around the pictures under it, so the section is
+ * black all the same (the user, 2026-12-14). Without one, or with reduced motion, each card draws
+ * its own (ParticleVolume):
  * its particles gather onto it the first time the card is on screen, and the pointer stirs them.
  * Each is its own WebGL canvas then, so they only start once the section is a screen away, one
  * after another, and rest while off screen.
  */
 export default function OtherServices({ current }) {
+  const { bookCall } = siteConfig.menuActions;
   const listRef = useRef(null);
   const [live, setLive] = useState(0);
   const services = otherServices.filter((service) => service.path !== current);
@@ -158,7 +147,11 @@ export default function OtherServices({ current }) {
             Other services
           </h2>
           <div data-reveal="fade">
-            <BookCall />
+            {bookCall && (
+              <Button href={bookCall} className="shrink-0">
+                Book a call
+              </Button>
+            )}
           </div>
         </div>
 

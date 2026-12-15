@@ -26,7 +26,7 @@ import { glslFalloff } from "@/lib/webgl/glsl";
  * blue triangles races out over the empty ground and the land comes in behind it, its front
  * glowing (planet/terrain.js), the far land and the stars fading up. Then the camera, which has
  * been looking down on it all from high over the gate, comes down to the rest view, the outline and
- * the lattice fade, the bricks start to breathe and the pointer gets its look around; at 4.5 s the
+ * the lattice fade, the plexus joins the bricks' push and the pointer gets its look around; at 4.5 s the
  * hero's words come in (`onUi`).
  *
  * `state` holds what the timeline moves, and brick-world.js hands it to the bricks, the land, the
@@ -78,9 +78,18 @@ const START = {
   wave2: 0,
   sky: 0,
   bloom: 1.5,
+  grade: 0,
   weight: 0,
+  crystals: 0,
 };
 const UI_AT = 4.5;
+
+/**
+ * The crystals come last (the user, 2026-12-14: "appear after my overall hero section animation"):
+ * once the camera has come down (`at` s, where its move ends) they rise out of the snow, over
+ * `duration` s — not the clone's, which has none
+ */
+const CRYSTALS_IN = { at: 7.5, duration: 1.6, ease: "power3.out" };
 
 /**
  * Scrolled during the intro (the clone holds the scroll till it's over; this page doesn't): the
@@ -336,8 +345,8 @@ export function createIntro({ onUi, onEnd } = {}) {
     .catch((error) => console.warn("The hero's intro could not load:", error));
 
   // The clone's timeline, line for line (IglooScene.createIntroTimeline, with MainController's fade
-  // in from the flat colour alongside it); what it gives the clone's other pieces — smoke, snow, the
-  // LUT's gradient — this world hasn't got
+  // in from the flat colour alongside it) — but for its smoke and its falling snow, which this world
+  // hasn't got; its LUT's gradient, `grade`, lies on the land (planet/igloo-land.js)
   const timeline = gsap.timeline({ paused: true, onComplete: end });
   timeline.fromTo(state, { fade: 0 }, { fade: 1, duration: 1, ease: "igloo-inOut3" }, 0);
   timeline.fromTo(state, { touch: 0 }, { touch: 1, duration: 5, ease: "power2.inOut" }, 2);
@@ -369,11 +378,20 @@ export function createIntro({ onUi, onEnd } = {}) {
 
   // the finish
   timeline.fromTo(state, { bloom: 1.5 }, { bloom: 1, duration: 2, ease: "sine.inOut" }, 2.5);
+  timeline.fromTo(state, { grade: 0 }, { grade: 1, duration: 4, ease: "sine.inOut" }, 1);
 
   timeline.call(showUi, null, UI_AT);
 
   // camera: from the intro view down to the rest view
   timeline.fromTo(state, { weight: 0 }, { weight: 1, duration: 5.5, ease: "igloo-inOut1" }, 2);
+
+  // the crystals, once it's all in
+  timeline.fromTo(
+    state,
+    { crystals: 0 },
+    { crystals: 1, duration: CRYSTALS_IN.duration, ease: CRYSTALS_IN.ease },
+    CRYSTALS_IN.at,
+  );
 
   // Created at its start, so nothing shows before it plays
   timeline.progress(0, true);

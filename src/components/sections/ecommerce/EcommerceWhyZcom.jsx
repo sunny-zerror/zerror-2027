@@ -5,6 +5,7 @@ import { useRef } from "react";
 import { platformComparison, platforms } from "@/data/platformComparison";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { cn } from "@/utils/cn";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 /** A tick in brand blue, or a cross in a dim ring — read out as yes or no */
 function Mark({ yes }) {
@@ -51,9 +52,12 @@ export default function EcommerceWhyZcom() {
   return (
     <section data-shape="none" className="relative py-section text-paper">
       <div className="container flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-grid">
-        <h2 className="h5 secondary-font" data-heading-effect>
-          Why brands <br />
-          <span className="text-mist">choose Zcom.</span>
+        <h2 className="h5 secondary-font">
+          <ScrambleReveal
+            lines={["Why brands", "choose Zcom."]}
+            accent="choose Zcom."
+            accentClassName="not-italic text-mist"
+          />
         </h2>
         <p className="max-w-3xs text-caption text-mist md:text-right">
           Others sell you a platform. <br />

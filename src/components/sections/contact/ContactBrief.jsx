@@ -1,38 +1,33 @@
-import Image from "next/image";
-import ContactForm from "@/components/sections/contact/ContactForm";
+import ContactPaths from "@/components/sections/contact/ContactPaths";
+import NightWorld from "@/components/ui/NightWorld";
 import { siteConfig } from "@/config/site";
 
 /**
- * The contact page, one screen tall (from md up exactly the screen; phones grow with the form): the
- * planet's land at night with its crystals, the title low on the left, and the brief (ContactForm)
- * up on the right just under the header, its buttons at the bottom right, level with the title.
+ * The contact page, a screen tall (taller when a step, an error or a small screen needs it): the
+ * planet at night — the Home hero's land and sky without its gate, solid blue crystals on the snow,
+ * the backdrop the Home and About calls share (NightWorld), its model fetched with the page — and in
+ * the middle of the screen ContactPaths: first "How can we help?" with its two cards, then the one
+ * picked, with a Back to the cards. The world is always one screen, held still against it, so the
+ * panels coming and going never resize it; black till it's in, no picture first. The page's h1 is
+ * for screen readers and search only; the question is the first thing seen. No footer after it
+ * (data-no-footer).
  */
 export default function ContactBrief() {
   return (
-    <section className="relative isolate min-h-svh overflow-hidden bg-void text-paper md:h-svh">
-      <Image
-        src="/images/contact/planet.jpg"
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-        className="-z-10 object-cover object-bottom"
-      />
-      {/* The form's side darkened a touch, so its lines read over the land */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-linear-to-l from-void/60 via-void/20 to-transparent"
-      />
+    <section data-no-footer className="relative isolate min-h-svh overflow-clip bg-void text-paper">
+      <div aria-hidden="true" className="absolute inset-0 -z-10">
+        <div className="sticky top-0 h-svh">
+          <NightWorld preload />
+          {/* The middle darkened a touch, so the panel's lines read over the land — not as far out as the crystals */}
+          <div className="absolute inset-0 bg-radial-[closest-side] from-void/60 via-void/30 to-transparent" />
+        </div>
+      </div>
 
-      <div className="container grid min-h-svh gap-stack pt-page pb-section md:h-full md:min-h-0 md:grid-cols-2 md:gap-grid md:pt-header md:pb-stack">
-        <h1 className="text-h2 leading-tight md:row-start-1 md:self-end md:pb-2" data-heading-effect>
-          <span className="sr-only">Contact {siteConfig.name}: </span>
-          Tell us about
-          <br />
-          your brand.
-        </h1>
-        <div className="md:col-start-2 md:row-start-1 md:min-h-0 md:pt-10" data-reveal="fade">
-          <ContactForm />
+      <h1 className="sr-only">Contact {siteConfig.name}</h1>
+
+      <div className="container flex min-h-svh flex-col items-center justify-center py-header">
+        <div className="my-stack flex w-full max-w-contact flex-col" data-reveal="fade">
+          <ContactPaths />
         </div>
       </div>
     </section>

@@ -95,10 +95,10 @@ export default function ProjectForm({ onCancel, onDone }) {
 
   if (status === "sent") {
     return (
-      <div role="status" className="flex flex-col gap-4 p-6">
+      <div role="status" className="flex flex-col gap-4 p-5">
         <p className="text-body-lg">Thank you. It’s with us.</p>
         <p className="text-paper/80">We read every message ourselves and will be in touch soon.</p>
-        <Button onClick={onDone} className="mt-2">
+        <Button size="sm" onClick={onDone} className="mt-2">
           Close
         </Button>
       </div>
@@ -106,7 +106,7 @@ export default function ProjectForm({ onCancel, onDone }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4 p-6">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4 p-5">
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-paper/80">What kind of project?</legend>
         <div className="flex flex-wrap gap-1">
@@ -183,8 +183,10 @@ export default function ProjectForm({ onCancel, onDone }) {
       )}
 
       <div className="mt-2 flex gap-3 *:flex-1">
-        <Button onClick={onCancel}>Cancel</Button>
-        <Button type="submit" disabled={status === "sending"} aria-busy={status === "sending"}>
+        <Button size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button size="sm" type="submit" disabled={status === "sending"} aria-busy={status === "sending"}>
           {status === "sending" ? "Sending…" : "Send"}
         </Button>
       </div>

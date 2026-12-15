@@ -3,14 +3,10 @@
 import { useCallback, useRef } from "react";
 import { monthSteps } from "@/data/howAMonthRuns";
 import { useActiveStep } from "@/lib/useActiveStep";
+import StepRuler from "@/components/ui/StepRuler";
 import { cn } from "@/utils/cn";
 import MonthPhone from "./month-phone/MonthPhone";
-
-/** Ticks on the ruler beside each step */
-const TICKS = 30;
-
-/** Milliseconds between neighbouring ticks as the ruler lights up (or goes out) from one step to the next */
-const TICK_STEP = 8;
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 /**
  * How a month runs — a white section read one step at a time (src/data/howAMonthRuns.js): the
@@ -32,10 +28,6 @@ export default function BrandingMarketingAndSeoHowAMonthRuns() {
     return `${Math.round((bottom + window.innerHeight) / 2)}px`;
   }, []);
   const { active, from } = useActiveStep(listRef, line);
-
-  // The ruler's ticks, counted down through every step: lit to the end of the open one
-  const lit = (active + 1) * TICKS;
-  const wasLit = (from + 1) * TICKS;
 
   return (
     <section className="relative bg-paper text-ink">
@@ -64,24 +56,7 @@ export default function BrandingMarketingAndSeoHowAMonthRuns() {
             const open = index === active;
             return (
               <li key={step.title} className="flex gap-6 py-8 md:h-step md:py-0">
-                <span aria-hidden="true" className="flex w-4 shrink-0 flex-col justify-around max-md:hidden">
-                  {Array.from({ length: TICKS }, (_, tick) => {
-                    const at = index * TICKS + tick;
-                    const on = at < lit;
-                    // Lighting up top to bottom, going out bottom to top
-                    const wait = on ? Math.max(0, at - wasLit) : Math.max(0, wasLit - 1 - at);
-                    return (
-                      <span
-                        key={tick}
-                        style={{ transitionDelay: `${wait * TICK_STEP}ms` }}
-                        className={cn(
-                          "h-px origin-left transition-[scale,background-color] duration-300",
-                          on ? "bg-ink/60" : "scale-x-50 bg-ink/15",
-                        )}
-                      />
-                    );
-                  })}
-                </span>
+                <StepRuler index={index} active={active} from={from} className="max-md:hidden" />
 
                 <div className="self-center">
                   <span
@@ -92,11 +67,8 @@ export default function BrandingMarketingAndSeoHowAMonthRuns() {
                   >
                     {String(index + 1).padStart(2, "0")}
                   </span>
-                  <h3
-                    data-heading-effect
-                    className={cn("h4 mt-3 transition-colors duration-500", open ? "text-ink" : "text-ink/25")}
-                  >
-                    {step.title}
+                  <h3 className={cn("h4 mt-3 transition-colors duration-500", open ? "text-ink" : "text-ink/25")}>
+                    <ScrambleReveal lines={[step.title]} />
                   </h3>
                   <p
                     className={cn(

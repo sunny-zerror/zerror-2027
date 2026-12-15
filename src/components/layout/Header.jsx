@@ -9,12 +9,12 @@ import NavLink from "@/components/ui/NavLink";
 import Button from "@/components/ui/Button";
 import PixelIcon from "@/components/ui/PixelIcon";
 import { navigation, siteConfig } from "@/config/site";
-import { loadCal, openCal as openCalPopup } from "@/lib/cal";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { chromeHeld, onChromeIn } from "@/utils/chrome";
 import { cn } from "@/utils/cn";
 import { prefersReducedMotion } from "@/utils/motion";
 import { isActivePath } from "@/utils/url";
+import { warmStage } from "@/utils/warm-stage";
 
 /** Menu links wait this long (ms) for the menu to fold away before the page changes */
 const CLOSE_DELAY = 500;
@@ -22,7 +22,8 @@ const CLOSE_DELAY = 500;
 /**
  * The bar dropping in: from `from` above the screen, `delay` s after the page opens — or, where a
  * page's intro holds the chrome back (waiting meanwhile at `held` opacity: unseen, but drawn),
- * `afterSound` s after it lets it in, as the sound toggle shows (SoundToggle) — over `duration` s
+ * `afterSound` s after it lets it in (the sound toggle is there already, from the moment the visitor
+ * entered: SoundToggle) — over `duration` s
  */
 const DROP = { from: "-6rem", delay: 1, held: 0.01, afterSound: 0.4, duration: 0.5, ease: "power2.inOut" };
 
@@ -56,16 +57,22 @@ function PlusMinus({ open }) {
   );
 }
 
-/** A nav group ("What we do"): a row that folds its pages open underneath */
+/**
+ * A nav group ("What we do"): a row that folds its pages open underneath. Its pages are the expertise
+ * ones, each with a WebGL hero: pointing at the row (or reaching it by keyboard or touch) gets that
+ * stage ready ahead (warmStage)
+ */
 function MenuGroup({ id, item, open, onToggle, pathname, onNavigate }) {
   return (
     <>
       <button
         type="button"
         onClick={onToggle}
+        onPointerEnter={warmStage}
+        onFocus={warmStage}
         aria-expanded={open}
         aria-controls={id}
-        className="group flex h-14 w-full items-center justify-between px-6 transition-colors hover:bg-paper/10"
+        className="group flex h-11 w-full items-center justify-between px-5 transition-colors hover:bg-paper/10"
       >
         <span className="flex items-center">
           <PixelIcon
@@ -98,7 +105,7 @@ function MenuGroup({ id, item, open, onToggle, pathname, onNavigate }) {
                 delay={CLOSE_DELAY}
                 onClick={onNavigate}
                 aria-current={isActivePath(pathname, link.href) ? "page" : undefined}
-                className="group flex items-center gap-1 py-3 pl-6 transition-colors hover:bg-paper/10"
+                className="group flex items-center gap-1 py-2 pl-5 transition-colors hover:bg-paper/10"
               >
                 <span className="relative flex size-4 items-center">
                   <span className="size-1 bg-paper transition-opacity duration-300 group-hover:opacity-0 group-aria-[current=page]:opacity-0" />
@@ -128,14 +135,13 @@ export default function Header() {
   const barRef = useRef(null);
   const toggleRef = useRef(null);
   const dropRef = useRef(null);
-  const calRef = useRef(null);
   const started = useRef(false);
   const switching = useRef(false);
   const lastPath = useRef(pathname);
-  const { pitchDeck, calLink } = siteConfig.menuActions;
+  const { pitchDeck, bookCall } = siteConfig.menuActions;
 
   // The bar drops in a moment after the page opens — or, on a page with an intro of its own (the
-  // Home hero), once that lets the site's chrome in, just after the sound toggle shows
+  // Home hero), a moment after that lets the site's chrome in
   // (src/utils/chrome.js). globals.css keeps it out of sight till its script takes over; with
   // reduced motion it simply appears
   useGSAP(
@@ -274,27 +280,6 @@ export default function Header() {
     closeMenu();
   }, [pathname, closeMenu]);
 
-  // "Schedule a call" opens Cal.com's popup (src/lib/cal.js), whose script loads the first time the menu opens
-  useEffect(() => {
-    if (!open || !calLink || calRef.current) return;
-    let cancelled = false;
-    loadCal()
-      .then((cal) => {
-        if (!cancelled) calRef.current = cal;
-      })
-      // Blocked or offline: the button stays a plain link to the booking page
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [open, calLink]);
-
-  const openCal = (event) => {
-    if (!calRef.current) return; // not loaded yet: the link opens the booking page in a new tab
-    event.preventDefault();
-    openCalPopup(calRef.current);
-  };
-
   return (
     <>
       {/* Dims the page while the menu is open, and closes it on a click. A sibling of the header, whose transforms would trap it */}
@@ -325,9 +310,9 @@ export default function Header() {
             onClick={() => (open ? closeMenu() : openMenu())}
             aria-expanded={open}
             aria-controls="site-menu"
-            className="group flex h-header-bar w-full items-center justify-between px-6"
+            className="group flex h-header-bar w-full items-center justify-between px-5"
           >
-            <span className="flex w-25">
+            <span className="flex w-20">
               <Image
                 src={siteConfig.logoLight}
                 alt=""
@@ -335,13 +320,13 @@ export default function Header() {
                 height={44}
                 loading="eager"
                 unoptimized
-                className="h-auto w-20"
+                className="h-auto w-16"
               />
             </span>
             <span className="relative h-3.5 flex-1 overflow-hidden text-center">
               <span
                 className={cn(
-                  "absolute inset-x-0 top-0 text-cta transition-transform duration-300",
+                  "absolute inset-x-0 top-0 text-menu tracking-wider uppercase transition-transform duration-300",
                   open && "-translate-y-full",
                 )}
               >
@@ -351,12 +336,12 @@ export default function Header() {
             <span
               aria-hidden="true"
               className={cn(
-                "flex w-25 flex-col items-end transition-[gap] duration-150",
+                "flex w-20 flex-col items-end transition-[gap] duration-150",
                 open ? "gap-0" : "gap-1.5 group-hover:gap-2",
               )}
             >
-              <span className="h-px w-6 bg-paper" />
-              <span className="h-px w-6 bg-paper" />
+              <span className="h-px w-5 bg-paper" />
+              <span className="h-px w-5 bg-paper" />
             </span>
           </button>
 
@@ -373,7 +358,7 @@ export default function Header() {
                 panel !== "menu" && "pointer-events-none absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0",
               )}
             >
-              <nav aria-label="Main">
+              <nav aria-label="Main" className="text-menu">
                 <ul>
                   {navigation.main.map((item, index) => (
                     <li key={item.label} className="border-b border-paper/20 first:border-t">
@@ -392,7 +377,7 @@ export default function Header() {
                           delay={CLOSE_DELAY}
                           onClick={closeMenu}
                           aria-current={isActivePath(pathname, item.href) ? "page" : undefined}
-                          className="group flex h-14 items-center px-6 transition-colors hover:bg-paper/10"
+                          className="group flex h-11 items-center px-5 transition-colors hover:bg-paper/10"
                         >
                           <PixelIcon className={LINK_ICON} />
                           <MenuLabel>{item.label}</MenuLabel>
@@ -403,19 +388,21 @@ export default function Header() {
                 </ul>
               </nav>
 
-              <div className="flex flex-col gap-2 px-6 pt-2 pb-6">
+              <div className="flex flex-col gap-1.5 px-5 pt-3 pb-5">
                 {pitchDeck && (
-                  <Button href={pitchDeck} delay={CLOSE_DELAY} onClick={closeMenu}>
+                  <Button href={pitchDeck} size="sm" delay={CLOSE_DELAY} onClick={closeMenu}>
                     Pitch deck
                   </Button>
                 )}
                 <div className="flex gap-1 *:flex-1">
-                  {calLink && (
-                    <Button href={`https://cal.com/${calLink}`} onClick={openCal}>
+                  {bookCall && (
+                    <Button href={bookCall} size="sm" delay={CLOSE_DELAY} onClick={closeMenu}>
                       Schedule a call
                     </Button>
                   )}
-                  <Button onClick={() => switchPanel("project")}>Start a project</Button>
+                  <Button size="sm" onClick={() => switchPanel("project")}>
+                    Start a project
+                  </Button>
                 </div>
               </div>
             </div>

@@ -3,9 +3,12 @@
 import { RiArrowUpLine } from "@remixicon/react";
 import Image from "next/image";
 import { useRef, useState } from "react";
+import EcommerceMeetZcomSigns from "@/components/sections/ecommerce/EcommerceMeetZcomSigns";
+import ParticleShape from "@/components/ui/ParticleShape";
 import { zcomCards } from "@/data/zcom";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { cn } from "@/utils/cn";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 /** Each card's frame on the track (desktop), and how far it sits off the middle — they step up and down */
 const FRAMES = {
@@ -19,67 +22,325 @@ const FRAMES = {
 
 /**
  * The line the cart rides along the track: its middle (a share of the stage's height), how far it
- * swings, how long a swing is (a share of the screen's width); and where on the screen the cart rides
+ * swings, how long a swing is (a share of the screen's width); and where on the screen the cart
+ * sets off — from there it crosses the screen as the track goes by, to rest after the last card
  */
 const WAVE = { middle: 0.74, swing: 0.12, length: 0.95, cart: 0.27, points: 160 };
 
-function Chat({ chat }) {
+/**
+ * The live chat's pace (seconds): the wait before a round `start`s, a `key` for each letter typed,
+ * a `beat` before sending and before the store starts on its answer, how long it's `typing` one —
+ * and `letter` more for each letter of it — a message's `pop` in, how long the finished chat
+ * `rests`, and its `clear` before the next round. The store's dots bounce `dots` seconds apart.
+ */
+const LIVE = { start: 0.6, key: 0.045, beat: 0.3, typing: 0.9, letter: 0.006, pop: 0.4, rests: 3.2, clear: 0.4 };
+const DOTS = [0, 0.15, 0.3];
+
+/**
+ * A chat with the store, as live text. With `live` it plays on its own, over and over, like a
+ * chat going on now: each question is typed into the box and sent, the store's dots bounce while
+ * it writes, and its answer comes in; the finished chat rests, clears and starts again — its
+ * `tabs`, if it has them, changing hands each round — only while it's on screen, and with motion on. Otherwise it's all there. Opacity and transforms
+ * only: every message keeps its place, so nothing is laid out again.
+ */
+function Chat({ chat, live }) {
+  const rootRef = useRef(null);
+
+  useGSAP(
+    () => {
+      if (!live) return;
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        const root = rootRef.current;
+        const [placeholder, typed, text, send] = ["placeholder", "typed", "text", "send"].map((name) =>
+          root.querySelector(`[data-chat="${name}"]`),
+        );
+        const rows = gsap.utils.toArray("[data-message]", root);
+        const bubbles = rows.map((row) => row.querySelector("[data-bubble]"));
+        const write = (value) => {
+          text.textContent = value;
+        };
+
+        gsap.set(bubbles, { opacity: 0 });
+        const timeline = gsap.timeline({
+          paused: true,
+          repeat: -1,
+          delay: LIVE.start,
+          repeatDelay: LIVE.start,
+          // A chat with tabs changes hands each round
+          onRepeat: () => chat.tabs && root.toggleAttribute("data-turn"),
+        });
+
+        chat.messages.forEach(([who, words], index) => {
+          const bubble = bubbles[index];
+          const pop = { opacity: 1, y: 0, scale: 1, duration: LIVE.pop, ease: "back.out(1.6)" };
+          if (who === "you") {
+            // Typed into the box, letter by letter, then sent: the box empties as the message comes in
+            const count = { letters: 0 };
+            timeline
+              .set(placeholder, { opacity: 0 }, `+=${LIVE.beat}`)
+              .set(typed, { opacity: 1 }, "<")
+              .fromTo(
+                count,
+                { letters: 0 },
+                {
+                  letters: words.length,
+                  duration: words.length * LIVE.key,
+                  ease: "none",
+                  onUpdate: () => write(words.slice(0, Math.round(count.letters))),
+                },
+              )
+              .to(send, { scale: 0.8, duration: 0.1, ease: "power2.in" }, `+=${LIVE.beat}`)
+              .to(send, { scale: 1, duration: 0.3, ease: "back.out(3)" })
+              .call(write, [""], "<")
+              .set(typed, { opacity: 0 }, "<")
+              .set(placeholder, { opacity: 1 }, "<")
+              .fromTo(bubble, { opacity: 0, y: 14, scale: 0.9, transformOrigin: "100% 100%" }, pop, "<");
+          } else {
+            // The store's dots, for as long as its answer takes to write, then the answer in their place
+            const dots = rows[index].querySelector("[data-dots]");
+            timeline
+              .fromTo(
+                dots,
+                { opacity: 0, scale: 0.8, transformOrigin: "0% 100%" },
+                { opacity: 1, scale: 1, duration: 0.25, ease: "back.out(2)" },
+                `+=${LIVE.beat}`,
+              )
+              .set(dots, { opacity: 0 }, `+=${LIVE.typing + words.length * LIVE.letter}`)
+              .fromTo(bubble, { opacity: 0, y: 8, scale: 0.92, transformOrigin: "0% 0%" }, pop, "<");
+          }
+        });
+        timeline.to(bubbles, { opacity: 0, duration: LIVE.clear, stagger: 0.05 }, `+=${LIVE.rests}`);
+
+        // Only while it's on screen
+        const watch = new IntersectionObserver(
+          ([entry]) => (entry.isIntersecting ? timeline.play() : timeline.pause()),
+          { threshold: 0.2 },
+        );
+        watch.observe(root);
+        return () => {
+          watch.disconnect();
+          root.removeAttribute("data-turn");
+        };
+      });
+    },
+    { scope: rootRef },
+  );
+
   return (
-    <div className="flex flex-col gap-2 rounded-2xl bg-paper p-3 text-caption text-ink shadow-xl shadow-ink/10">
-      {chat.title && (
-        <p className="flex items-center gap-1.5 px-1 text-ink/80">
-          <span aria-hidden="true" className="size-3 rounded-full bg-brand/40" />
-          {chat.title} <span className="text-ink/45">· {chat.note}</span>
+    <div ref={rootRef} className="group/chat">
+      {chat.tabs && (
+        // Whose chat it is: the first's, then the other's, turn about (data-turn, as a round starts)
+        <p className="mb-2 flex gap-1.5 text-caption">
+          <span className="rounded-full bg-ink px-3 py-1 text-paper transition-colors duration-300 group-data-turn/chat:bg-paper/80 group-data-turn/chat:text-ink">
+            {chat.tabs[0]}
+          </span>
+          <span className="rounded-full bg-paper/80 px-3 py-1 transition-colors duration-300 group-data-turn/chat:bg-ink group-data-turn/chat:text-paper">
+            {chat.tabs[1]}
+          </span>
         </p>
       )}
-      {chat.messages.map(([who, text]) => (
-        <p
-          key={text}
-          className={cn(
-            "max-w-4/5 rounded-xl px-3 py-2",
-            who === "you" ? "self-end bg-brand text-paper" : "self-start bg-surface text-ink",
-          )}
-        >
-          {text}
+      <div className="flex flex-col gap-2 rounded-2xl bg-paper p-3 text-caption text-ink shadow-xl shadow-ink/10">
+        {chat.title && (
+          <p className="flex items-center gap-1.5 px-1 text-ink/80">
+            <span aria-hidden="true" className="size-3 rounded-full bg-brand/40" />
+            {chat.title} <span className="text-ink/45">· {chat.note}</span>
+          </p>
+        )}
+        {chat.messages.map(([who, text]) => {
+          const mine = who === "you";
+          return (
+            <div key={text} data-message className={cn("relative max-w-4/5", mine ? "self-end" : "self-start")}>
+              <p
+                data-bubble
+                className={cn("rounded-xl px-3 py-2", mine ? "bg-brand text-paper" : "bg-surface text-ink")}
+              >
+                {text}
+              </p>
+              {live && !mine && (
+                <span
+                  data-dots
+                  aria-hidden="true"
+                  className="absolute top-0 left-0 flex items-center gap-1 rounded-xl bg-surface p-3 opacity-0"
+                >
+                  {DOTS.map((delay) => (
+                    <span
+                      key={delay}
+                      style={{ animationDelay: `${delay}s` }}
+                      className="size-1.5 rounded-full bg-ink/45 motion-safe:animate-typing"
+                    />
+                  ))}
+                </span>
+              )}
+            </div>
+          );
+        })}
+        <p className="flex items-center justify-between gap-2 rounded-full px-3 py-1.5 ring-1 ring-brand/40">
+          <span className="relative min-w-0 flex-1">
+            <span data-chat="placeholder" className="block truncate text-ink/45">
+              {chat.placeholder}
+            </span>
+            {live && (
+              // What's being typed, over the placeholder, with its caret — a line too long for the box
+              // runs off its left, as a text box's does, so the caret stays in sight
+              <span
+                data-chat="typed"
+                aria-hidden="true"
+                className="absolute inset-0 flex items-center justify-end overflow-hidden opacity-0"
+              >
+                <span className="flex min-w-full shrink-0 items-center">
+                  <span data-chat="text" className="whitespace-pre" />
+                  <span className="ml-px h-3.5 w-px shrink-0 bg-brand motion-safe:animate-caret" />
+                </span>
+              </span>
+            )}
+          </span>
+          <span data-chat="send" aria-hidden="true" className="center size-5 shrink-0 rounded-full bg-brand text-paper">
+            <RiArrowUpLine className="size-3" />
+          </span>
         </p>
-      ))}
-      <p className="flex items-center justify-between rounded-full px-3 py-1.5 text-ink/45 ring-1 ring-brand/40">
-        {chat.placeholder}
-        <span aria-hidden="true" className="center size-5 rounded-full bg-brand text-paper">
-          <RiArrowUpLine className="size-3" />
-        </span>
-      </p>
+      </div>
     </div>
   );
 }
 
-/** One card: its tag, title and line over its art — the light ones with their art in a corner */
+const SRC = "/images/ecommerce/meet-zcom";
+const share = (value, of) => `${(value / of) * 100}%`;
+
+/** What a card does under the pointer — on a device that has one, and only with motion on */
+const MOVE = "transition-transform duration-700 ease-out-expo";
+const HOVER = {
+  // A cut-out goes its own way (--move-x, --move-y, --turn)
+  part: "motion-safe:group-hover:translate-x-(--move-x) motion-safe:group-hover:translate-y-(--move-y) motion-safe:group-hover:rotate-(--turn)",
+  // The light cards' pictures: the assistant rises a little, the claw swings on its rod
+  ask: "motion-safe:group-hover:-translate-y-3 motion-safe:group-hover:scale-105",
+  chat: "origin-top motion-safe:group-hover:animate-sway",
+};
+/**
+ * …or on its own, over and over (an art with `loop`): its cut-outs go their ways and come back,
+ * each a `beat` (seconds) after the last, on phones only the art's `reach` of the way — and a card's tags light up meanwhile, a `tag` apart
+ */
+const LOOP = {
+  part: "motion-safe:animate-apart max-md:[--apart:var(--reach,1)]",
+  beat: 0.12,
+  lit: "motion-safe:animate-lit",
+  tag: 0.25,
+  // A ring of cut-outs: each flies in from outside the card (--move-x, --move-y), a `step` after
+  // the last, the ring goes once round and they fly out again — each turning back to stay upright
+  ring: "motion-safe:animate-orbit",
+  coin: "motion-safe:animate-orbit-part",
+  step: 0.07,
+};
+
+/** A cut-out of a card's art, at its place on the canvas. Decorative: the canvas carries the words */
+function Part({ art, part, sizes, delay, className }) {
+  const [x = 0, y = 0] = part.move ?? [];
+  return (
+    <Image
+      src={`${SRC}/${part.file}.png`}
+      alt=""
+      width={part.w}
+      height={part.h}
+      sizes={sizes(part.w)}
+      style={{
+        left: share(part.x, art.width),
+        top: share(part.y, art.height),
+        width: share(part.w, art.width),
+        "--move-x": share(x, part.w),
+        "--move-y": share(y, part.h),
+        ...(part.turn && { "--turn": `${part.turn}deg` }),
+        ...(art.reach && { "--reach": art.reach }),
+        // A ring's cut-out flies in late, but turns in step with its ring
+        ...(delay && { animationDelay: art.ring ? `${delay}s, 0s` : `${delay}s` }),
+      }}
+      className={cn("absolute h-auto max-w-none", MOVE, className)}
+    />
+  );
+}
+
+/**
+ * A dark card's art, covering it as one picture would (the canvas keeps the art's shape and is as
+ * large as the card needs): the backdrop, and over it what moves — under the pointer, the cut-outs
+ * going apart; or on their own, the cut-outs apart and back together in a loop, or flying in to
+ * turn in their ring and out again, and the signs' screens changing their symbols (MeetZcomSigns)
+ * — zcomCards' `art`
+ */
+function Art({ art, alt }) {
+  const ratio = art.width / art.height;
+  // The canvas is 40rem wide at most from md up; on phones, as wide as the card's height needs
+  const sizes = (w) =>
+    `(min-width: 48rem) ${Math.ceil((w / art.width) * 40)}rem, ${Math.ceil((w / art.width) * Math.max(20, 28 * ratio))}rem`;
+  const parts = art.parts?.map((part, index) => (
+    <Part
+      key={part.file}
+      art={art}
+      part={part}
+      sizes={sizes}
+      delay={art.ring ? index * LOOP.step : art.loop ? index * LOOP.beat : 0}
+      className={art.ring ? LOOP.coin : art.loop ? LOOP.part : HOVER.part}
+    />
+  ));
+  return (
+    <div role="img" aria-label={alt} className="[container-type:size] absolute inset-0 overflow-hidden">
+      <div
+        style={{ width: `max(100cqw, ${ratio * 100}cqh)`, aspectRatio: `${art.width} / ${art.height}` }}
+        className="absolute top-1/2 left-1/2 -translate-1/2"
+      >
+        <Image src={`${SRC}/${art.back}.jpg`} alt="" fill sizes={sizes(art.width)} className="object-cover" />
+        {art.ring ? (
+          <div
+            style={{ transformOrigin: `${share(art.ring.at[0], art.width)} ${share(art.ring.at[1], art.height)}` }}
+            className={cn("absolute inset-0", LOOP.ring)}
+          >
+            {parts}
+          </div>
+        ) : (
+          parts
+        )}
+        {art.signs && <EcommerceMeetZcomSigns art={art} />}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One card: its tag, title and line over its art — the light ones with their picture in a corner.
+ * Six play on their own, over and over: the puzzle flies apart to the card's corners and fits
+ * back together; the zero lifts off its bill as the plan's tags light up, then sets down as they go
+ * out; both chats go on live, typed and answered, the AI one changing hands each round (Chat); the
+ * two signs keep changing their symbols, both at once, never the same one (MeetZcomSigns); and the
+ * coins fly in from outside the card, turn once round in their ring and fly out again.
+ * Under the pointer the assistant rises and the claw swings beside their chats.
+ */
 function Card({ card }) {
   const { light } = card;
   return (
     <li
       className={cn(
-        "relative flex w-4/5 shrink-0 snap-start flex-col overflow-hidden rounded-3xl p-6 md:p-8",
+        "group relative flex w-4/5 shrink-0 snap-start flex-col overflow-hidden rounded-3xl p-6 md:p-8",
         "min-h-112 md:min-h-0",
         light ? "bg-linear-to-br from-surface to-glint/60 text-ink" : "bg-void text-paper",
         FRAMES[card.size],
       )}
     >
-      <Image
-        src={`/images/ecommerce/meet-zcom/${card.image}.jpg`}
-        alt={card.alt}
-        fill={!light}
-        width={light ? 620 : undefined}
-        height={light ? 690 : undefined}
-        sizes="(min-width: 48rem) 40rem, 80vw"
-        className={cn(
-          light
-            ? "pointer-events-none absolute h-auto mask-radial-from-55% mask-radial-to-80% object-contain"
-            : "object-cover",
-          card.size === "ask" && "right-0 bottom-0 w-1/2",
-          card.size === "chat" && "top-0 right-0 w-3/5",
-        )}
-      />
+      {card.art ? (
+        <Art art={card.art} alt={card.alt} />
+      ) : (
+        <Image
+          src={`${SRC}/${card.image}.jpg`}
+          alt={card.alt}
+          width={620}
+          height={690}
+          sizes="(min-width: 48rem) 20rem, 50vw"
+          className={cn(
+            "pointer-events-none absolute h-auto mask-radial-from-55% mask-radial-to-80% object-contain",
+            MOVE,
+            HOVER[card.size],
+            card.size === "ask" && "right-0 bottom-0 w-1/2",
+            card.size === "chat" && "top-0 right-0 w-3/5",
+          )}
+        />
+      )}
       <div className={cn("relative flex flex-col gap-4", !light && "max-w-xs", card.size === "chat" && "max-w-44")}>
         <p
           className={cn(
@@ -91,21 +352,27 @@ function Card({ card }) {
           {card.tag}
         </p>
         <h3 className="h4 leading-tight">
-          {card.title.map((line, index) => (
-            <span key={line} className="block">
-              {line}
-              {index < card.title.length - 1 && " "}
-            </span>
-          ))}
+          <ScrambleReveal lines={card.title} />
         </h3>
         {card.line && (
           <p className={cn("max-w-2xs text-caption", light ? "text-ink/65" : "text-paper/70")}>{card.line}</p>
         )}
         {card.tags && (
           <ul className="flex flex-wrap gap-1.5">
-            {card.tags.map((tag) => (
-              <li key={tag} className="rounded-full px-2.5 py-1 text-caption text-paper/80 ring-1 ring-paper/20">
+            {card.tags.map((tag, index) => (
+              <li
+                key={tag}
+                className="relative rounded-full px-2.5 py-1 text-caption text-paper/80 ring-1 ring-paper/20"
+              >
                 {tag}
+                {/* Lit: the same tag, filled in, fading in over it in its turn */}
+                <span
+                  aria-hidden="true"
+                  style={{ animationDelay: `${index * LOOP.tag}s` }}
+                  className={cn("absolute inset-0 center rounded-full bg-paper text-void opacity-0", LOOP.lit)}
+                >
+                  {tag}
+                </span>
               </li>
             ))}
           </ul>
@@ -113,13 +380,7 @@ function Card({ card }) {
       </div>
       {card.chat && (
         <div className={cn("relative mt-auto pt-6", card.size === "ask" ? "md:w-3/5" : "")}>
-          {card.chat.tabs && (
-            <p className="mb-2 flex gap-1.5 text-caption">
-              <span className="rounded-full bg-ink px-3 py-1 text-paper">{card.chat.tabs[0]}</span>
-              <span className="rounded-full bg-paper/80 px-3 py-1">{card.chat.tabs[1]}</span>
-            </p>
-          )}
-          <Chat chat={card.chat} />
+          <Chat chat={card.chat} live />
         </div>
       )}
     </li>
@@ -129,14 +390,18 @@ function Card({ card }) {
 /**
  * Meet Zcom (the eCommerce page's white chapter): what Zcom adds, six cards. From md up, with
  * motion, the screen holds while the cards ride past on a track and the cart rides a line through
- * them — the line behind it filled in the brand blue, the way ahead dotted. On phones (and with
- * reduced motion) the cards are a row to swipe through. It covers the page's backdrop.
+ * them — the cart a 3D model built of particles, like the hero's (ParticleShape), which trail behind it as it goes; the line
+ * behind it filled in the brand blue, the way ahead dotted. On phones (and with
+ * reduced motion) the cards are a row to swipe through. Under the pointer each card plays its own
+ * small scene (Card) — CSS alone, by transform and opacity. It covers the page's backdrop.
  */
 export default function EcommerceMeetZcom() {
   const sectionRef = useRef(null);
   const stageRef = useRef(null);
   const trackRef = useRef(null);
+  const listRef = useRef(null);
   const cartRef = useRef(null);
+  const shapeRef = useRef(null);
   const passedRef = useRef(null);
   const aheadRef = useRef(null);
   const [wave, setWave] = useState(null);
@@ -158,7 +423,10 @@ export default function EcommerceMeetZcom() {
           const y = (x) => WAVE.middle * height + swing * Math.sin((x / length) * Math.PI * 2 + 0.6);
           const points = Array.from({ length: WAVE.points + 1 }, (_, i) => (i / WAVE.points) * width);
           const d = points.map((x, i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y(x).toFixed(1)}`).join(" ");
-          shape = { width, height, y, length, swing };
+          // The cart sets off at its place on the screen and ends in the middle of the room after the last card
+          const from = WAVE.cart * stage.clientWidth;
+          const to = stage.clientWidth - parseFloat(getComputedStyle(listRef.current).paddingRight) / 2;
+          shape = { width, height, y, length, swing, from, to };
           setWave({ width, height, d });
           return width - stage.clientWidth;
         };
@@ -168,16 +436,15 @@ export default function EcommerceMeetZcom() {
           if (!shape) return;
           const shift = distance * progress;
           gsap.set(track, { x: -shift });
-          // The cart stays put on the screen; the line slides under it
-          const at = shift + WAVE.cart * stage.clientWidth;
+          // The line slides under the cart, which crosses the screen meanwhile: at the end, it's at the line's
+          const on = shape.from + (shape.to - shape.from) * progress;
+          const at = shift + on;
           const slope =
             ((shape.swing * Math.PI * 2) / shape.length) * Math.cos((at / shape.length) * Math.PI * 2 + 0.6);
-          if (cartRef.current)
-            gsap.set(cartRef.current, {
-              x: WAVE.cart * stage.clientWidth,
-              y: shape.y(at),
-              rotation: (Math.atan(slope) * 180) / Math.PI,
-            });
+          const rotation = (Math.atan(slope) * 180) / Math.PI;
+          if (cartRef.current) gsap.set(cartRef.current, { x: on, y: shape.y(at), rotation });
+          // How far it's ridden along the line — its speed shakes its particles loose — and how it's turned (ParticleShape)
+          shapeRef.current?.ride(at, rotation);
           passedRef.current?.setAttribute("width", String(at));
           aheadRef.current?.setAttribute("x", String(at));
         };
@@ -206,8 +473,8 @@ export default function EcommerceMeetZcom() {
         className="relative overflow-hidden py-section md:motion-safe:sticky md:motion-safe:top-0 md:motion-safe:h-svh md:motion-safe:py-0"
       >
         <div className="container md:motion-safe:absolute md:motion-safe:top-24 md:motion-safe:left-0">
-          <h2 className="h5 secondary-font" data-heading-effect>
-            Meet Zcom.
+          <h2 className="h5 secondary-font">
+            <ScrambleReveal lines={["Meet Zcom."]} />
           </h2>
           <p className="mt-3 max-w-sm text-body text-muted">
             Every platform gives you the basics. Zcom adds a team and intelligence to help you grow.
@@ -251,29 +518,43 @@ export default function EcommerceMeetZcom() {
             </svg>
           )}
           <ul
+            ref={listRef}
             className={cn(
               "no-scrollbar flex snap-x snap-mandatory gap-grid overflow-x-auto px-gutter pt-stack",
               "md:motion-reduce:flex-wrap md:motion-reduce:overflow-visible",
-              "md:motion-safe:h-full md:motion-safe:snap-none md:motion-safe:items-center md:motion-safe:gap-24 md:motion-safe:overflow-visible md:motion-safe:px-zcom-lead md:motion-safe:pt-0",
+              "md:motion-safe:pr-zcom-tail md:motion-safe:h-full md:motion-safe:w-max md:motion-safe:snap-none md:motion-safe:items-center md:motion-safe:gap-24 md:motion-safe:overflow-visible md:motion-safe:pt-0 md:motion-safe:pl-zcom-lead",
             )}
           >
             {zcomCards.map((card) => (
-              <Card key={card.image} card={card} />
+              <Card key={card.tag} card={card} />
             ))}
           </ul>
         </div>
 
-        {/* The cart, riding the line where the screen holds it */}
+        {/* The cart, riding the line: across the screen, from its start to the line's end */}
         {wave && (
           <div ref={cartRef} aria-hidden="true" className="pointer-events-none absolute top-0 left-0">
-            <Image
-              src="/images/ecommerce/meet-zcom/cart.png"
-              alt=""
-              width={480}
-              height={400}
-              sizes="10rem"
-              className="h-auto w-40 -translate-x-1/2 -translate-y-4/5"
-            />
+            {/*
+             * A 3D model built of particles, like the hero's, on a canvas half as large again as the
+             * cart's box: room for the ones that stray. Without WebGL, its picture.
+             */}
+            <div className="relative aspect-6/5 w-40 -translate-x-1/2 -translate-y-4/5">
+              <ParticleShape
+                ref={shapeRef}
+                shape="trolley"
+                className="absolute -top-1/4 -left-1/4 size-3/2 max-w-none"
+                fallback={
+                  <Image
+                    src="/images/ecommerce/meet-zcom/cart.png"
+                    alt=""
+                    width={480}
+                    height={400}
+                    sizes="10rem"
+                    className="absolute inset-0 size-full"
+                  />
+                }
+              />
+            </div>
           </div>
         )}
       </div>

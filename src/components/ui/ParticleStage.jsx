@@ -1,19 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { createContext, use, useRef, useState } from "react";
 import ParticleVolume from "@/components/ui/ParticleVolume";
-import { gsap, ScrollTrigger, SplitText, useGSAP } from "@/lib/gsap";
+import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 
 /**
  * Where the gear sits behind a section marked data-shape: a part of the screen's width, its size
  * there, its turn about its upright axis (radians) — on either side it faces the section's text —
  * whether it's there at all (`presence` 0: the backdrop shows on its own), and how far it's come
- * down onto a landing's platform (`land`)
+ * down onto a landing's platform (`land`). On either side it's big, its middle a fifth in from the
+ * screen's edge, so the edge crops it (Why custom, How we build)
  */
 const PLACES = {
   center: { left: 0, width: 1, scale: 1, turn: 0, presence: 1, land: 0 },
-  right: { left: 0.5, width: 0.5, scale: 1.25, turn: -0.5, presence: 1, land: 0 },
-  left: { left: 0, width: 0.5, scale: 1.25, turn: 0.5, presence: 1, land: 0 },
+  right: { left: 0.42, width: 0.76, scale: 1.4, turn: -0.5, presence: 1, land: 0 },
+  left: { left: -0.18, width: 0.76, scale: 1.4, turn: 0.5, presence: 1, land: 0 },
   // Small in the middle, then gone once it's tucked away behind what fills it (See one in action's
   // sample dashboard) — so nothing peeks out as that scrolls on
   behind: { left: 0, width: 1, scale: 0.3, turn: 0, presence: 0, land: 0 },
@@ -22,11 +23,44 @@ const PLACES = {
   // Other services: whole in the middle, a little smaller — it fits the section there — from where
   // it splits into the shapes of the section's data-split-target elements (SPLIT_RANGE, SPLIT_PLAY)
   split: { left: 0, width: 1, scale: 0.55, turn: 0, presence: 1, land: 0 },
-  // A landing (the eCommerce page's foundation): turned three-quarters to face the screen's right,
-  // it shrinks to its landing size over the section's way in, then waits in the middle while the
-  // platform comes up with the section, and rides it away (particle-volume.js, updateLanding)
+  // A landing (every expertise hero, ExpertiseHero): turned three-quarters to face the screen's
+  // right, at its landing size, standing in its room on the hero's platform and riding it away
+  // (particle-volume.js, updateLanding)
   land: { left: 0, width: 1, scale: 1, turn: 0.45, presence: 1, land: 1 },
 };
+
+/**
+ * How the shape lands (particle-volume.js LAND, as view.landing): in the same room as Home's What we
+ * do (its LANDING) — the IGLOO clone's footer floor (`platform`) at its own size (`podium` 1), its
+ * forcefield and ring of light (`room`), seen face level (`tilt` 0) through the clone's lens (`fov`
+ * 30°), the floor under the shape's middle as the clone has it — and, as the hero cuts away to its
+ * reel, the camera pulling away with the cut as the clone's does out of its links room (`pull`,
+ * view.pull: the user, 2026-12-14)
+ */
+const ROOM_LANDING = { fov: 30, tilt: 0, podium: 1, platform: "floor", room: true, pull: true };
+
+/**
+ * The stage a section stands on, for one that directs the shape itself while it's on screen:
+ * `take(direct, shapes)` hands it `direct(view)`, run every frame after the shape's place for the
+ * scroll is worked out — it changes what it wants of the view (left, width, scale, turn, presence,
+ * land, `drop`: the share of the screen's height it sits below the middle, and `shape`: one of
+ * `shapes`, which are baked ahead so each change is instant) and leaves the rest; what it leaves
+ * alone is the page's again the next frame. Returns how to give the shape back. `set(values)` hands
+ * the view what a section drives itself, outside the places — the hero's cut out to its reel
+ * (`cutOut`, `pull`). Null off a stage.
+ */
+const StageContext = createContext(null);
+export const useStage = () => use(StageContext);
+
+/**
+ * From a side into a section with no shape (presence 0: See one in action, How it usually runs), it
+ * doesn't come back to the middle: as that section scrolls in over it, it slides out past its own
+ * edge of the screen — this share of the screen's width, at its size, enough to clear it — and goes
+ */
+const EXIT = 0.65;
+
+/** A side place's way off the screen: further out on its own side */
+const offScreen = (place) => ({ ...place, left: place.left + (place.left + place.width / 2 < 0.5 ? -EXIT : EXIT) });
 
 /** Seconds the gear takes to catch up with the scroll — what makes its glide soft */
 const CATCH_UP = 1.2;
@@ -41,12 +75,8 @@ const SPLIT_RANGE = { appear: "top 60%", whole: "clamp(top 30%)" };
 /** The split plays out on its own once triggered, not with the scroll: this long, eased so */
 const SPLIT_PLAY = { duration: 2.2, ease: "power1.inOut" };
 
-/**
- * The hero's heading (StageHeading), played before the particles: its lines rise in as the site's
- * headings do (GlobalAnimations), hold `hold` seconds, then rise away in `out` — and only then do the
- * particles gather into the shape
- */
-const HEADING = { hold: 1.4, out: 0.8 };
+/** How the night goes black under the split section as it comes in, and back as it leaves */
+const BLACKOUT = { duration: 0.6, ease: "power1.out" };
 
 /** Whether anything comes between two see-through sections — then, for a while, it covers the backdrop */
 const apart = (above, below) => below.getBoundingClientRect().top - above.getBoundingClientRect().bottom > 1;
@@ -57,72 +87,63 @@ const apart = (above, below) => below.getBoundingClientRect().top - above.getBou
  * sections marked data-shape="center" | "right" | "left" | "behind" are see-through and show it —
  * and so does the site's footer (data-shape="none": the backdrop alone, see on-backdrop in
  * globals.css). From md up the gear glides and turns to each section's place as it scrolls in,
- * fading in or out where it comes or goes (with reduced motion it jumps there); phones keep it
- * centred. While only covering sections fill the screen, it pauses.
+ * fading in or out where it comes or goes (with reduced motion it jumps there) — from beside a
+ * section's words into one with no shape, it slides out past its own edge instead (EXIT); phones
+ * keep it centred. While only covering sections fill the screen, it pauses.
  *
  * data-shape="split" (Other services) brings it back to the middle as that section scrolls in, and
  * once the section's far enough in, parts it into the shapes of its data-split-target elements (the
  * cards' pictures) — played out on its own, not with the scroll, and back the other way when the
  * page is scrolled back above that: each particle flies to one of them, and they stay with their
- * cards as the page scrolls on. With
- * reduced motion it doesn't split — that section shows the backdrop alone, and the cards draw
- * their own shapes (OtherServices).
+ * cards as the page scrolls on. The section is black: under it the backdrop's night goes black
+ * outside the cards' pictures (BLACKOUT). With reduced motion it doesn't split — the cards draw
+ * their own shapes (OtherServices) on that black.
  *
- * data-shape="land" (the eCommerce page's foundation) brings it down onto a platform of the Igloo's
- * ice bricks: it shrinks and turns as that section scrolls in — on phones too — waits in the middle
- * while the platform comes up with the section, lands, and leaves with it; sections after it only
- * fade it out, till one sends it away (data-shape="none") — after that it's back, unlanded, as on
- * any other page. With reduced motion it's landed at once.
+ * data-shape="land" (every expertise hero, ExpertiseHero) brings it down onto a platform in Home's
+ * What we do room (ROOM_LANDING, unless `landing` asks for another) — standing in the section's box
+ * marked data-land-target, or in the section's own: it shrinks and turns as that section scrolls in
+ * (landed from the first when it opens the page), waits in the middle while the platform comes up
+ * with it, lands, and leaves with it; sections after it only fade it out, till one sends it away
+ * (data-shape="none") — after that it's back, unlanded, as on any other page. With reduced motion
+ * it's landed at once.
  *
- * A hero heading (StageHeading, data-stage-intro) goes first: it plays in the middle of the screen
- * and leaves, and the particles wait for it (view.holdIntro). With reduced motion, or when the page
- * opens further down, the shape shows straight away and the heading only reads to screen readers.
+ * A section can direct the shape itself (useStage): what it sets holds for the frame.
  */
-export default function ParticleStage({ shape = "gear", children }) {
+export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, children }) {
   const stageRef = useRef(null);
-  const [view] = useState(() => ({ ...PLACES.center, hidden: false, split: 0, targets: [], holdIntro: false }));
+  // `cut` (nothing cuts in: it stays 0) gives the engine its ice cut, for the hero's cut out to its
+  // reel (`cutOut`) — the far side the night, which the reel is see-through over (`cutNight`)
+  const [view] = useState(() => ({
+    ...PLACES.center,
+    landing,
+    hidden: false,
+    split: 0,
+    targets: [],
+    blackout: 0,
+    cut: 0,
+    cutOut: 0,
+    pull: 0,
+    cutNight: true,
+    // The room's particles' sound, as Home's What we do plays it (particle-volume.js ROOM_SOUND):
+    // as loud as the hero says its room is in view (soundStrength, ExpertiseHero)
+    sound: true,
+    soundStrength: 0,
+  }));
+  const [stage] = useState(() => ({
+    set(values) {
+      Object.assign(view, values);
+    },
+    take(direct, shapes = []) {
+      view.direct = direct;
+      view.shapes = [...new Set([...(view.shapes ?? []), ...shapes])];
+      return () => {
+        if (view.direct === direct) view.direct = null;
+      };
+    },
+  }));
 
   useGSAP(
     () => {
-      const heading = stageRef.current.querySelector("[data-stage-intro]");
-      if (heading) {
-        const lines = heading.querySelectorAll("[data-line]");
-        const atTop = window.scrollY < window.innerHeight / 2;
-        gsap
-          .matchMedia()
-          .add(
-            { motion: "(prefers-reduced-motion: no-preference)", reduce: "(prefers-reduced-motion: reduce)" },
-            (context) => {
-              if (context.conditions.reduce || !atTop) {
-                gsap.set(lines, { opacity: 0 });
-                heading.setAttribute("data-animated", "");
-                return;
-              }
-              view.holdIntro = true;
-              // Split once the brand font is in, or the lines break in the wrong places
-              document.fonts.ready.then(() =>
-                context.add(() => {
-                  const split = SplitText.create(lines, { type: "lines", mask: "lines" });
-                  // A little bleed so descenders aren't cropped by the masks
-                  split.masks.forEach((mask) =>
-                    Object.assign(mask.style, { paddingBottom: "0.1em", marginBottom: "-0.1em" }),
-                  );
-                  heading.setAttribute("data-animated", "");
-                  gsap
-                    .timeline({ delay: 0.2, onComplete: () => (view.holdIntro = false) })
-                    .from(split.lines, { yPercent: 110, duration: 1.2, stagger: 0.1, ease: "expo.out" })
-                    .to(
-                      split.lines,
-                      { yPercent: -110, duration: HEADING.out, stagger: 0.06, ease: "expo.in" },
-                      `+=${HEADING.hold}`,
-                    );
-                }),
-              );
-              return () => (view.holdIntro = false);
-            },
-          );
-      }
-
       // Every see-through section on the page, in order: the stage's, then the footer
       const sections = [...document.querySelectorAll("[data-shape]")];
       const ease = gsap.parseEase("power2.inOut");
@@ -135,9 +156,11 @@ export default function ParticleStage({ shape = "gear", children }) {
         element,
       }));
 
-      // The section it lands in: the platform comes up with it
+      // The section it lands in: the platform comes up with it — with its box marked
+      // data-land-target if it has one (the hero's, held while it cuts away)
       const landIndex = sections.findIndex((section) => section.dataset.shape === "land");
       const landSection = sections[landIndex];
+      const landTarget = landSection?.querySelector("[data-land-target]") ?? landSection;
 
       // Covered from where one see-through section leaves to where the next comes in, if others fill the gap
       sections.slice(1).forEach((section, index) => {
@@ -152,6 +175,25 @@ export default function ParticleStage({ shape = "gear", children }) {
         });
       });
 
+      // The split section is black (the user, 2026-12-14) but see-through, for the split: as it comes
+      // in, the backdrop's night outside its cards' pictures goes black under it (view.blackout)
+      if (splitSection) {
+        ScrollTrigger.create({
+          trigger: splitSection,
+          start: "top bottom",
+          end: "max",
+          animation: gsap.to(view, { blackout: 1, ...BLACKOUT, paused: true }),
+          toggleActions: "play none none reverse",
+        });
+      }
+
+      // The page's own shape, level with the middle — then whatever a section directing it wants (useStage)
+      const direct = () => {
+        view.drop = 0;
+        view.shape = shape;
+        view.direct?.(view);
+      };
+
       const mm = gsap.matchMedia();
       mm.add(
         {
@@ -161,26 +203,28 @@ export default function ParticleStage({ shape = "gear", children }) {
           reduce: "(prefers-reduced-motion: reduce)",
         },
         ({ conditions }) => {
-          view.landTarget = landSection;
+          view.landTarget = landTarget;
           // With reduced motion there's no split: its section shows the backdrop alone
           const kind = (section) =>
             section.dataset.shape === "split" && conditions.reduce ? "none" : section.dataset.shape;
           // Past a landing the shape has gone with its platform: what comes next only fades it out,
-          // up to the first section that sends it away (presence 0) — after that it's back as on any
-          // other page (and Other services can split it)
+          // up to the first section that wants it elsewhere — one that sends it away (presence 0),
+          // where it's unlanded unseen, or one with a place of its own (beside its words, the split),
+          // which it fades in at afresh — after that it's back as on any other page
           const sentAway = sections.findIndex(
-            (section, index) => landIndex >= 0 && index > landIndex && PLACES[kind(section)]?.presence === 0,
+            (section, index) => landIndex >= 0 && index > landIndex && kind(section) !== "center",
           );
           const landedUntil = sentAway < 0 ? sections.length : sentAway;
           const pastLanding = (section) => {
             const index = sections.indexOf(section);
-            return landIndex >= 0 && index > landIndex && index <= landedUntil;
+            if (landIndex < 0 || index <= landIndex) return false;
+            return index < landedUntil || (index === landedUntil && PLACES[kind(section)]?.presence === 0);
           };
           const place = (section) => {
             const at = PLACES[kind(section)] ?? PLACES.center;
             return pastLanding(section) ? { ...PLACES.land, presence: at.presence } : at;
           };
-          const reset = () => Object.assign(view, PLACES.center, { split: 0, targets: [] });
+          const reset = () => Object.assign(view, PLACES.center, { split: 0, targets: [], drop: 0 });
           // With motion, the split plays once its section is far enough in — and back the other way
           // when it's scrolled back above that
           if (splitSection && !conditions.reduce) {
@@ -202,25 +246,37 @@ export default function ParticleStage({ shape = "gear", children }) {
           // once halfway), and its platform does the rest. Landed, it leaves with the platform: the
           // footer sends it away only once it's halfway up, by when the two have gone
           if (conditions.phone) {
+            const base = { presence: 1 };
             sections
               .filter((section, index) => kind(section) === "none" && !afterSplit(index))
               .forEach((section) =>
                 ScrollTrigger.create({
                   trigger: section,
                   start: landIndex >= 0 && sections.indexOf(section) > landIndex ? "top center" : "top bottom",
-                  onToggle: ({ isActive }) => (view.presence = isActive ? 0 : 1),
+                  onToggle: ({ isActive }) => (base.presence = isActive ? 0 : 1),
                 }),
               );
-            if (!landSection) return reset;
-            const range = ScrollTrigger.create({ trigger: landSection, start: "top bottom", end: "clamp(top center)" });
+            const range =
+              landSection &&
+              ScrollTrigger.create({ trigger: landSection, start: "top bottom", end: "clamp(top center)" });
             // Sent away after it (hidden from that section's top halfway up, above), it's unlanded
             const sendAway = sections[landedUntil];
             const gone = sendAway && ScrollTrigger.create({ trigger: sendAway, start: "top center", end: "max" });
+            // Into a section with a place of its own rather than away, it fades in there afresh
+            const back =
+              sendAway &&
+              PLACES[kind(sendAway)]?.presence !== 0 &&
+              ScrollTrigger.create({ trigger: sendAway, start: "top center", end: "top top" });
             const landing = () => {
-              const eased = conditions.reduce ? Math.round(range.progress) : ease(range.progress);
+              const eased = !range ? 0 : conditions.reduce ? Math.round(range.progress) : ease(range.progress);
               const progress = gone?.progress > 0 ? 0 : eased;
-              view.land = progress;
-              view.turn = PLACES.land.turn * progress;
+              const fade = back && gone.progress > 0 ? back.progress : 1;
+              Object.assign(view, PLACES.center, {
+                presence: base.presence * fade,
+                land: progress,
+                turn: PLACES.land.turn * progress,
+              });
+              direct();
             };
             gsap.ticker.add(landing);
             return () => {
@@ -233,8 +289,12 @@ export default function ParticleStage({ shape = "gear", children }) {
           // ScrollTriggers only keep where in the scroll that happens
           const stops = sections.slice(1).map((section, index) => {
             const previous = sections[index];
-            const from = place(previous);
-            const to = afterSplit(index + 1) ? { ...place(section), presence: 1 } : place(section);
+            const placed = afterSplit(index + 1) ? { ...place(section), presence: 1 } : place(section);
+            // Gone with its landing's platform, into a place of its own: it fades in there
+            const from = pastLanding(previous) && !pastLanding(section) ? { ...placed, presence: 0 } : place(previous);
+            // From a side into no shape: out past that side, whole till it's off the screen (EXIT)
+            const exit = ["left", "right"].includes(kind(previous)) && placed.presence === 0;
+            const to = exit ? { ...offScreen(from), presence: 0 } : placed;
             // Into a section with no shape at all (data-shape="none") after others have covered the
             // backdrop: gone the moment its top comes in, while they still fill the middle of the
             // screen — a glide would leave it in view till the end. Otherwise it glides over the
@@ -243,16 +303,17 @@ export default function ParticleStage({ shape = "gear", children }) {
             // all the way in — and by the end of the page at the latest (clamp). ("behind" glides
             // on: the gear tucks itself away behind that one.) Into the split, over SPLIT_RANGE's
             // appear → whole, before it parts. Into a landing, by the time the section's top is
-            // halfway up too: shrunk and turned before its platform comes into view.
+            // halfway up too: shrunk and turned before its platform comes into view. Sliding out
+            // (exit), over the whole way in, as the section comes up over it.
             const away = kind(section) === "none" && from.presence !== 0 && apart(previous, section);
             const split = kind(section) === "split";
-            const halfway = kind(section) === "none" || kind(section) === "land";
+            const halfway = !exit && (kind(section) === "none" || kind(section) === "land");
             const range = ScrollTrigger.create({
               trigger: section,
               start: split ? SPLIT_RANGE.appear : away || conditions.glide ? "top bottom" : "clamp(top center)",
               end: split ? SPLIT_RANGE.whole : halfway ? "clamp(top center)" : "clamp(top top)",
             });
-            return { from, to, range, instant: away || !conditions.glide };
+            return { from, to, range, exit, instant: away || !conditions.glide };
           });
 
           // Where the gear is for a point in the scroll, the glides read at `smooth` (which trails
@@ -260,7 +321,7 @@ export default function ParticleStage({ shape = "gear", children }) {
           // section wants it
           const placeAt = (scroll, smooth) => {
             let at = place(sections[0]);
-            for (const { from, to, range, instant } of stops) {
+            for (const { from, to, range, exit, instant } of stops) {
               if (instant) {
                 if (scroll < range.start) break;
                 at = to;
@@ -271,9 +332,13 @@ export default function ParticleStage({ shape = "gear", children }) {
               if (progress <= 0) break;
               if (progress < 1) {
                 const eased = ease(progress);
-                // Coming back from a landing it was sent away from: unlanded at once, while it's unseen
-                const at = (key) =>
-                  key === "land" && from.presence === 0 ? to[key] : from[key] + (to[key] - from[key]) * eased;
+                // Coming back from a landing it was sent away from: unlanded at once, while it's unseen;
+                // sliding out (exit), it stays whole till it's off the screen
+                const at = (key) => {
+                  if (key === "presence" && exit) return from[key];
+                  if (key === "land" && from.presence === 0) return to[key];
+                  return from[key] + (to[key] - from[key]) * eased;
+                };
                 return Object.fromEntries(Object.keys(from).map((key) => [key, at(key)]));
               }
               at = to;
@@ -288,6 +353,7 @@ export default function ParticleStage({ shape = "gear", children }) {
             smooth = scroll + (smooth - scroll) * Math.exp((-deltaTime / 1000) * (4 / CATCH_UP));
             if (Math.abs(smooth - scroll) < 0.5) smooth = scroll;
             Object.assign(view, placeAt(scroll, smooth));
+            direct();
           };
           gsap.ticker.add(follow);
           return () => {
@@ -306,7 +372,7 @@ export default function ParticleStage({ shape = "gear", children }) {
       <div className="pointer-events-none fixed inset-0 -z-10 bg-night-haze">
         <ParticleVolume shape={shape} view={view} surfaceRef={stageRef} className="absolute inset-0" />
       </div>
-      {children}
+      <StageContext value={stage}>{children}</StageContext>
     </div>
   );
 }

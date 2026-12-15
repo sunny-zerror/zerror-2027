@@ -26,8 +26,8 @@ const NETWORKS = {
   github: { label: "GitHub", Icon: RiGithubLine },
 };
 
-/** Icon links for every filled-in siteConfig.socials entry */
-export default function SocialLinks({ className }) {
+/** A link for every filled-in siteConfig.socials entry: its icon, or with `text` its name */
+export default function SocialLinks({ text = false, className }) {
   const links = Object.entries(siteConfig.socials).filter(([, url]) => url);
   if (!links.length) return <DevHint>socials</DevHint>;
 
@@ -44,7 +44,7 @@ export default function SocialLinks({ className }) {
               aria-label={`${siteConfig.name} on ${label}`}
               className="block transition-opacity duration-300 hover:opacity-60"
             >
-              <Icon size={20} aria-hidden />
+              {text ? label : <Icon size={20} aria-hidden />}
             </a>
           </li>
         );

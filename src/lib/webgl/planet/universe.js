@@ -62,8 +62,11 @@ function gaussian(random) {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * random());
 }
 
-/** The stars, as points on the far sphere: denser along the Milky Way, most faint, a few bright and coloured */
-function createStars(random, count, plane) {
+/**
+ * The stars, as points on the far sphere: denser along the Milky Way, most faint, a few bright and
+ * coloured — `spikes` of them (a share) the brightest, with spikes of light; `brightness` scales the rest
+ */
+function createStars(random, count, plane, { spikes: spikeShare = STARS.spikes, brightness: gain = 1 } = {}) {
   const positions = new Float32Array(count * 3);
   const looks = new Float32Array(count * 4); // brightness, twinkle speed, phase, spikes
   const colors = new Float32Array(count * 3);
@@ -73,8 +76,8 @@ function createStars(random, count, plane) {
     // A third of them crowd towards the band
     if (random() < 0.34) dir.addScaledVector(plane, -dir.dot(plane) * 0.8).normalize();
     positions.set([dir.x * FAR, dir.y * FAR, dir.z * FAR], i * 3);
-    const brightness = Math.pow(random(), 3.2);
-    const spikes = random() < STARS.spikes ? 1 : 0;
+    const brightness = Math.pow(random(), 3.2) * gain;
+    const spikes = random() < spikeShare ? 1 : 0;
     looks.set([spikes ? 0.85 + 0.15 * random() : brightness, 0.8 + random() * 2.6, random() * 6.28, spikes], i * 4);
     const hue = random();
     colors.set(hue < 0.16 ? [1, 0.82, 0.64] : hue < 0.48 ? [1, 0.97, 0.94] : [0.74, 0.84, 1], i * 3);
@@ -287,10 +290,46 @@ function createStreaks(count) {
 }
 
 /**
- * The sky. `small` screens get fewer stars; `band` is how finely the Milky Way is worked out (1, the
- * hero's; less is quicker to make, a softer band)
+ * The night's own glow behind the stars, for a sky that isn't black (the designer's closing call: its
+ * thin haze lit by the moon): `horizon` low down, `zenith` by `rise` (the sine of its elevation) —
+ * colours as the finish shows them (display-linear: it's laid under the scene after its tone mapping)
  */
-export function createUniverse({ small = false } = {}) {
+function createGlow({ horizon, zenith, rise }) {
+  const mesh = new Mesh(
+    new SphereGeometry(FAR * 2, 32, 16),
+    new ShaderMaterial({
+      uniforms: { uHorizon: { value: new Vector3(...horizon) }, uZenith: { value: new Vector3(...zenith) } },
+      side: BackSide,
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uHorizon;
+        uniform vec3 uZenith;
+        varying vec3 vDir;
+        void main() {
+          gl_FragColor = vec4(mix(uHorizon, uZenith, smoothstep(0.0, ${rise.toFixed(3)}, vDir.y)), 1.0);
+        }
+      `,
+    }),
+  );
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1;
+  return mesh;
+}
+
+/**
+ * The sky. `small` screens get fewer stars; without `milkyWay` it's the plain starfield; `starfield`
+ * thins it ({ count: a share of the stars, spikes: the share with spikes, brightness }); `glow` lays the
+ * night's glow behind it (createGlow)
+ */
+export function createUniverse({ small = false, milkyWay: band = true, starfield = {}, glow = null } = {}) {
   const random = seededRandom(17);
   const scene = new Scene();
   const camera = new PerspectiveCamera(35, 1, 1, FAR * 3);
@@ -302,7 +341,9 @@ export function createUniverse({ small = false } = {}) {
   const wheel = new Group();
   const milkyWay = createMilkyWay(plane, core);
   milkyWay.renderOrder = 0;
-  const stars = createStars(random, small ? STARS.smallCount : STARS.count, plane);
+  milkyWay.visible = band;
+  const count = Math.round((small ? STARS.smallCount : STARS.count) * (starfield.count ?? 1));
+  const stars = createStars(random, count, plane, starfield);
   stars.renderOrder = 1;
   stars.frustumCulled = false;
   wheel.add(milkyWay, stars);
@@ -310,6 +351,8 @@ export function createUniverse({ small = false } = {}) {
   const streaks = createStreaks(SHOOTING.max);
   streaks.mesh.renderOrder = 2;
   scene.add(wheel, streaks.mesh);
+  const night = glow && createGlow(glow);
+  if (night) scene.add(night);
 
   // What's in flight: each shooting star's path and timing
   const shooting = Array.from({ length: SHOOTING.max }, () => ({ live: false }));

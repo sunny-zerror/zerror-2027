@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { testimonials } from "@/data/testimonials";
 import { gsap, SplitText, useGSAP } from "@/lib/gsap";
 import { cn } from "@/utils/cn";
@@ -16,6 +16,9 @@ const LOGO = { square: 288, top: 114, band: 60 };
  */
 const STEP_BUTTON =
   "relative uppercase transition-colors duration-300 hover:text-brand focus-visible:text-brand after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-right after:scale-x-0 after:bg-current after:transition-transform after:duration-500 after:ease-out-expo hover:after:origin-left hover:after:scale-x-100 focus-visible:after:origin-left focus-visible:after:scale-x-100";
+
+/** How long each testimonial stays before the next steps in on its own (ms) */
+const AUTOPLAY = 3000;
 
 /** "Aisha Patel" → "AP" */
 const initials = (name) =>
@@ -59,11 +62,14 @@ function ClientLogo({ testimonial }) {
  * the next one's lines rise in (from above going back), its figure counts up and the quote mark
  * types itself in, a column of pixels at a time. Every quote sits in the same spot, so the section
  * keeps the height of the longest. It rises in with the page's other reveals as it scrolls into
- * view (data-reveal); with reduced motion, testimonials simply swap. The same on every expertise
+ * view (data-reveal). While on screen it steps on by itself every AUTOPLAY, holding while the
+ * mouse is over the section or focus is inside it; Prev / Next restart the wait. With reduced
+ * motion, testimonials simply swap and never on their own. The same on every expertise
  * page, each opening on `first` (a company) — the one its work speaks to most — or else on the
  * first there is.
  */
 export default function Testimonials({ first }) {
+  const sectionRef = useRef(null);
   const scopeRef = useRef(null);
   const countRef = useRef(null);
   // The last step taken: 1 on, -1 back; 0 before any, when the page's reveal brings the first one in
@@ -150,8 +156,40 @@ export default function Testimonials({ first }) {
     })();
   };
 
+  // Autoplay: on only while the section is on screen, held while hovered or keyboard-focused within
+  const [inView, setInView] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const goRef = useRef(go);
+  useEffect(() => {
+    goRef.current = go;
+  });
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
+    observer.observe(sectionRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  // A fresh wait for every testimonial, so a click on Prev / Next restarts it too
+  useEffect(() => {
+    if (!inView || hovered || focused || prefersReducedMotion()) return;
+    const timer = setTimeout(() => goRef.current(1), AUTOPLAY);
+    return () => clearTimeout(timer);
+  }, [index, inView, hovered, focused]);
+
+  // Touch has no hover: a tap mustn't leave autoplay held
+  const hover = (value) => (event) => event.pointerType !== "touch" && setHovered(value);
+
   return (
-    <section className="bg-paper py-section text-ink md:pt-stack">
+    <section
+      ref={sectionRef}
+      onPointerEnter={hover(true)}
+      onPointerLeave={hover(false)}
+      onFocus={(event) => event.target.matches(":focus-visible") && setFocused(true)}
+      onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setFocused(false)}
+      className="bg-paper py-section text-ink md:pt-stack"
+    >
       <div className="container">
         <h2 className="flex items-center gap-3 secondary-font text-caption" data-reveal="fade">
           <span aria-hidden="true" className="size-2 shrink-0 bg-brand" />

@@ -23,15 +23,18 @@ const sharedStart = (a, b) => {
  * the same holds still and, from the first letter that differs, each letter flickers through
  * glyphs in pale blue a moment — `front` letters ahead — and locks in as the new text's, one every
  * `speed` ms, left to right. Screen readers get the new text at once; with reduced motion it simply
- * changes.
+ * changes. A new `replay` (any value — a count, say) decodes the text in again from nothing.
  */
-export default function DecodeSwap({ text, speed = 40, front = 3, className }) {
+export default function DecodeSwap({ text, speed = 40, front = 3, replay, className }) {
   const calm = usePrefersReducedMotion();
   // `from` → `to`: how many of the changing letters are in (`typed`), and the frame for the glyphs
-  const [state, setState] = useState({ from: text, to: text, typed: 0, frame: 0 });
+  const [state, setState] = useState({ from: text, to: text, typed: 0, frame: 0, replay });
 
-  // A new text: decode from what's showing now
-  if (state.to !== text) setState({ from: state.to, to: text, typed: 0, frame: state.frame });
+  // A new text: decode from what's showing now — or, asked to replay, from nothing
+  if (state.to !== text || state.replay !== replay) {
+    const from = state.replay !== replay ? "" : state.to;
+    setState({ from, to: text, typed: 0, frame: state.frame, replay });
+  }
 
   const keep = sharedStart(state.from, state.to);
   const length = Math.max(state.from.length, state.to.length);
@@ -49,7 +52,7 @@ export default function DecodeSwap({ text, speed = 40, front = 3, className }) {
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [state.to, done, speed]);
+  }, [state.to, state.replay, done, speed]);
 
   return (
     <span className={cn("block", className)}>

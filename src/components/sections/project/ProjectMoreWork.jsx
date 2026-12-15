@@ -1,6 +1,4 @@
-import { RiArrowRightLine } from "@remixicon/react";
-import { Link } from "next-view-transitions";
-import Image from "next/image";
+import ProjectMoreWorkCard from "@/components/sections/project/ProjectMoreWorkCard";
 import Button from "@/components/ui/Button";
 import Eyebrow from "@/components/ui/Eyebrow";
 import { nextProjects } from "@/data/projects";
@@ -8,7 +6,8 @@ import { nextProjects } from "@/data/projects";
 /**
  * More work, a project page's last section: on the night, the eyebrow and the page's one primary
  * button up top, then the next three projects in the list (src/data/projects.js, round to the
- * start) as cards — the still, the name, what the client does — each a link to its page.
+ * start) as cards (ProjectMoreWorkCard) — the still, the name, what the client does — each a link
+ * to its page.
  */
 export default function ProjectMoreWork({ slug }) {
   const more = nextProjects(slug);
@@ -28,30 +27,7 @@ export default function ProjectMoreWork({ slug }) {
         <ul data-reveal="stagger" className="mt-stack grid gap-grid md:mt-section md:grid-cols-3">
           {more.map((project) => (
             <li key={project.slug}>
-              <Link
-                href={`/work/${project.slug}`}
-                className="group flex h-full flex-col rounded-xl border border-paper/10 p-3 transition-colors duration-300 hover:border-paper/25"
-              >
-                <div className="relative aspect-video overflow-hidden rounded-lg bg-paper/5">
-                  <Image
-                    src={project.image}
-                    alt={project.imageAlt}
-                    fill
-                    sizes="(min-width: 48rem) 30vw, 100vw"
-                    className="object-cover transition-transform duration-700 ease-out-expo group-hover:scale-105"
-                  />
-                </div>
-                <div className="flex items-start justify-between gap-4 px-2 pt-5 pb-2">
-                  <div>
-                    <h3 className="h6">{project.title}</h3>
-                    <p className="mt-1.5 text-caption text-mist">{project.industry}</p>
-                  </div>
-                  <RiArrowRightLine
-                    aria-hidden="true"
-                    className="mt-0.5 size-5 shrink-0 transition-transform duration-300 group-hover:translate-x-1"
-                  />
-                </div>
-              </Link>
+              <ProjectMoreWorkCard project={project} />
             </li>
           ))}
         </ul>

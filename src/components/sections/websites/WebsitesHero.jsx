@@ -1,11 +1,12 @@
-import StageHeading from "@/components/ui/StageHeading";
+import ExpertiseHero from "@/components/ui/ExpertiseHero";
 
+/** The browser in Home's What we do room, the client logos at its foot (ExpertiseHero) — the lines from zerrorstudios.com/expertise/websites */
 export default function WebsitesHero() {
   return (
-    // See-through: the browser and its moving background are the page's stage behind (ParticleStage)
-    <section data-shape="center" className="relative min-h-svh">
-      {/* Plays first, then leaves the hero to the browser (the line from zerrorstudios.com/expertise/websites) */}
-      <StageHeading name="Websites" lines={["Moves like a story.", "Loads like nothing."]} />
-    </section>
+    <ExpertiseHero
+      name="Websites"
+      title={["Moves like a story.", "Loads like nothing."]}
+      intro="You get about three seconds before someone decides you're worth their time. We make them count."
+    />
   );
 }

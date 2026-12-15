@@ -45,6 +45,8 @@ export const siteConfig = {
   logo: "/logo.svg",
   /** White version, for dark backgrounds: the header menu */
   logoLight: "/logo-white.svg",
+  /** The pitch deck as a PDF (a file in public/), offered under the overview at the end of /pitchdeck; empty hides the link */
+  pitchDeckPdf: "/pdf/zerror-studios-business-deck.pdf",
   /** 1200×630 social card. "/og" is drawn from this file (src/app/og/route.js); a designed one: public/og.jpg → "/og.jpg" */
   ogImage: "/og",
   /** For the generated favicon, apple icon and social card, and the browser bar — match globals.css */
@@ -118,6 +120,8 @@ export const siteConfig = {
     whatsapp: "", // digits with country code: "919876543210"
     hours: "", // "Mon–Sat, 10:00–19:00 IST"
   },
+  /** The studio's own time zone (IANA): the contact page's call times when the visitor's own can't be read */
+  timeZone: "Asia/Kolkata",
   address: {
     street: "",
     city: "Mumbai",
@@ -144,8 +148,13 @@ export const siteConfig = {
   /** The buttons under the menu links ("Start a project" is always there); empty hides a button */
   menuActions: {
     /** "Pitch deck": a page, or a file in public/ (opens in a new tab) */
-    pitchDeck: "/pdf/zerror-studios-business-deck.pdf",
-    /** "Schedule a call": a Cal.com booking, "username/event-type", opened in Cal's popup */
+    pitchDeck: "/pitchdeck",
+    /** "Schedule a call" (and Other services' "Book a call"): the contact page with its call picked */
+    bookCall: "/contact?type=call",
+    /**
+     * The Cal.com event the contact page's "Schedule a call" books, "username/event-type": the call's length, the open hours
+     * and the video link are all set in Cal.com (src/lib/booking.js reads them from there)
+     */
     calLink: "zerror-studios-0hosjx/schedule-a-call",
   },
 };
@@ -192,15 +201,6 @@ export const siteRoutes = [
     nav: true,
   },
   {
-    path: "/expertise/software-and-tools",
-    label: "Software and tools",
-    title: "Software and Tools",
-    description: `The software and tools ${siteConfig.name} builds — shaped around how you work.`,
-    priority: 0.7,
-    changeFrequency: "monthly",
-    nav: "What we do",
-  },
-  {
     path: "/expertise/websites",
     label: "Websites",
     title: "Websites",
@@ -221,6 +221,16 @@ export const siteRoutes = [
     nav: "What we do",
   },
   {
+    path: "/expertise/software-and-tools",
+    label: "Software and tools",
+    title: "Software and Tools",
+    description: `The software and tools ${siteConfig.name} builds — shaped around how you work.`,
+    priority: 0.7,
+    changeFrequency: "monthly",
+    nav: "What we do",
+  },
+
+  {
     path: "/expertise/branding-marketing-and-seo",
     label: "Branding, marketing and SEO",
     title: "Branding, Marketing and SEO",
@@ -231,10 +241,20 @@ export const siteRoutes = [
     nav: "What we do",
   },
   {
+    path: "/pitchdeck",
+    label: "Pitch deck",
+    title: "Pitch deck",
+    description: `The ${siteConfig.name} pitch deck: who the studio is, what it does and the work it has shipped, slide by slide.`,
+    priority: 0.6,
+    changeFrequency: "monthly",
+    // Its copy is dummy text for now (src/data/pitchDeck.js): out of search results until the real words are in
+    noIndex: true,
+  },
+  {
     path: "/contact",
     label: "Contact",
     title: "Contact",
-    description: `Tell ${siteConfig.name} about your brand: what you need, a rough budget, and we will be in touch.`,
+    description: `Start a project with ${siteConfig.name}, what you need and a rough budget, or book a video call with the team at a day and a time that suit you.`,
     priority: 0.7,
     changeFrequency: "yearly",
     schemaType: "ContactPage",

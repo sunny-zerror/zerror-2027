@@ -3,6 +3,7 @@ import DevHint from "@/components/ui/DevHint";
 import NavLink from "@/components/ui/NavLink";
 import { navigation, siteConfig } from "@/config/site";
 import { cn } from "@/utils/cn";
+import { blink } from "@/utils/motion";
 
 /** The logo's letters — white SVGs in public/images/common/footer/ — and their drawn sizes */
 const LETTERS = {
@@ -71,12 +72,6 @@ const SOCIALS = [
   { key: "instagram", label: "Instagram" },
   { key: "linkedin", label: "LinkedIn" },
 ];
-
-/** Offsets for the blink (seconds), so no two pieces blink together — fixed, so every render matches */
-const BLINK_DELAYS = [
-  6.2, 1.4, 8.7, 3.9, 0.5, 7.3, 2.8, 9.6, 4.4, 5.8, 1.9, 7.9, 3.1, 6.8, 0.9, 8.2, 2.3, 5.1, 9.1, 4.8,
-];
-const blink = (n) => ({ animationDelay: `${BLINK_DELAYS[n % BLINK_DELAYS.length]}s` });
 
 const LABEL = "text-label font-light";
 const EASE = "duration-500 ease-out-expo";
@@ -184,16 +179,15 @@ function Cell({ cell, n, hover }) {
  * its own beat (animate-flicker). From md up a cell fills with the brand blue under the pointer,
  * and its line slides to the other edge (its letter lifts).
  *
- * See-through on a page that keeps the hero's backdrop fixed behind everything (on-backdrop: the
- * software-and-tools stage, which reads data-shape="none" as "the backdrop alone here, no gear").
- * Elsewhere it stands on the same night haze in CSS (bg-night-haze), held still against the screen.
- * On a page that's one screen and nothing more (on-one-screen: the Work grid) it steps aside.
+ * Solid black on every page, never see-through, even over a particle backdrop (the user, 2026-12-14);
+ * data-shape="none" sends that backdrop's shape away. On a page that's one screen and nothing more (on-one-screen: the Work grid) it steps aside, as it
+ * does on one that ends with its own last word (on-footerless: the pitch deck).
  */
 export default function Footer() {
   return (
     <footer
       data-shape="none"
-      className="bg-void text-paper  on-backdrop:bg-transparent on-backdrop:bg-none on-one-screen:hidden"
+      className="bg-void text-paper on-one-screen:hidden on-footerless:hidden"
     >
       <div className="hidden h-svh grid-cols-9 grid-rows-3 padding py-3 md:grid">
         {CELLS.map((cell, index) => (

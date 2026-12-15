@@ -5,6 +5,10 @@ const nextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
   },
+  // The old Book a call page lives on as the contact page's "Schedule a call"
+  async redirects() {
+    return [{ source: "/book-a-call", destination: "/contact?type=call", permanent: true }];
+  },
   async headers() {
     return [
       {

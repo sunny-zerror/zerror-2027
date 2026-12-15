@@ -6,9 +6,14 @@
  * globals.css hides the held chrome from the first paint.
  */
 
+import { whenEntered } from "@/utils/entry";
+
 const RELEASE = "chrome:release";
 
-/** Should the page never let it in (its intro stuck loading), the chrome comes in anyway after this long (ms) */
+/**
+ * Should the page never let it in (its intro stuck loading), the chrome comes in anyway this long
+ * (ms) after the visitor has entered the site (entry.js)
+ */
 const WAIT = 20000;
 
 const isIn = () => document.documentElement.hasAttribute("data-chrome-in");
@@ -36,7 +41,9 @@ export function onChromeIn(callback) {
     return () => {};
   }
   let timer = 0;
+  let stopped = false;
   const stop = () => {
+    stopped = true;
     clearTimeout(timer);
     window.removeEventListener(RELEASE, run);
   };
@@ -45,7 +52,9 @@ export function onChromeIn(callback) {
     releaseChrome();
     callback();
   }
-  timer = setTimeout(run, WAIT);
+  whenEntered().then(() => {
+    if (!stopped) timer = setTimeout(run, WAIT);
+  });
   window.addEventListener(RELEASE, run);
   return stop;
 }

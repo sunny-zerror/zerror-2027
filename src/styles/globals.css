@@ -29,6 +29,12 @@
  */
 @custom-variant on-dark-page (body:has([data-dark-page]) &);
 
+/*
+ * on-footerless:… applies on a page that ends with its own last word (data-no-footer) — the pitch
+ * deck, whose closing slide is the page's end: the footer steps aside there
+ */
+@custom-variant on-footerless (body:has([data-no-footer]) &);
+
 /* ---------- 1. Tokens ------------------------------------------------------------------ */
 /*
  * --color-ink → text-ink, bg-ink, border-ink …   --spacing-section → py-section, mt-section …
@@ -58,6 +64,8 @@
      background → bg-void; and its pale blue (glow-200), a decoding label's scramble (DecodeSwap) → text-glint */
   --color-void: #000000;
   --color-glint: #bbcff9;
+  --color-sign: #131418; /* a pixel sign's screen (Meet Zcom's "Your team" card) */
+  --color-sign-dot: #292b31; /* its unlit dots */
 
   /* Night: dark heroes, e.g. /expertise/software-and-tools (bg-night-haze), and the drifting waves
      behind the expertise pages and the Home sphere (src/lib/webgl/night-gradient.js) */
@@ -71,9 +79,13 @@
   --color-social-pink: #d62976;
   --color-social-green: #44a35b;
 
-  /* Particle shapes (components/ui/ParticleVolume.jsx) — the Igloo footer's colours; hex only, WebGL reads them */
-  --color-particle: #bdc6d4; /* faces toward the light */
-  --color-particle-shade: #222b42; /* faces away from it */
+  /* Particle shapes (components/ui/ParticleVolume.jsx): the stones of the designer's particle renders
+     (zerror-dev-handoff shared/zerror_particles.py), one for each part of a shape (shapes.js `tone`),
+     lit darker or lighter by the face it's on — then the Igloo footer's spark and glow; hex only, WebGL reads them */
+  --color-particle-white: #ffffff; /* highlights, glowing: the browser's banner, the megaphone's mouth */
+  --color-particle: #ccd1e0; /* light stone: outlines and frames */
+  --color-particle-grey: #9ea3b3; /* a body between them: the gear's */
+  --color-particle-dark: #7a808f; /* mid stone: fills — the darkest greys, on faces turned away */
   --color-particle-spark: #d7ebfa; /* particles the pointer pushes */
   --color-particle-glow: #b5d5ff; /* the glow they first appear in */
 
@@ -84,7 +96,7 @@
   --spacing-grid: 1rem; /* between cards and columns → gap-grid */
   /* The floating header bar: its gap from the top and its height → pt-header-gap, h-header-bar */
   --spacing-header-gap: 1.25rem;
-  --spacing-header-bar: 3.5rem;
+  --spacing-header-bar: 3rem;
   /* Where the fixed header ends → h-header, top-header */
   --spacing-header: calc(var(--spacing-header-gap) + var(--spacing-header-bar));
   /* A page's first section, clear of the fixed header → pt-page */
@@ -93,49 +105,118 @@
   --spacing-logo: 2.5rem;
   /* One step of a list read by scrolling, one item at a time (Six things) → h-step, py-step */
   --spacing-step: 40svh;
-  /* The Home hero and Why Zerror, one pinned scroll: the screen plus the story's (storyboard: about
-     400vh, 250vh on phones) and its hold while the halves' key points come up (30% more of it,
-     src/lib/hero-story.js HOLD) → h-hero-story; the sphere's size on screen at the end of it, its halves'
-     buttons → size-sphere; its centre, a little above the screen's middle so the statement fits under
-     it (brick-world.js: SPHERE_LIFT) → top-sphere-top; and where a half's card sits beside it →
-     left-sphere-side, right-sphere-side */
-  --spacing-hero-story: 425svh;
+  /* The vacant space between two sections on Home and About, where the ice cut plays — the older one
+     scrolling off above it, its foot frosted away, the next coming up below it (src/lib/ice-cut.js,
+     components/ui/IceCut.jsx) → h-cut-gap, mt-cut-gap */
+  --spacing-cut-gap: 50svh;
+  /* The Home hero and Why Zerror, one pinned scroll: the screen plus the story's, moving evenly all the
+     way — no hold (the user, 2026-12-14: "don't make it too much scroll"; 300svh of story, 200svh on
+     phones) → h-hero-story; how wide a half's key points' column is beside
+     it (HeroIdeas, brick-world.js APART) → w-idea-column; the sphere's size on screen at the end of it, its halves'
+     buttons → size-sphere; its centre, the screen's middle (brick-world.js LOCKED) → top-sphere-top;
+     and where a half's card sits beside it → left-sphere-side, right-sphere-side. Then Why Zerror's
+     statement, its own short section under it (HomeStatement) → h-home-statement */
+  --spacing-hero-story: 300svh;
+  --spacing-idea-column: 9rem;
   --spacing-sphere: min(52svh, 64vw);
-  --spacing-sphere-top: calc(50% - min(4.5svh, 5.6vw));
+  --spacing-sphere-top: 50%;
   --spacing-sphere-side: calc(50% + min(26svh, 32vw) + 1rem);
+  --spacing-home-statement: 50svh;
+  /* A section's centred title block, half a screen tall (See one in action) → min-h-half-screen */
+  --spacing-half-screen: 50svh;
+  /* Home's What we do, laid out as the IGLOO clone's links room: the shape's larger side on screen
+     (HomeWhatWeDo LANDING: 0.48 of the stage's middle five-sixths — on phones particle-volume.js's
+     LAND.phoneWidth 0.55 — and no more than 0.6 of its height); the arrows beside it, as far out
+     and as long as the clone's (0.3 and 0.065 of its units, by a shape 0.474 across) → left-(…),
+     w-service-arrow; and the names at the foot (its LinkTexts and VisitButton, its mobile layout
+     on phones, its laptop one from md): how high their middle sits → bottom-ticker, the frame round
+     the current one — at least min-w-ticker-frame, h-ticker-frame-height, the room it leaves either
+     side of the name → px-ticker-pad, and the gap to the names beside it → gap-x-ticker-gap (the user, 2026-12-11). The room held on screen while the scroll goes
+     through the services — a screen of it for each of src/data/homeServices.js's four → h-what-we-do */
+  --spacing-what-we-do: 400svh;
+  /* …and the room it keeps from the statement above it, so the room's ring and forcefield come up
+     clear of its words (the user, 2026-12-15: "add spacing between them") → mt-what-we-do-gap */
+  --spacing-what-we-do-gap: 25svh;
+  --spacing-service-shape: min(45.8vw, 60svh);
+  --spacing-service-arrow-at: calc(var(--spacing-service-shape) * 0.633);
+  --spacing-service-arrow: calc(var(--spacing-service-shape) * 0.137);
+  --spacing-ticker: 7.5rem;
+  --spacing-ticker-frame: 10.7rem;
+  --spacing-ticker-frame-height: 3.43rem;
+  --spacing-ticker-pad: 1.5rem;
+  --spacing-ticker-gap: 1.5rem;
+  /* The same 3 problems (eCommerce) on phones: the pictures' band, held under the header as the
+     problems scroll up under it → h-problems-band */
+  --spacing-problems-band: 40svh;
   /* Meet Zcom (eCommerce, from md up): the screen held while the cards ride past → h-zcom-track; the
-     room before the first card and after the last, so each can reach the middle → px-zcom-lead */
+     room before the first card, clear of the heading → pl-zcom-lead; and after the last, where the
+     cart comes to rest → pr-zcom-tail */
   --spacing-zcom-track: 360svh;
   --spacing-zcom-lead: 45vw;
-  /* About's walk through the planet world, one pinned scroll → h-walk */
-  --spacing-walk: 800svh;
+  /* About's walk through the planet world, one pinned scroll — about a screen of it for each move
+     between stops, about three at the lake while the scroll lights its four values in turn, the last
+     stop held at its end, its words going up with it as the camera climbs into the stars → h-walk */
+  --spacing-walk: 890svh;
   /* How a month runs on phones: the phone's card, held under the header as the steps scroll up under it → h-phone-card */
   --spacing-phone-card: 45svh;
-  /* A new foundation (eCommerce): the cart lands on its platform in this much of the screen, the
-     client logos showing under it → min-h-foundation */
-  --spacing-foundation: 72svh;
   /* Selected work (WebsitesWork): a card's width → w-work-card; and the room kept under the cards
      for the front project's name, place and figures, set in it out of the flow → h-work-info —
      enough for a two-line name over the place and figures (phones), or beside them */
   --spacing-work-card: 16rem;
   --spacing-work-info: 13rem;
+  /* Selected work on software-and-tools (SoftwareAndToolsWork): from md up its case studies stack under
+     the header, each a little lower than the one before so the top edges of those behind it show →
+     case-peek; a card this tall → h-case; and this much scroll between one card landing and the next
+     rising → gap-case-hold */
+  --spacing-case: calc(100svh - var(--spacing-header) * 2);
+  --spacing-case-peek: 0.75rem;
+  --spacing-case-hold: 30svh;
   /* The Work page (/work): a card's width on the grid (its covers are 3:4) and the room between
      cards (src/lib/webgl/work-grid.js reads both); and in the list, the cover beside the pointer → w-work-peek */
   --spacing-work-tile: 11.05rem;
   --spacing-work-gap: 4rem;
   --spacing-work-peek: 14.3rem;
+  /* The pitch deck (/pitchdeck): slides as 16:9 cards. From md up a card is this wide, centred on the
+     screen it sticks to — 70vw, a little more of a narrow screen (px: a rem shrinks with the screen
+     there), never taller than the screen has room for → w-deck-card; everything inside it is sized by the card itself (cqw: a
+     hundredth of its width — fonts.css sets its type the same way), so a slide reads the same at any
+     size, the overview's thumbnails included: its padding → p-deck-pad; between its columns →
+     gap-deck-gap; a ruled row's padding → py-deck-row; a project's picture in the list →
+     w-deck-thumb. After the last slide there is this much more scroll → h-deck-tail, at whose end
+     the cards fly apart into a grid this wide → w-deck-grid. On phones the
+     deck is a story: one card filling the screen under the header and the progress bars' strip →
+     h-deck-bars, top-deck-top — and over the sound toggle → bottom-deck-foot — in rem there */
+  --spacing-deck-card: min(max(70vw, min(80vw, 912px)), 124svh);
+  --spacing-deck-grid: min(64vw, 110svh);
+  --spacing-deck-tail: 10svh;
+  --spacing-deck-pad: 1.25rem;
+  --spacing-deck-gap: 1rem;
+  --spacing-deck-row: 0.75rem;
+  --spacing-deck-thumb: 4.5rem;
+  --spacing-deck-bars: 1.75rem;
+  --spacing-deck-top: calc(var(--spacing-header) + var(--spacing-deck-bars));
+  --spacing-deck-foot: 4rem;
   /* The site's button (Button.jsx): the pixels of its fill, a third of its brick (size-9, md up size-10) → auto-cols-(--spacing-button-pixel) */
   --spacing-button-pixel: 0.75rem;
+  /* …and the small one's, the default (size-7, md up size-8) → auto-cols-(--spacing-button-pixel-sm) */
+  --spacing-button-pixel-sm: calc(1.75rem / 3);
 
   /* Layout */
+  /* A colour flooding out of a box to fill whatever clips it, the box itself left clear → shadow-flood,
+     its colour a shadow-* one (Other services: a card turns paper round its see-through picture) */
+  --shadow-flood: 0 0 0 100vmax;
+
   --container-site: 120rem; /* max content width → .container, max-w-site */
-  --container-menu: 30rem; /* the header menu from md up → md:w-menu */
-  --container-demo: 64rem; /* the sample dashboard's window from md up → md:max-w-demo */
-  --container-demo-phone: 24rem; /* …and its phone screen below md → max-w-demo-phone */
+  --container-menu: 26rem; /* the header menu from md up → md:w-menu */
+  --container-demo-phone: 24rem; /* the sample dashboard's phone screen below md → max-w-demo-phone */
+  --container-demo-wide: 72rem; /* a dashboard in its window: Zcom's (eCommerce, One place) and, from md up, the sample dashboard's (See one in action); the Join form's pop-up (About) matches them → max-w-demo-wide */
+  --blur-poster: 0.125rem; /* …the picture there, just out of focus under its play button → backdrop-blur-poster */
+  --blur-glow: 1.25rem; /* words glowing out of focus behind Home's client grid → blur-glow */
   /* Why brands choose Zcom: the comparison table never narrower than this — on phones it scrolls sideways → min-w-compare */
   --container-compare: 40rem;
   /* How it usually runs (Websites): the week planner never narrower than this — on phones it scrolls sideways → min-w-timeline */
   --container-timeline: 56rem;
+  --container-contact: 36rem; /* the contact page's centred question, form and calendar → max-w-contact */
 
   /* The phone in How a month runs: an iPhone's screen (393 × 852 points) → aspect-phone, its
      corners → rounded-phone-screen, and the bezel's round it → rounded-phone */
@@ -149,7 +230,6 @@
   /* Motion */
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1); /* → ease-out-expo */
   --ease-liquid: cubic-bezier(0.34, 1.56, 0.64, 1); /* overshoots, then settles — glass sliding → ease-liquid */
-  --ease-pixel: steps(4, end); /* in four jumps, as pixels move — the button's arrow → ease-pixel */
 }
 
 @media (width >= 48rem) {
@@ -161,14 +241,24 @@
     --spacing-grid: 1.25rem;
     --spacing-logo: 3.5rem;
     --spacing-step: 33svh;
-    --spacing-hero-story: 620svh;
-    --spacing-walk: 1000svh;
-    --spacing-foundation: 88svh;
+    --spacing-hero-story: 400svh;
+    --spacing-service-shape: min(40vw, 60svh);
+    --spacing-ticker: 4.0625rem;
+    --spacing-ticker-frame: 11.25rem;
+    --spacing-ticker-frame-height: 3.6rem;
+    --spacing-ticker-pad: 2.25rem;
+    --spacing-ticker-gap: 2.5rem;
+    --spacing-walk: 1100svh;
     --spacing-work-card: 21rem;
     --spacing-work-info: 5rem;
     --spacing-work-tile: 12.35rem;
     --spacing-work-gap: 7.25rem;
+    --spacing-deck-pad: 4cqw;
+    --spacing-deck-gap: 2cqw;
+    --spacing-deck-row: 1.5cqw;
+    --spacing-deck-thumb: 7.5cqw;
     --spacing-button-pixel: calc(2.5rem / 3);
+    --spacing-button-pixel-sm: calc(2rem / 3);
   }
 }
 
@@ -317,6 +407,43 @@
   }
 
   /*
+   * The loading screen's letters (components/layout/Loader.jsx): each one flickers like a failing
+   * tube, out of step with the others — stagger them with an inline animation-delay
+   */
+  --animate-loader-flicker: loader-flicker 1.6s steps(1, end) infinite;
+
+  @keyframes loader-flicker {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    8% {
+      opacity: 0.15;
+    }
+    12% {
+      opacity: 1;
+    }
+    18% {
+      opacity: 0.4;
+    }
+    22% {
+      opacity: 1;
+    }
+    55% {
+      opacity: 0.1;
+    }
+    60% {
+      opacity: 0.8;
+    }
+    63% {
+      opacity: 0.2;
+    }
+    68% {
+      opacity: 1;
+    }
+  }
+
+  /*
    * The sample dashboard (SoftwareAndToolsInAction): what a screen shows rises in as it opens —
    * stagger the pieces with an inline animation-delay; its dialog pops, its backdrop fades, the
    * bars that show it's listening rise and fall. Transforms, so they never fight translate-* / scale-*.
@@ -366,17 +493,280 @@
   }
 
   /*
-   * What we do on Home, playing on its own: the service in view's bar fills over its 5 seconds —
-   * the timer: full, it brings the next (HomeWhatWeDo pauses it with animation-play-state)
+   * What we do's arrows (the IGLOO clone's Arrows): coming on, the line blinks on and off three
+   * times and holds; going off, the same the other way
    */
-  --animate-fill-bar: fill-bar 5s linear both;
+  --animate-blink-in: blink-in 0.2s step-end both;
+  --animate-blink-out: blink-out 0.1s step-end both;
 
-  @keyframes fill-bar {
-    from {
-      scale: 0 1;
+  @keyframes blink-in {
+    0% {
+      opacity: 0;
     }
-    to {
-      scale: 1 1;
+    16.667% {
+      opacity: 1;
+    }
+    33.333% {
+      opacity: 0;
+    }
+    50% {
+      opacity: 1;
+    }
+    66.667% {
+      opacity: 0;
+    }
+    83.333%,
+    100% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes blink-out {
+    0% {
+      opacity: 1;
+    }
+    16.667% {
+      opacity: 0;
+    }
+    33.333% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0;
+    }
+    66.667% {
+      opacity: 1;
+    }
+    83.333%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  /*
+   * The frame round What we do's current name coming on (the clone's VisitButton): over 0.3 s it
+   * jumps sideways three times, flickering, then holds still
+   */
+  --animate-glitch-in: glitch-in 0.3s step-end both;
+
+  @keyframes glitch-in {
+    0% {
+      opacity: 0.85;
+      translate: 0.25rem 0;
+    }
+    11% {
+      opacity: 1;
+    }
+    22% {
+      opacity: 0.72;
+    }
+    33.333% {
+      opacity: 0.9;
+      translate: -0.2rem 0;
+    }
+    44% {
+      opacity: 1;
+    }
+    55% {
+      opacity: 0.75;
+    }
+    66.667% {
+      opacity: 0.95;
+      translate: 0.1rem 0;
+    }
+    80% {
+      opacity: 0.8;
+    }
+    90% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
+  /*
+   * The same 3 problems' pictures (EcommerceProblemsArt), each alive while it's the shown one: the
+   * store, the assistant and its bubble float (`bob`); the boxes dim in turn; the sparkles twinkle;
+   * the lights breathe; the card taps the terminal as its signal goes out, arc after arc; the
+   * bubble's caret blinks. `translate`, `scale` and `opacity` only — nothing is laid out or painted
+   * again — and none of them fights the transforms the scene's script sets on the layers round them.
+   */
+  --animate-bob: bob 5s ease-in-out infinite;
+  --animate-dim: dim 4.8s ease-in-out infinite;
+  --animate-twinkle: twinkle 2.6s ease-in-out infinite;
+  --animate-breathe: breathe 4s ease-in-out infinite;
+  --animate-tap: tap 2.6s ease-in-out infinite;
+  --animate-signal: signal 2.6s ease-out infinite;
+  --animate-caret: caret 1.1s steps(1, end) infinite;
+
+  @keyframes bob {
+    50% {
+      translate: 0 -2.5%;
+    }
+  }
+
+  @keyframes dim {
+    50% {
+      opacity: 0.7;
+    }
+  }
+
+  @keyframes twinkle {
+    50% {
+      scale: 0.35;
+      opacity: 0.25;
+    }
+  }
+
+  @keyframes breathe {
+    50% {
+      opacity: 0.55;
+    }
+  }
+
+  @keyframes tap {
+    0%,
+    45%,
+    100% {
+      translate: 0 0;
+    }
+    18% {
+      translate: 10% 5%;
+    }
+  }
+
+  /* Out of sight till the card's there (18% of `tap`), then lit and fading */
+  @keyframes signal {
+    0%,
+    14%,
+    60%,
+    100% {
+      opacity: 0;
+    }
+    24% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes caret {
+    0% {
+      opacity: 0;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  /*
+   * Meet Zcom's cards that play on their own (EcommerceMeetZcom, a card's art with `loop`), over
+   * and over: each cut-out goes its own way (--move-x, --move-y, --turn, set on it), waits there
+   * and comes back (only --apart of the way, where that's set: on phones, whose cards show less of
+   * the picture) — the puzzle's pieces fly apart, each to its own corner of the card, and fit
+   * together again; the zero lifts off its bill and sets down — while the plan's tags light up one
+   * after another (`lit`: a lit copy of each fading in over it, each a beat after the last) and go
+   * out again. `translate`, `rotate` and `opacity` only — nothing is laid out or painted again.
+   */
+  --animate-apart: apart 6s infinite;
+  --animate-lit: lit 6s ease-in-out infinite;
+  /* …and the store's dots bounce while it writes an answer in the live chat, each a beat after the last */
+  --animate-typing: typing 1s ease-in-out infinite;
+
+  @keyframes typing {
+    0%,
+    60%,
+    100% {
+      translate: 0 0;
+      opacity: 0.45;
+    }
+    30% {
+      translate: 0 -60%;
+      opacity: 1;
+    }
+  }
+
+  @keyframes lit {
+    0%,
+    12% {
+      opacity: 0;
+    }
+    18%,
+    58% {
+      opacity: 1;
+    }
+    66%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes apart {
+    0%,
+    8% {
+      translate: 0 0;
+      rotate: 0deg;
+      animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+    }
+    40%,
+    56% {
+      translate: calc(var(--move-x, 0%) * var(--apart, 1)) calc(var(--move-y, 0%) * var(--apart, 1));
+      rotate: calc(var(--turn, 0deg) * var(--apart, 1));
+      animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+    }
+    90%,
+    100% {
+      translate: 0 0;
+      rotate: 0deg;
+    }
+  }
+
+  /*
+   * …and the coins of its Essentials card (an art with `ring`), over and over: each flies in fast
+   * from outside the card (--move-x, --move-y, set on it; a beat after the last — an inline
+   * animation-delay on `orbit-fly` alone), the ring they make goes once round (`orbit`), each coin
+   * turning back in step to stay upright (`orbit-upright`), and they fly out the way they came.
+   */
+  --animate-orbit: orbit 7s infinite;
+  --animate-orbit-part: orbit-fly 7s infinite backwards, orbit-upright 7s infinite;
+
+  @keyframes orbit {
+    0%,
+    17% {
+      rotate: 0deg;
+      animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+    }
+    78%,
+    100% {
+      rotate: 360deg;
+    }
+  }
+
+  @keyframes orbit-upright {
+    0%,
+    17% {
+      rotate: 0deg;
+      animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+    }
+    78%,
+    100% {
+      rotate: -360deg;
+    }
+  }
+
+  @keyframes orbit-fly {
+    0% {
+      translate: var(--move-x, 0%) var(--move-y, 0%);
+      animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    9%,
+    80% {
+      translate: 0 0;
+      animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
+    }
+    88%,
+    100% {
+      translate: var(--move-x, 0%) var(--move-y, 0%);
     }
   }
 
@@ -441,7 +831,7 @@
  * animation is ready, so nothing flashes before it starts — and show anyway after 3s.
  */
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  :is([data-heading-effect], [data-img-effect], [data-reveal], [data-stage-intro]):not([data-animated]) {
+  :is([data-heading-effect], [data-img-effect], [data-reveal]):not([data-animated]) {
     visibility: hidden;
     animation: reveal-fallback 0s 3s forwards;
   }

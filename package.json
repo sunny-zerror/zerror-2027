@@ -14,7 +14,6 @@
     "check": "eslint && prettier --check ."
   },
   "dependencies": {
-    "@calcom/embed-react": "^1.5.3",
     "@gsap/react": "^2.1.2",
     "@remixicon/react": "^4.9.0",
     "gsap": "^3.15.1",

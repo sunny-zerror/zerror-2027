@@ -1,58 +1,45 @@
 /*
- * The Home hero and Why Zerror (one pinned scroll, docs/home-r83-storyboard.md and the Why Zerror
- * slider, figma_frames/new): the hero's lines, the story's three statements (Business Deck p1–2)
- * each with its accent word and the part of the story it shows in (src/lib/hero-story.js), the key
- * points each half's bricks state while the halves hang apart, and what each half of the sphere
- * stands for (its hover card).
+ * The Home hero and Why Zerror (one pinned scroll; the user's storyboard, 2026-12-11): the hero's
+ * lines; a caption at the bottom centre as the gate comes apart, the next once its bricks have formed
+ * two halves, the third once they have locked into one sphere; each half's key points, shown
+ * beside it while the pointer is on it; the statement after the hero, in its own short section
+ * (Business Deck p2, HomeStatement) with its accent word; and what each half of the sphere stands
+ * for (its hover card).
  */
 
 /** The hero: its heading (the page's h1) and the line beside it */
 export const hero = {
-  kicker: ["Design and tech partner.", "Mumbai, since 2022."],
-  statement: ["Your next version", "starts here."],
+  kicker: ["Based in Bombay,", " since 2022."],
+  statement: ["Multidisciplinary", "Design Studio."],
 };
 
 export const whyZerror = {
   label: "Why Zerror",
-  steps: [
-    {
-      from: 0.4,
-      to: 0.55,
-      lines: ["Great ideas get lost", "between design and development."],
-      accent: "development.",
-    },
-    {
-      from: 0.55,
-      to: 0.8,
-      lines: ["Few can do both.", "Fewer still do it fast."],
-      accent: "fast.",
-    },
-    {
-      from: 0.8,
-      to: 1.01,
-      lines: ["We built Zerror", "to erase that gap."],
-      accent: "gap.",
-    },
-  ],
+  // Its own short section after the hero (HomeStatement; the user, 2026-12-14), on its own (2026-12-10: no line under it)
+  statement: {
+    lines: ["We built Zerror", "to erase that gap."],
+    accent: "gap.",
+  },
 };
 
 /**
- * What goes into each half, point by point: as the gate's two halves hang apart, a brick of each
- * half lights up and states one (brick-world marks a brick for each), two or three at a time —
- * `step` is when each comes up (the steps share that stretch of scroll evenly)
+ * At the bottom centre, one after another in the same place, each scrambling into the next (the
+ * Business Deck's lines; the user, 2026-12-14): the first as the gate comes apart, the second once
+ * its bricks have formed the two halves, the third once the halves have locked into one sphere
  */
-export const keyPoints = [
-  { half: "design", label: "Wireframing", step: 0 },
-  { half: "design", label: "Colour palette", step: 0 },
-  { half: "development", label: "Front-end build", step: 0 },
-  { half: "design", label: "Typography", step: 1 },
-  { half: "development", label: "Back-end & CMS", step: 1 },
-  { half: "design", label: "Design system", step: 2 },
-  { half: "development", label: "Performance & SEO", step: 2 },
-  { half: "development", label: "Testing & launch", step: 2 },
+export const captions = [
+  ["Great ideas often get lost", "between design and development."],
+  ["Few can do both,", "fewer still do it fast."],
+  ["When design and tech move as one,", "ideas don't just survive, they shine."],
 ];
 
-/** The sphere's halves: its white bricks are design, its dark grey ones development */
+/** Each half's key points, beside it while the pointer is on it as the halves hang apart */
+export const keyPoints = {
+  design: { label: "Design", points: ["Wireframing", "Colour palette", "Typography"] },
+  development: { label: "Development", points: ["UI layout", "Animation", "Performance"] },
+};
+
+/** The sphere's halves: its white bricks are design, its faded blue ones development */
 export const sphereHalves = {
   design: {
     label: "Design",

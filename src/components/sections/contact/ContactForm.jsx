@@ -9,6 +9,7 @@ import { budgets, sources } from "@/data/contactBrief";
 import { projectKinds } from "@/data/projectKinds";
 import { cn } from "@/utils/cn";
 import { isEmail } from "@/utils/validate";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 const FIELD =
   "w-full border-b border-paper/25 bg-transparent py-2 text-body text-paper outline-none transition-colors duration-300 placeholder:text-paper/30 focus:border-paper aria-invalid:border-glint";
@@ -56,12 +57,12 @@ function Field({ name, label, error, textarea = false, ...props }) {
 }
 
 /**
- * The contact page's brief, three steps (zerrorstudios.com/contact): who you are; what you need
+ * The contact page's "Start a project" (ContactPaths), three steps: who you are; what you need
  * and a little about it; a rough budget and how you found us. Each step's checked before the next;
  * the last sends it to src/app/api/contact/route.js, which emails it. Then a note saying what
  * happens next, and the way to the work.
  */
-export default function ContactForm() {
+export default function ContactForm({ lead }) {
   const formRef = useRef(null);
   const [step, setStep] = useState(1);
   const [values, setValues] = useState({ name: "", brand: "", email: "", phone: "", about: "" });
@@ -142,8 +143,10 @@ export default function ContactForm() {
 
   if (status === "sent") {
     return (
-      <div role="status" className="flex flex-col items-start gap-4">
-        <h2 className="h5">Thank you. It’s with us.</h2>
+      <div role="status" className="flex flex-col items-center gap-4 text-center">
+        <h2 className="h5">
+          <ScrambleReveal lines={["Thank you. It’s with us."]} />
+        </h2>
         <p className="max-w-md text-body text-paper/75">
           We read every message ourselves and will be in touch soon. Until then, have a look at our work.
         </p>
@@ -155,20 +158,23 @@ export default function ContactForm() {
   }
 
   return (
-    <form ref={formRef} onSubmit={send} noValidate className="flex min-h-full flex-col">
-      {/* Where you are: the step, and three bars */}
-      <div className="flex items-center gap-3">
-        <p className="text-label text-paper/60" aria-live="polite">
-          Step {step} of {STEPS}
-        </p>
-        <span aria-hidden="true" className="flex gap-1">
-          {Array.from({ length: STEPS }, (_, index) => (
-            <span
-              key={index}
-              className={cn("h-0.5 w-6 transition-colors duration-300", index < step ? "bg-brand" : "bg-paper/25")}
-            />
-          ))}
-        </span>
+    <form ref={formRef} onSubmit={send} noValidate className="flex grow flex-col">
+      {/* Back to the question (ContactPaths), then where you are: the step, and three bars */}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        {lead}
+        <div className="flex items-center gap-3">
+          <p className="text-label text-paper/60" aria-live="polite">
+            Step {step} of {STEPS}
+          </p>
+          <span aria-hidden="true" className="flex gap-1">
+            {Array.from({ length: STEPS }, (_, index) => (
+              <span
+                key={index}
+                className={cn("h-0.5 w-6 transition-colors duration-300", index < step ? "bg-brand" : "bg-paper/25")}
+              />
+            ))}
+          </span>
+        </div>
       </div>
 
       <div className="mt-6 flex flex-col gap-6">
@@ -308,7 +314,7 @@ export default function ContactForm() {
         )}
         {step > 1 && (
           <button type="button" onClick={back} className="text-cta text-paper/70 transition-colors hover:text-paper">
-            Back
+            Previous
           </button>
         )}
         <Button type="submit" disabled={status === "sending"}>

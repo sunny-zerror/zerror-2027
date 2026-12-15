@@ -2,48 +2,63 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import HeroKeyPoints from "@/components/sections/home/hero/HeroKeyPoints";
+import HeroIdeas from "@/components/sections/home/hero/HeroIdeas";
 import Eyebrow from "@/components/ui/Eyebrow";
+import ScrambleText from "@/components/ui/ScrambleText";
 import { siteConfig } from "@/config/site";
-import { hero, keyPoints, sphereHalves, whyZerror } from "@/data/heroStory";
+import { captions, hero, sphereHalves, whyZerror } from "@/data/heroStory";
 import usePrefersReducedMotion from "@/hooks/usePrefersReducedMotion";
-import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { storyAt } from "@/lib/hero-story";
+import { siteSound } from "@/lib/audio/site-sound";
+import { ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { BEATS, storyAt } from "@/lib/hero-story";
+import { createScramble } from "@/lib/text-scramble";
 import { liftCurtain, lowerCurtain } from "@/lib/webgl/cover";
 import { releaseChrome } from "@/utils/chrome";
 import { cn } from "@/utils/cn";
 
-/** Where the story is (its progress, src/lib/hero-story.js): the hero's lines leave with the first scroll; the sphere is whole from `sphere` */
-const MARKS = { heroOut: 0.035, why: 0.38, sphere: 0.82 };
+/**
+ * Where the story is (its progress, src/lib/hero-story.js BEATS): the hero's lines leave with the
+ * first scroll, as the view pulls back and the land goes; each caption comes at its mark
+ * (`captions`) — the first as the gate comes apart, the second once its bricks have formed the
+ * halves, the third once the halves have locked into one sphere — and the last goes as the sphere
+ * starts to turn; the halves hang split apart, their key points under the pointer, over `apart`
+ * (STORY.apart, as the camera reaches them, to STORY.close's start); the sphere is whole from
+ * `sphere`
+ */
+const MARKS = {
+  heroOut: 0.035,
+  captions: [BEATS.wide, BEATS.apart, BEATS.one, BEATS.spin],
+  why: 0.38,
+  apart: [BEATS.apart, BEATS.close[0]],
+  sphere: BEATS.one,
+};
 
 /** The pointer's card trails it (docs: lerp 0.15 a frame), this far below and right of it (px) */
 const CARD = { follow: 0.15, offset: 24 };
 
 /**
- * The heading: the site's heading effect (GlobalAnimations' data-heading-effect) — its lines rise
- * out of their masks, `in` — once the world's intro reaches its words (as the IGLOO clone's brings
- * in its words, 4.5 s in, the camera coming down); as the story starts they sink back, `out`, and
- * rise again at the top
+ * The hero's words — the heading and its line — come in as igloo.inc's manifesto does
+ * (text-scramble.js): once the world's intro reaches them (as the IGLOO clone's brings in its words,
+ * 4.5 s in, the camera coming down), each scrambles in at the clone's manifesto timings (× `scale`,
+ * its title's and text's 1.75), the line `kicker` s after the heading, the clone's manifesto cue as
+ * the heading starts; as the story starts they scramble out with its short blip (its scroll hint's
+ * hide) and come again at the top. Never a fade, never a rise (the user, 2026-12-14)
  */
-const HEADING = {
-  in: { duration: 1.2, stagger: 0.1, ease: "expo.out" },
-  out: { duration: 0.6, stagger: 0.05, ease: "expo.in" },
-};
+const WORDS = { scale: 1.75, kicker: 0.2 };
+
+/**
+ * The captions at the bottom centre, in one place: a new one scrambles in — fast, the clone's
+ * timings × `scale` — `after` s behind the one it replaces scrambling out (× `outScale`), so the
+ * words change into the next; the clone's manifesto cue with each (the user, 2026-12-14: no rise,
+ * no fade — only the scramble)
+ */
+const CAPTIONS = { scale: 0.8, outScale: 0.6, after: 0.12 };
 
 /**
  * The site's chrome waits for the hero (src/utils/chrome.js): the sound toggle, then the header,
- * come in `after` s after the heading starts rising — once it's mostly up
+ * come in `after` s after the heading starts coming in — once it's mostly in
  */
 const CHROME = { after: 0.6 };
-
-/**
- * A statement changing (Why Zerror slider): the one showing leaves — fades and drops `out.y` px over
- * `out.duration` s — before the next rises in, `in.y` px over `in.duration` s, ease-out
- */
-const STATEMENT = {
-  out: { y: 12, duration: 0.3, ease: "power1.in" },
-  in: { y: 24, duration: 0.6, ease: "power2.out" },
-};
 
 /** A half's card: its corner marks, just outside it */
 const CORNERS = [
@@ -53,35 +68,23 @@ const CORNERS = [
   "-right-2 -bottom-2 border-r-2 border-b-2",
 ];
 
-const phaseAt = (progress) => ({
-  hero: progress < MARKS.heroOut,
-  why: progress >= MARKS.why,
-  step: whyZerror.steps.findIndex((step) => progress >= step.from && progress < step.to),
-  sphere: progress >= MARKS.sphere,
-});
+/**
+ * The story's phase for the scroll's progress (hero-story.js): which caption shows — −1 before the
+ * first, past the last once they've gone
+ */
+const phaseAt = (scroll) => {
+  const { story: progress } = storyAt(scroll);
+  const caption = MARKS.captions.findLastIndex((mark) => progress >= mark);
+  return {
+    hero: progress < MARKS.heroOut,
+    caption,
+    why: progress >= MARKS.why,
+    apart: progress >= MARKS.apart[0] && progress < MARKS.apart[1],
+    sphere: progress >= MARKS.sphere,
+  };
+};
 
-const samePhase = (a, b) => a.hero === b.hero && a.why === b.why && a.step === b.step && a.sphere === b.sphere;
-
-/** A statement's lines, its accent word — the last time it appears — in the accent italics */
-function Statement({ lines, accent }) {
-  const accentLine = lines.findLastIndex((line) => line.includes(accent));
-  return lines.map((line, index) => {
-    const at = index === accentLine ? line.lastIndexOf(accent) : -1;
-    return (
-      <span key={line} className="block">
-        {at < 0 ? (
-          line
-        ) : (
-          <>
-            {line.slice(0, at)}
-            <em className="accent-font">{accent}</em>
-            {line.slice(at + accent.length)}
-          </>
-        )}
-      </span>
-    );
-  });
-}
+const samePhase = (a, b) => Object.keys(a).every((key) => a[key] === b[key]);
 
 /** One half's card: its label, then what that half of the sphere stands for */
 function HalfCard({ half }) {
@@ -96,7 +99,7 @@ function HalfCard({ half }) {
         {content.label}
       </p>
       <p className="mt-4 text-body-lg">
-        {content.title} <span className="text-paper/70">{content.line}</span>
+        {content.title} {content.line}
       </p>
     </div>
   );
@@ -106,14 +109,18 @@ function HalfCard({ half }) {
  * The Home hero and Why Zerror, one pinned scroll (docs/home-r83-storyboard.md, the Why Zerror
  * slider): the brick world (src/lib/webgl/brick-world.js) fills the stage — black until it's in,
  * then its intro; the site's chrome (the sound toggle, the header) waits for the hero's words. Over
- * it, level with each other, the hero's heading on the left — rising in as the intro reaches it —
- * and its line on the right; once the gate has fallen, the story's three statements take turns at
- * the bottom centre. While its two halves hang apart, the story holds (src/lib/hero-story.js) and
- * their key points come up, two or three at a time, each beside the brick that states it, its line
- * run out to its half's side — decoding in, with a blip (the world says which show and where).
- * Once the sphere is whole it
- * can be dragged round, and each half shows its card: under the pointer, or beside the sphere for
- * keyboard focus or a tap. Without WebGL the hero's render stands in.
+ * it, level with each other, the hero's heading on the left — scrambling in as the intro reaches it —
+ * and its line on the right. As the story starts (the user, 2026-12-14) they scramble out while the
+ * view pulls back and the land goes; then a caption scrambles in at the bottom centre as the gate
+ * comes apart, the next in its place once its bricks have formed two halves — while they hang apart
+ * the pointer on a half shows that half's key points beside it (HeroIdeas; the world says where the
+ * halves are and which the pointer's on) — and the third once their bricks have wound one by one
+ * into one sphere, held still; it goes as the sphere starts to turn. The scroll moves it all evenly,
+ * never held (src/lib/hero-story.js). The whole sphere can be dragged round, and each half shows its card: under the pointer, or
+ * beside the sphere for keyboard focus or a tap. Without WebGL the hero's render stands in.
+ *
+ * Then the stage scrolls off as the page does, and the statement (HomeStatement) and What we do
+ * follow straight on — no transition (the user, 2026-12-14: "all the sections with normal scroll").
  */
 export default function HeroStage() {
   const sectionRef = useRef(null);
@@ -123,11 +130,12 @@ export default function HeroStage() {
   const progressRef = useRef(0);
   const pointerRef = useRef({ x: 0, y: 0 });
   const cardRef = useRef(null);
-  const statementRefs = useRef([]);
-  const shownRef = useRef(-1);
-  const headingRefs = useRef([]);
-  const headingRef = useRef({ shown: false });
-  const keyPointsRef = useRef(null);
+  const captionRefs = useRef([]);
+  const captionsRef = useRef({ shown: -1, scrambles: null });
+  const headingRef = useRef(null);
+  const kickerRef = useRef(null);
+  const wordsRef = useRef({ shown: false, scrambles: null });
+  const ideasRef = useRef(null);
   const calm = usePrefersReducedMotion();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -135,6 +143,8 @@ export default function HeroStage() {
   const [phase, setPhase] = useState(() => phaseAt(0));
   const [hovered, setHovered] = useState(null);
   const [chosen, setChosen] = useState(null);
+  // The stage has begun to leave for What we do: the sphere's halves rest
+  const [leaving, setLeaving] = useState(false);
   // The intro has reached the hero's words (or there's no world, and the render stands in): they can come
   const lit = introduced || failed;
 
@@ -149,17 +159,18 @@ export default function HeroStage() {
         if (cancelled) return;
         world = createBrickWorld(hostRef.current, {
           surface: sectionRef.current,
-          points: keyPoints,
           onReady: () => setReady(true),
           onIntro: () => setIntroduced(true),
           onHover: setHovered,
-          onPoints: (points) => keyPointsRef.current?.place(points),
+          onApart: (layout) => ideasRef.current?.place(layout),
         });
         worldRef.current = world;
         if (!world) {
           setFailed(true);
           liftCurtain(0);
-        } else world.setProgress(progressRef.current);
+        } else {
+          world.setProgress(progressRef.current);
+        }
       })
       .catch((error) => {
         console.warn("The hero's world could not load:", error);
@@ -179,7 +190,7 @@ export default function HeroStage() {
       const update = (progress) => {
         progressRef.current = progress;
         worldRef.current?.setProgress(progress);
-        const next = phaseAt(storyAt(progress).story);
+        const next = phaseAt(progress);
         setPhase((current) => (samePhase(current, next) ? current : next));
       };
       ScrollTrigger.create({
@@ -193,64 +204,79 @@ export default function HeroStage() {
     { scope: sectionRef },
   );
 
-  // The statement for the story's step: the last one leaves, then this one rises in. Reverted (on
-  // unmount, or React's trial remount), nothing shows, so the next run brings the step's in again
+  // The stage leaving, as its foot goes up the screen: the sphere's halves rest
   useGSAP(
     () => {
-      const from = shownRef.current;
-      const to = phase.step;
-      if (from === to) return undefined;
-      shownRef.current = to;
-      const statements = statementRefs.current;
+      const leave = ({ progress }) => setLeaving(progress > 0);
+      ScrollTrigger.create({
+        trigger: sectionRef.current,
+        start: "bottom bottom",
+        end: "bottom top",
+        onUpdate: leave,
+        onRefresh: leave,
+      });
+    },
+    { scope: sectionRef },
+  );
+
+  // The captions: as the story reaches each, the one showing scrambles out and it scrambles in, in
+  // the same place; the last scrambles out as the sphere starts to turn. Reverted (on unmount, or
+  // React's trial remount), they're hidden, so the next run brings the right one in
+  useGSAP(
+    () => {
+      const state = captionsRef.current;
+      const next = phase.caption >= 0 && phase.caption < captions.length ? phase.caption : -1;
+      if (next === state.shown) return undefined;
+      const replacing = state.shown >= 0;
+      state.shown = next;
+      state.scrambles ??= captionRefs.current.map((caption) => createScramble(caption));
       const forget = () => {
-        shownRef.current = -1;
+        state.shown = -1;
+        state.scrambles.forEach((scramble) => scramble.set(false));
       };
       if (calm) {
-        gsap.set(statements, { opacity: (index) => (index === to ? 1 : 0), y: 0, overwrite: true });
+        state.scrambles.forEach((scramble, index) => scramble.set(index === next));
         return forget;
       }
-      const leaving = statements[from];
-      const coming = statements[to];
-      if (leaving) gsap.to(leaving, { opacity: 0, ...STATEMENT.out, overwrite: true });
-      if (coming) {
-        gsap.fromTo(
-          coming,
-          { opacity: 0, y: STATEMENT.in.y },
-          {
-            opacity: 1,
-            y: 0,
-            duration: STATEMENT.in.duration,
-            ease: STATEMENT.in.ease,
-            delay: leaving ? STATEMENT.out.duration : 0,
-            overwrite: true,
-          },
-        );
+      state.scrambles.forEach((scramble, index) => {
+        if (index !== next && scramble.shown) scramble.hide({ scale: CAPTIONS.outScale });
+      });
+      if (next >= 0) {
+        state.scrambles[next].show({
+          delay: replacing ? CAPTIONS.after : 0,
+          scale: CAPTIONS.scale,
+          onStart: () => siteSound.play("manifesto"),
+        });
+      } else if (replacing) {
+        siteSound.play("point");
       }
       return forget;
     },
-    { scope: stageRef, dependencies: [phase.step, calm] },
+    { scope: stageRef, dependencies: [phase.caption, calm] },
   );
 
-  // The heading: its lines rise in once the intro reaches them, sink back as the story starts and
-  // rise again at the top. Reverted, it's hidden again, so the next run brings it in
+  // The hero's words: they scramble in once the intro reaches them, scramble out as the story starts
+  // and come again at the top. Reverted, they're hidden again, so the next run brings them in
   useGSAP(
     () => {
       const show = lit && phase.hero;
-      const state = headingRef.current;
+      const state = wordsRef.current;
       if (show === state.shown) return undefined;
       state.shown = show;
-      const lines = headingRefs.current;
+      state.scrambles ??= [createScramble(headingRef.current), createScramble(kickerRef.current)];
+      const [heading, kicker] = state.scrambles;
       const forget = () => {
         state.shown = false;
+        state.scrambles.forEach((scramble) => scramble.set(false));
       };
       if (calm) {
-        gsap.set(lines, { y: 0, yPercent: show ? 0 : 110, overwrite: true });
-        return forget;
-      }
-      if (show) {
-        gsap.fromTo(lines, { y: 0, yPercent: 110 }, { y: 0, yPercent: 0, ...HEADING.in, overwrite: true });
+        state.scrambles.forEach((scramble) => scramble.set(show));
+      } else if (show) {
+        heading.show({ scale: WORDS.scale, onStart: () => siteSound.play("manifesto") });
+        kicker.show({ delay: WORDS.kicker, scale: WORDS.scale });
       } else {
-        gsap.to(lines, { y: 0, yPercent: 110, ...HEADING.out, overwrite: true });
+        if (heading.shown) siteSound.play("point");
+        state.scrambles.forEach((scramble) => scramble.hide());
       }
       return forget;
     },
@@ -270,7 +296,7 @@ export default function HeroStage() {
   }, [chosen, phase.sphere]);
 
   // The pointer's card trails the pointer
-  const pointerHalf = phase.sphere && !chosen ? hovered : null;
+  const pointerHalf = phase.sphere && !chosen && !leaving ? hovered : null;
   useEffect(() => {
     if (!pointerHalf) return;
     const card = cardRef.current;
@@ -291,7 +317,7 @@ export default function HeroStage() {
     pointerRef.current = { x: event.clientX - box.left, y: event.clientY - box.top };
   };
 
-  const chosenHalf = phase.sphere ? chosen : null;
+  const chosenHalf = phase.sphere && !leaving ? chosen : null;
 
   return (
     <section
@@ -300,12 +326,15 @@ export default function HeroStage() {
       onPointerMove={trackPointer}
       data-holds-chrome
       data-dark-page
+      // Past its foot the page's sky climbs up into the stars (src/lib/page-sky.js: HomeClosing)
+      data-sky-climb
       className="group/hero relative h-hero-story text-paper data-dragging:cursor-grabbing"
     >
       <div ref={stageRef} className="sticky top-0 h-svh overflow-hidden">
-        {/* The world, or the hero's render where WebGL can't run. No background of its own: once the
-            planet falls away, the world is see-through and the page's backdrop (What we do's
-            engine, fixed behind Home) is the night the sphere sits in */}
+        {/* The world, or the hero's render where WebGL can't run. No background of its own: the
+            world is see-through wherever its land and gate aren't, and the page's one sky (What we
+            do's engine, fixed behind Home: src/lib/page-sky.js) shows there — over the planet, and
+            all round the sphere once the planet has gone */}
         <div ref={hostRef} aria-hidden="true" className="absolute inset-0" />
         {failed && (
           <Image
@@ -318,73 +347,80 @@ export default function HeroStage() {
           />
         )}
 
-        {/* The story's label, top left, once the gate has fallen */}
-        <Eyebrow
-          as="h2"
-          className={cn(
-            "pointer-events-none absolute top-page left-gutter transition-opacity duration-700 md:top-12",
-            phase.why ? "opacity-100" : "opacity-0",
-          )}
-        >
-          {whyZerror.label}
-        </Eyebrow>
-
-        {/* The hero's words, level with each other: its heading on the left, rising in, and its line
-            on the right — on phones one under the other, under the header */}
-        <div className="pointer-events-none absolute inset-x-0 top-page flex flex-col gap-4 px-gutter md:top-1/2 md:-translate-y-1/2 md:flex-row md:items-center md:justify-between md:gap-12">
-          <h1 id="hero-title" className="h3 md:max-w-md">
-            <span className="sr-only">{siteConfig.name}: </span>
-            {hero.statement.map((line, index) => (
-              // Each line in its mask (a little bleed below, so descenders aren't cropped), hidden
-              // under it until it rises
-              <span key={line} className="mb-[-0.1em] block overflow-hidden pb-[0.1em]">
-                <span
-                  ref={(element) => {
-                    headingRefs.current[index] = element;
-                  }}
-                  style={{ transform: "translateY(110%)" }}
-                  className="block"
-                >
-                  {line}
-                </span>
-              </span>
-            ))}
-          </h1>
-          <p
+        {/* The stage's words */}
+        <div className="pointer-events-none absolute inset-0">
+          {/* The story's label, top left, once the gate has fallen */}
+          <Eyebrow
+            as="h2"
             className={cn(
-              "text-body transition-opacity duration-700 md:text-right",
-              lit && phase.hero ? "opacity-100 delay-1000" : "opacity-0",
+              "pointer-events-none absolute top-page left-gutter transition-opacity duration-700 md:top-12",
+              phase.why ? "opacity-100" : "opacity-0",
             )}
           >
-            {hero.kicker[0]}
-            <br />
-            {hero.kicker[1]}
-          </p>
-        </div>
+            {whyZerror.label}
+          </Eyebrow>
 
-        {/* Bottom centre: the story's three statements, one at a time (the statement effect above) */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-12 grid px-gutter text-center md:bottom-16">
-          {whyZerror.steps.map((step, index) => (
-            <p
-              key={step.accent}
-              ref={(element) => {
-                statementRefs.current[index] = element;
-              }}
-              className="col-start-1 row-start-1 self-end text-statement opacity-0"
-            >
-              <Statement lines={step.lines} accent={step.accent} />
+          {/* The hero's words, level with each other: its heading on the left and its line, scrambling in,
+              on the right — on phones one under the other, under the header */}
+          <div className="pointer-events-none absolute inset-x-0 top-page flex flex-col gap-4 px-gutter md:top-1/2 md:-translate-y-1/2 md:flex-row md:items-center md:justify-between md:gap-12">
+            <h1 ref={headingRef} id="hero-title" className="h3 md:max-w-md">
+              <span className="sr-only">{siteConfig.name}: </span>
+              <ScrambleText lines={hero.statement} className="block" />
+            </h1>
+            <p ref={kickerRef} className="text-body md:text-right">
+              <ScrambleText lines={hero.kicker} />
             </p>
-          ))}
-        </div>
+          </div>
 
-        {/* The key points, while the halves hang apart: beside their bricks (on phones, at the top) */}
-        <HeroKeyPoints ref={keyPointsRef} />
+          {/* Bottom centre as the story goes: its captions, one a beat, all in the same place — each
+              scrambling into the next (their effect above) */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-12 grid px-gutter text-center md:bottom-5">
+            {captions.map((lines, index) => (
+              <p
+                key={lines[0]}
+                ref={(element) => {
+                  captionRefs.current[index] = element;
+                }}
+                className="text-statement [grid-area:1/1]"
+              >
+                <ScrambleText lines={lines} />
+              </p>
+            ))}
+          </div>
+
+          {/* While the halves hang apart: the key points of the half under the pointer */}
+          <HeroIdeas ref={ideasRef} half={phase.apart && !leaving ? hovered : null} />
+
+          {/* Under the pointer */}
+          <div
+            ref={cardRef}
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute top-0 left-0 transition-opacity duration-300 max-md:hidden",
+              pointerHalf ? "opacity-100 delay-150" : "opacity-0",
+            )}
+          >
+            {hovered && <HalfCard half={hovered} />}
+          </div>
+
+          {/* Beside its half — on phones at the bottom */}
+          <div
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute transition-opacity duration-300 max-md:inset-x-gutter max-md:bottom-12 md:top-sphere-top md:-translate-y-1/2",
+              chosenHalf ? "opacity-100 delay-150" : "opacity-0",
+              chosen === "development" ? "md:left-sphere-side" : "md:right-sphere-side",
+            )}
+          >
+            {chosen && <HalfCard half={chosen} />}
+          </div>
+        </div>
 
         {/* The sphere's halves, for keyboard and touch: focus or tap one to see its card. The sphere
             can be dragged round (the world takes hold of it) — on touch, sideways, so a swipe up or
             down still scrolls */}
         <div
-          inert={!phase.sphere}
+          inert={!phase.sphere || leaving}
           className="absolute top-sphere-top left-1/2 flex size-sphere -translate-1/2 touch-pan-y rounded-full"
         >
           {["design", "development"].map((half) => (
@@ -412,30 +448,6 @@ export default function HeroStage() {
               </span>
             </button>
           ))}
-        </div>
-
-        {/* Under the pointer */}
-        <div
-          ref={cardRef}
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute top-0 left-0 transition-opacity duration-300 max-md:hidden",
-            pointerHalf ? "opacity-100 delay-150" : "opacity-0",
-          )}
-        >
-          {hovered && <HalfCard half={hovered} />}
-        </div>
-
-        {/* Beside its half — on phones over the statement, at the bottom */}
-        <div
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute transition-opacity duration-300 max-md:inset-x-gutter max-md:bottom-12 md:top-sphere-top md:-translate-y-1/2",
-            chosenHalf ? "opacity-100 delay-150" : "opacity-0",
-            chosen === "development" ? "md:left-sphere-side" : "md:right-sphere-side",
-          )}
-        >
-          {chosen && <HalfCard half={chosen} />}
         </div>
 
         {/* Black over it all until the world is in (or can't be) — then the intro starts under it,

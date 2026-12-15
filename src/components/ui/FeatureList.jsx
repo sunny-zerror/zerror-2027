@@ -2,6 +2,7 @@
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 const pad = (number, length) => String(number).padStart(length, "0");
 
@@ -146,8 +147,8 @@ function FeaturePart({ side = "left", eyebrow, title, intro, features, ...props 
               {eyebrow}
             </p>
           )}
-          <h2 className="h4 secondary-font" data-heading-effect>
-            {title}
+          <h2 className="h4 secondary-font">
+            <ScrambleReveal lines={title} />
           </h2>
           {intro && <p className="max-w-sm text-body text-mist">{intro}</p>}
         </div>
