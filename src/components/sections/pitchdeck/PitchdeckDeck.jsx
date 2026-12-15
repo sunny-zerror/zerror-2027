@@ -1,113 +1,89 @@
 "use client";
 
+import { Link } from "next-view-transitions";
 import { useEffect, useRef, useState } from "react";
 import { useMenu } from "@/components/providers/MenuProvider";
-import PitchdeckDial, { DIAL } from "@/components/sections/pitchdeck/PitchdeckDial";
-import RiseText from "@/components/ui/RiseText";
+import { siteConfig } from "@/config/site";
 import { deckSlides } from "@/data/pitchDeck";
-import { gsap, ScrollTrigger, SplitText, useGSAP } from "@/lib/gsap";
+import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { cn } from "@/utils/cn";
+import { whenEntered } from "@/utils/entry";
 
 /**
- * The stack, from md up: a card under the next ones is set back a step for each over it — `scale`
- * smaller and `lift` rem higher a step, so the edges of the last two show above the card in view —
- * and darkened by `shade` a step; under `depth` of them it's gone.
+ * The stack, from md up: for every screen scrolled past it a card is `scale` smaller, lifted `lift`
+ * of its own height — so its top edge shows over the card in front — and a step darker; `depth`
+ * screens on it has gone into the page.
  */
-const STACK = { depth: 3, scale: 0.035, lift: 0.75, shade: 0.3 };
+const STACK = { depth: 3, scale: 0.1, lift: 0.08 };
 
-/** A slide's text comes in once this much of it is up (from md: of its ride over the last; phones: down the screen) and resets once it's back below */
-const ENTER = { stack: 0.45, phone: "top 78%" };
+/**
+ * The overview, at the deck's end: the cards fly from the stack to their places on the grid, each
+ * `stagger` seconds after the one before, and are lit again over the last `light` of the way.
+ */
+const FLIP = { duration: 0.9, stagger: 0.025, ease: "expo.inOut", light: 0.4 };
 
-/** The text coming in: a heading's lines out of their masks (as the site's heading effect), a block rising */
-const RISE = { yPercent: 110, duration: 1.2, stagger: 0.1, ease: "expo.out" };
-const FADE = { opacity: 0, y: 32, duration: 1.1, stagger: 0.08, ease: "expo.out", delay: 0.1 };
+/** The story, on phones: a slide comes in from `shift` px to the side; a drag past `swipe` px turns it */
+const STORY = { duration: 0.5, shift: 28, swipe: 40, ease: "expo.out" };
 
-/** Where the layout changes (md) and who wants motion: one of the first two always holds */
+/** The first card arriving, and the rail and bars after it */
+const INTRO = { duration: 1.4, rise: 8, scale: 0.94, ease: "expo.out", chrome: 0.6 };
+
+/** The pill beside the pointer: how long it takes to catch up, and to come and go */
+const PILL = { follow: 0.4, toggle: 0.3 };
+
+/** Where the layout changes (md), who wants motion, and who has a pointer to follow */
 const MEDIA = {
   stack: "(min-width: 48rem)",
-  column: "(max-width: 47.99rem)",
+  story: "(max-width: 47.99rem)",
   motion: "(prefers-reduced-motion: no-preference)",
 };
+const POINTER = "(min-width: 48rem) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)";
 
+const LAST = deckSlides.length - 1;
 const unit = gsap.utils.clamp(0, 1);
-const twoDigits = (number) => String(number).padStart(2, "0");
+const inDeck = gsap.utils.clamp(0, LAST);
+const mix = gsap.utils.interpolate;
+const nameOf = (index) => `slide ${index + 1}: ${deckSlides[index].label}`;
 
 /**
- * Sets up each slide's entrance (data-deck-rise, data-deck-fade — PitchdeckSlide.jsx) and returns
- * `show(index, on)`: play slide `index`'s, or put it back to wait for the next time it comes up.
- */
-function createEntrances(slides) {
-  const shown = slides.map(() => false);
-  const parts = slides.map(() => []);
-
-  slides.forEach((slide, index) => {
-    slide.querySelectorAll("[data-deck-rise]").forEach((heading) => {
-      const part = { tween: null };
-      parts[index].push(part);
-      // Split once the fonts are in and again whenever its lines break differently (keeping its place)
-      SplitText.create(heading, {
-        type: "lines",
-        mask: "lines",
-        autoSplit: true,
-        onSplit(self) {
-          // A little bleed so descenders (g, y, p) aren't cropped by the masks
-          self.masks.forEach((mask) => Object.assign(mask.style, { paddingBottom: "0.1em", marginBottom: "-0.1em" }));
-          heading.setAttribute("data-animated", "");
-          part.tween = gsap.from(self.lines, { ...RISE, paused: !shown[index] });
-          return part.tween;
-        },
-      });
-    });
-
-    slide.querySelectorAll("[data-deck-fade]").forEach((block) => {
-      // One after another: its children — or only what's marked data-deck-fade-item inside it
-      const items = block.querySelectorAll("[data-deck-fade-item]");
-      const targets = block.dataset.deckFade !== "stagger" ? block : items.length ? items : block.children;
-      parts[index].push({ tween: gsap.from(targets, { ...FADE, paused: true }) });
-      block.setAttribute("data-animated", "");
-    });
-  });
-
-  return (index, on) => {
-    if (shown[index] === on) return;
-    shown[index] = on;
-    parts[index].forEach(({ tween }) => (on ? tween?.restart(true) : tween?.pause(0)));
-  };
-}
-
-/**
- * The pitch deck: its slides (PitchdeckSlide, passed in as children) and what moves them.
+ * The pitch deck: its slides (PitchdeckSlide cards, passed in as children) and what moves them.
  *
- * From md up the slides are a stack of cards on one screen. Each sticks at the top while the next
- * rides up over it; here the covered cards are set back (STACK), a slide longer than its card is
- * moved up inside it as the scroll runs on through the space made for it, and the dial on the right
- * (PitchdeckDial) turns to the slide in view. All of it is worked out from the scroll position alone
- * — each slide's ride is measured from its mark, which doesn't stick — so a jump, a fling or a
- * reload halfway down lands in the right state. On phones the deck is a column of cards.
+ * From md up the slides are a stack on one screen. Each card sticks in the middle while the next
+ * rides up over it, and the covered ones shrink, lift and darken into the page (STACK) — all worked
+ * out from the scroll position alone, so a jump, a fling or a reload lands in the right state. The
+ * rail on the right has a tick for each slide: the one in view is the longest, a tick grows under
+ * the pointer, a click glides to its slide. At the very end of the scroll the stack flies apart into
+ * an overview — every slide a thumbnail on a grid (FLIP); a thumbnail dims under the pointer and
+ * opens its slide, and scrolling back up gathers the stack again. A pill follows the pointer over
+ * whatever opens something (data-deck-cursor, its label).
  *
- * Either way a slide's text comes in as it arrives; the foot's line names the slide in view; and
- * ← / → step through the deck. With reduced motion the cards simply cover one another.
+ * On phones the deck is a story: one card filling the screen, progress bars across the top; a tap
+ * on the right half (or a swipe) turns to the next slide, on the left half to the one before.
  *
- * The page is dark throughout (data-dark-page) and ends on the closing slide: the footer steps
- * aside (data-no-footer).
+ * Either way ← / → step through the deck, and a project's reel plays only while its slide is the
+ * one in view. With reduced motion the cards simply cover one another and nothing flies or plays.
+ *
+ * The page is dark throughout (data-dark-page) and ends on the deck itself: the footer steps aside
+ * (data-no-footer).
  */
 export default function PitchdeckDeck({ children }) {
   const rootRef = useRef(null);
   const activeRef = useRef(0);
+  const goRef = useRef(() => {});
+  const stepRef = useRef(() => {});
   const [active, setActive] = useState(0);
+  const [overview, setOverview] = useState(false);
   const { open: menuOpen } = useMenu();
 
   useGSAP(
     () => {
       const root = rootRef.current;
       const all = (name) => gsap.utils.toArray(`[data-deck-${name}]`, root);
-      const marks = all("marker");
       const slides = all("slide");
       const cards = all("card");
-      const contents = all("content");
       const shades = all("shade");
-      const spacers = all("spacer");
-      const wheel = root.querySelector("[data-deck-wheel]");
-      const ticks = gsap.utils.toArray("li", wheel);
+      const spots = all("spot");
+      const board = root.querySelector("[data-deck-board]");
 
       const view = (index) => {
         if (activeRef.current === index) return;
@@ -118,100 +94,179 @@ export default function PitchdeckDeck({ children }) {
       const mm = gsap.matchMedia();
       mm.add(MEDIA, (context) => {
         const { stack, motion } = context.conditions;
-        const show = motion ? createEntrances(slides) : () => {};
+        let alive = true;
 
-        // Phones: a column — a slide is in view while it crosses the middle of the screen
+        // The first card arrives once the visitor is in (the loading screen's button), the chrome after it
+        const arrive = (chrome) => {
+          if (!motion) return;
+          const intro = gsap
+            .timeline({ paused: true })
+            .from(slides[0], {
+              autoAlpha: 0,
+              yPercent: INTRO.rise,
+              scale: INTRO.scale,
+              duration: INTRO.duration,
+              ease: INTRO.ease,
+              clearProps: "transform",
+            })
+            .from(chrome, { autoAlpha: 0, duration: INTRO.chrome, clearProps: "opacity,visibility" }, "<50%");
+          whenEntered().then(() => alive && intro.play());
+        };
+
+        // Phones: the story — the slides lie on one another and only the one in view shows
         if (!stack) {
-          slides.forEach((slide, index) => {
-            ScrollTrigger.create({
-              trigger: slide,
-              start: "top center",
-              end: "bottom center",
-              onToggle: (self) => self.isActive && view(index),
-            });
-            ScrollTrigger.create({
-              trigger: slide,
-              start: ENTER.phone,
-              onEnter: () => show(index, true),
-              onLeaveBack: () => show(index, false),
-            });
-          });
-          show(0, true);
-          return undefined;
+          const show = (next, from = 0) => {
+            gsap.killTweensOf(slides);
+            slides.forEach((slide, index) => index !== next && gsap.set(slide, { autoAlpha: 0, x: 0 }));
+            if (motion && from) {
+              gsap.fromTo(
+                slides[next],
+                { autoAlpha: 0, x: from * STORY.shift },
+                { autoAlpha: 1, x: 0, duration: STORY.duration, ease: STORY.ease },
+              );
+            } else {
+              gsap.set(slides[next], { autoAlpha: 1, x: 0 });
+            }
+            view(next);
+          };
+          goRef.current = (index) => {
+            const next = inDeck(index);
+            if (next !== activeRef.current) show(next, Math.sign(next - activeRef.current));
+          };
+          stepRef.current = (by) => goRef.current(activeRef.current + by);
+
+          // A drag sideways turns the slide; otherwise a tap does, by the half it lands on — unless it's on a link
+          let downAt = null;
+          let dragged = false;
+          const onDown = (event) => {
+            downAt = event.clientX;
+            dragged = false;
+          };
+          const onUp = (event) => {
+            if (downAt === null) return;
+            const moved = event.clientX - downAt;
+            downAt = null;
+            if (Math.abs(moved) < STORY.swipe) return;
+            dragged = true;
+            goRef.current(activeRef.current + (moved < 0 ? 1 : -1));
+          };
+          const onClick = (event) => {
+            if (dragged) {
+              dragged = false;
+              event.preventDefault();
+              return;
+            }
+            if (event.target.closest("a, button")) return;
+            const { left, width } = root.getBoundingClientRect();
+            goRef.current(activeRef.current + (event.clientX < left + width / 2 ? -1 : 1));
+          };
+          root.addEventListener("pointerdown", onDown);
+          root.addEventListener("pointerup", onUp);
+          root.addEventListener("click", onClick);
+
+          show(activeRef.current);
+          arrive(root.querySelector("[data-deck-bars]"));
+
+          return () => {
+            alive = false;
+            goRef.current = stepRef.current = () => {};
+            root.removeEventListener("pointerdown", onDown);
+            root.removeEventListener("pointerup", onUp);
+            root.removeEventListener("click", onClick);
+            gsap.killTweensOf(slides);
+            gsap.set(slides, { clearProps: "all" });
+          };
         }
 
-        // The stack. Measured on every refresh: the deck's top, a screen, each mark's place down the
-        // deck, how far each slide's content runs past its card, and a rem
+        // The stack. Measured on every refresh: the deck's top, a screen, a card's height, where the
+        // scroll ends, and each card's place on the overview's grid — as a move from the screen's
+        // middle and a scale
         let top = 0;
-        let screen = 0;
-        let rem = 16;
-        let tops = [];
-        let overs = [];
-        const drawn = cards.map(() => ({ depth: -1, shift: -1 }));
-        let turned = -1;
-
-        // Before ScrollTrigger measures: the space after each slide, as tall as its content runs over
-        const makeRoom = () => {
-          overs = contents.map((content, index) => Math.max(0, content.offsetHeight - cards[index].clientHeight));
-          spacers.forEach((spacer, index) => (spacer.style.height = `${overs[index]}px`));
-        };
+        let screen = 1;
+        let tall = 1;
+        let end = 1;
+        let places = cards.map(() => ({ x: 0, y: 0, scale: 1 }));
+        // Each card's way from the stack (0) to its place on the grid (1)
+        const flown = cards.map(() => ({ way: 0 }));
+        let gathered = false;
+        let flight;
 
         const measure = () => {
           top = root.getBoundingClientRect().top + window.scrollY;
           screen = slides[0].offsetHeight;
-          rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-          tops = marks.map((mark) => mark.offsetTop);
+          end = Math.max(1, Math.min(root.offsetHeight - screen, ScrollTrigger.maxScroll(window) - top));
+          tall = cards[0].offsetHeight;
+          const width = cards[0].offsetWidth;
+          const frame = board.getBoundingClientRect();
+          places = spots.map((spot) => {
+            const box = spot.getBoundingClientRect();
+            return {
+              x: box.left + box.width / 2 - (frame.left + frame.width / 2),
+              y: box.top + box.height / 2 - (frame.top + frame.height / 2),
+              scale: box.width / width,
+            };
+          });
         };
 
         const draw = () => {
-          const at = window.scrollY - top;
-          // How far each slide has ridden up over the one before: 0 below the screen, 1 in place
-          const up = tops.map((markTop, index) => (index === 0 ? 1 : unit((at - markTop + screen) / screen)));
-          const position = up.reduce((sum, ride) => sum + ride, -1);
+          const at = gsap.utils.clamp(0, end, window.scrollY - top);
+          const position = at / screen;
 
           cards.forEach((card, index) => {
-            const state = drawn[index];
+            // How many screens have gone by since this card took the middle
+            const depth = gsap.utils.clamp(0, STACK.depth, position - index);
+            const { way } = flown[index];
+            const place = places[index];
+            const scale = motion ? 1 - depth * STACK.scale : 1;
+            const lift = motion ? -depth * STACK.lift * tall : 0;
+            const dark = motion ? depth / STACK.depth : Math.floor(unit(depth));
+            const shade = dark * (1 - unit((way - 1 + FLIP.light) / FLIP.light));
 
-            const shift = gsap.utils.clamp(0, overs[index], at - tops[index]);
-            if (shift !== state.shift) {
-              state.shift = shift;
-              gsap.set(contents[index], { y: -shift });
-            }
-
-            // The cards over this one — only the next few can matter
-            let depth = 0;
-            for (let over = 1; over <= STACK.depth; over++) depth += up[index + over] ?? 0;
-            if (depth !== state.depth) {
-              state.depth = depth;
-              if (motion) {
-                gsap.set(card, {
-                  scale: 1 - depth * STACK.scale,
-                  y: -depth * STACK.lift * rem,
-                  autoAlpha: unit(STACK.depth - depth),
-                });
-                gsap.set(shades[index], { opacity: Math.min(depth, STACK.depth - 1) * STACK.shade });
-              } else {
-                // Covered whole by the next: out of the way
-                gsap.set(card, { autoAlpha: up[index + 1] === 1 ? 0 : 1 });
-              }
-            }
-
-            if (up[index] >= ENTER.stack) show(index, true);
-            else if (up[index] === 0) show(index, false);
+            gsap.set(card, {
+              x: way * place.x,
+              y: mix(lift, place.y, way),
+              scale: mix(scale, place.scale, way),
+              visibility: shade > 0.999 ? "hidden" : "visible",
+            });
+            gsap.set(shades[index], { opacity: shade });
           });
 
-          if (position !== turned) {
-            turned = position;
-            gsap.set(wheel, { rotation: position * DIAL.step });
-            ticks.forEach((tick, index) =>
-              tick.style.setProperty("--near", Math.max(0, 1 - Math.abs(index - position)).toFixed(3)),
-            );
-            view(Math.round(position));
-          }
+          view(inDeck(Math.round(position)));
+
+          // The very end of the scroll: the overview
+          const atEnd = at >= end - 1;
+          if (atEnd !== gathered) gather(atEnd);
         };
 
-        makeRoom();
-        ScrollTrigger.addEventListener("refreshInit", makeRoom);
+        const gather = (on) => {
+          gathered = on;
+          setOverview(on);
+          // On the grid a card is a picture of its slide: what's on it is out of reach
+          slides.forEach((slide) => (slide.inert = on));
+          flight?.kill();
+          if (!motion) {
+            flown.forEach((card) => (card.way = on ? 1 : 0));
+            draw();
+            return;
+          }
+          flight = gsap
+            .timeline({ onUpdate: draw })
+            .to(flown, { way: on ? 1 : 0, duration: FLIP.duration, ease: FLIP.ease, stagger: on ? FLIP.stagger : 0 });
+        };
+
+        const scrollTo = (to) => {
+          // force: also while the menu has Lenis stopped
+          if (window.lenis) window.lenis.scrollTo(to, { force: true });
+          else window.scrollTo({ top: to, behavior: motion ? "smooth" : "auto" });
+        };
+        goRef.current = (index) => scrollTo(top + inDeck(index) * screen);
+        // A step past the last slide opens the overview; a step back from it returns to that slide
+        stepRef.current = (by) => {
+          const next = (gathered ? LAST + 1 : activeRef.current) + by;
+          if (next > LAST) scrollTo(top + end);
+          else goRef.current(next);
+        };
+
         ScrollTrigger.create({
           trigger: root,
           start: "top top",
@@ -224,27 +279,78 @@ export default function PitchdeckDeck({ children }) {
         });
         measure();
         draw();
-
-        // Late fonts or pictures change how much a slide holds: measure again
-        let settle = 0;
-        const watcher = new ResizeObserver(() => {
-          clearTimeout(settle);
-          settle = setTimeout(() => ScrollTrigger.refresh(), 200);
-        });
-        contents.forEach((content) => watcher.observe(content));
+        arrive(root.querySelector("[data-deck-rail]"));
 
         return () => {
-          clearTimeout(settle);
-          watcher.disconnect();
-          ScrollTrigger.removeEventListener("refreshInit", makeRoom);
-          gsap.set([...cards, ...contents, ...shades, wheel], { clearProps: "all" });
-          spacers.forEach((spacer) => (spacer.style.height = ""));
-          ticks.forEach((tick, index) => tick.style.setProperty("--near", index === activeRef.current ? 1 : 0));
+          alive = false;
+          goRef.current = stepRef.current = () => {};
+          flight?.kill();
+          setOverview(false);
+          slides.forEach((slide) => (slide.inert = false));
+          gsap.set([...slides, ...cards, ...shades], { clearProps: "all" });
+        };
+      });
+
+      // The pill: beside the pointer while it's over something marked data-deck-cursor, saying what it opens
+      mm.add(POINTER, () => {
+        const pill = root.querySelector("[data-deck-pill]");
+        const label = pill.firstElementChild;
+        const toX = gsap.quickTo(pill, "x", { duration: PILL.follow, ease: "power3" });
+        const toY = gsap.quickTo(pill, "y", { duration: PILL.follow, ease: "power3" });
+        let at = null;
+        let over = null;
+
+        const point = (target) => {
+          const next = target?.closest?.("[data-deck-cursor]") ?? null;
+          if (next === over) return;
+          over = next;
+          if (next) label.textContent = next.dataset.deckCursor;
+          gsap.to(pill, {
+            autoAlpha: next ? 1 : 0,
+            scale: next ? 1 : 0.8,
+            duration: PILL.toggle,
+            ease: "power2.out",
+            overwrite: "auto",
+          });
+        };
+        const onMove = (event) => {
+          // Its first move: straight to the pointer, not across the screen to it
+          if (!at) gsap.set(pill, { x: event.clientX, y: event.clientY });
+          at = { x: event.clientX, y: event.clientY };
+          toX(at.x);
+          toY(at.y);
+          point(event.target);
+        };
+        // The page can move under a pointer that doesn't
+        const onScroll = () => at && point(document.elementFromPoint(at.x, at.y));
+        const onLeave = () => point(null);
+
+        root.addEventListener("pointermove", onMove);
+        root.addEventListener("pointerleave", onLeave);
+        window.addEventListener("scroll", onScroll, { passive: true });
+
+        return () => {
+          root.removeEventListener("pointermove", onMove);
+          root.removeEventListener("pointerleave", onLeave);
+          window.removeEventListener("scroll", onScroll);
+          gsap.killTweensOf(pill);
+          gsap.set(pill, { clearProps: "all" });
         };
       });
     },
     { scope: rootRef },
   );
+
+  // A project's reel plays while its slide is the one in view — not at all with reduced motion
+  useEffect(() => {
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    rootRef.current.querySelectorAll("[data-deck-slide]").forEach((slide, index) => {
+      const reel = slide.querySelector("video");
+      if (!reel) return;
+      if (index === active && !still) reel.play().catch(() => {});
+      else reel.pause();
+    });
+  }, [active]);
 
   // ← / → step through the deck — not while typing, nor with the menu open
   useEffect(() => {
@@ -253,13 +359,8 @@ export default function PitchdeckDeck({ children }) {
       if (!step || menuOpen || event.defaultPrevented) return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]")) return;
-
-      const next = deckSlides[activeRef.current + step];
-      const mark = next && document.getElementById(next.id);
-      if (!mark) return;
       event.preventDefault();
-      if (window.lenis) window.lenis.scrollTo(mark);
-      else mark.scrollIntoView({ behavior: "smooth" });
+      stepRef.current(step);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -270,25 +371,126 @@ export default function PitchdeckDeck({ children }) {
       ref={rootRef}
       data-dark-page
       data-no-footer
-      className="relative bg-void pt-header pb-deck-foot text-paper md:py-0"
+      className="relative h-svh touch-pan-y overflow-hidden bg-ink text-paper md:h-auto md:touch-auto md:overflow-visible"
     >
       {children}
 
-      <PitchdeckDial active={active} />
+      {/* From md up: a little more scroll after the last slide has arrived, at whose end the overview opens */}
+      <div aria-hidden="true" className="hidden h-deck-tail md:block" />
 
-      {/* The foot's line: which slide this is. On phones the cards pass under it, so it stands on a shade */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex h-deck-foot items-center gap-4 bg-linear-to-t from-void from-50% to-transparent px-gutter text-label md:bg-none">
-        <p className="tabular-nums">
-          <span className="sr-only">Slide </span>
-          {twoDigits(active + 1)}
-          <span className="text-paper/40"> / {twoDigits(deckSlides.length)}</span>
-        </p>
-        <span aria-hidden="true" className="h-px w-8 bg-paper/30" />
-        <RiseText text={deckSlides[active].label} className="block" />
-        <p aria-hidden="true" className="ml-6 hidden text-paper/40 md:block">
-          Scroll, or press ← →
+      {/* Phones: the story's progress — a bar for each slide, filled up to the one in view */}
+      <nav aria-label="Slides" data-deck-bars className="absolute inset-x-gutter top-header h-deck-bars md:hidden">
+        <ol className="flex h-full gap-0.5">
+          {deckSlides.map((slide, index) => (
+            <li key={slide.id} className="grow">
+              <button
+                type="button"
+                aria-label={`Go to ${nameOf(index)}`}
+                aria-current={index === active ? "step" : undefined}
+                onClick={() => goRef.current(index)}
+                className="flex size-full items-center"
+              >
+                <span className="relative h-0.75 w-full overflow-hidden rounded-full bg-paper/20">
+                  <span
+                    className={cn(
+                      "absolute inset-0 origin-left rounded-full bg-paper transition-transform duration-500 ease-out-expo",
+                      index <= active ? "scale-x-100" : "scale-x-0",
+                    )}
+                  />
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      {/* From md up: the rail — a tick for each slide, the one in view the longest; gone on the overview */}
+      <nav
+        aria-label="Slides"
+        data-deck-rail
+        className={cn(
+          "fixed top-1/2 right-5 z-30 hidden -translate-y-1/2 transition-opacity duration-300 md:block lg:right-gutter",
+          overview && "pointer-events-none opacity-0",
+        )}
+      >
+        <ol className="flex flex-col">
+          {deckSlides.map((slide, index) => (
+            <li key={slide.id} className="leading-none">
+              <button
+                type="button"
+                aria-label={`Go to ${nameOf(index)}`}
+                aria-current={index === active ? "step" : undefined}
+                tabIndex={overview ? -1 : 0}
+                onClick={() => goRef.current(index)}
+                className="group/tick flex w-7 items-center py-1.25 transition-[padding] duration-300 hover:py-2.5 focus-visible:py-2.5 aria-[current]:pointer-events-none"
+              >
+                <span className="h-px w-full scale-x-70 bg-paper opacity-40 transition-[opacity,scale] duration-300 group-hover/tick:scale-x-100 group-hover/tick:opacity-100 group-focus-visible/tick:scale-x-100 group-focus-visible/tick:opacity-100 group-aria-[current]/tick:scale-x-120 group-aria-[current]/tick:opacity-100" />
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      {/* From md up: the overview, on the deck's last screen — a place on the grid for every card to
+          fly to, which then takes the pointer for it, and the way out underneath */}
+      <div
+        data-deck-board
+        className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-svh items-center justify-center pb-32 md:flex"
+      >
+        <ol className="grid w-deck-grid grid-cols-4">
+          {deckSlides.map((slide, index) => (
+            <li key={slide.id} className="p-1.5">
+              <button
+                type="button"
+                data-deck-spot
+                data-deck-cursor="Open slide"
+                aria-label={`Open ${nameOf(index)}`}
+                tabIndex={overview ? 0 : -1}
+                onClick={() => goRef.current(index)}
+                className={cn(
+                  "block aspect-video w-full rounded-sm bg-ink opacity-0 transition-opacity duration-300 hover:opacity-60 focus-visible:opacity-60",
+                  overview && "pointer-events-auto",
+                )}
+              />
+            </li>
+          ))}
+        </ol>
+
+        <p
+          className={cn(
+            "absolute bottom-10 flex gap-8 font-mono text-label opacity-0 transition-opacity duration-300",
+            overview && "pointer-events-auto opacity-100",
+          )}
+        >
+          <Link
+            href="/"
+            tabIndex={overview ? 0 : -1}
+            className="opacity-50 transition-opacity duration-300 hover:opacity-100"
+          >
+            Back to website
+          </Link>
+          {siteConfig.pitchDeckPdf && (
+            <a
+              href={siteConfig.pitchDeckPdf}
+              target="_blank"
+              rel="noopener noreferrer"
+              tabIndex={overview ? 0 : -1}
+              className="opacity-50 transition-opacity duration-300 hover:opacity-100"
+            >
+              Download PDF
+            </a>
+          )}
         </p>
       </div>
+
+      {/* The pill beside the pointer */}
+      <span
+        data-deck-pill
+        aria-hidden="true"
+        className="pointer-events-none invisible fixed top-0 left-0 z-40 hidden opacity-0 md:block"
+      >
+        <span className="mt-3 ml-3 block rounded-md bg-ink px-2.5 py-1.5 font-mono text-label whitespace-nowrap text-paper ring-1 ring-paper/15" />
+      </span>
     </div>
   );
 }

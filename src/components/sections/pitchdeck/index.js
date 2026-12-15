@@ -1,5 +1,6 @@
 export { default as PitchdeckDeck } from "./PitchdeckDeck";
-export { default as PitchdeckOpening } from "./PitchdeckOpening";
+export { default as PitchdeckCover } from "./PitchdeckCover";
 export { default as PitchdeckStudio } from "./PitchdeckStudio";
-export { default as PitchdeckCaseStudies } from "./PitchdeckCaseStudies";
-export { default as PitchdeckClosing } from "./PitchdeckClosing";
+export { default as PitchdeckCapabilities } from "./PitchdeckCapabilities";
+export { default as PitchdeckWork } from "./PitchdeckWork";
+export { default as PitchdeckContact } from "./PitchdeckContact";

@@ -1,9 +1,10 @@
 import {
-  PitchdeckCaseStudies,
-  PitchdeckClosing,
+  PitchdeckCapabilities,
+  PitchdeckContact,
+  PitchdeckCover,
   PitchdeckDeck,
-  PitchdeckOpening,
   PitchdeckStudio,
+  PitchdeckWork,
 } from "@/components/sections/pitchdeck";
 import JsonLd from "@/components/seo/JsonLd";
 import { pageSchema } from "@/lib/schema";
@@ -16,10 +17,11 @@ export default function PitchdeckPage() {
     <>
       <JsonLd data={pageSchema("/pitchdeck")} />
       <PitchdeckDeck>
-        <PitchdeckOpening />
+        <PitchdeckCover />
         <PitchdeckStudio />
-        <PitchdeckCaseStudies />
-        <PitchdeckClosing />
+        <PitchdeckCapabilities />
+        <PitchdeckWork />
+        <PitchdeckContact />
       </PitchdeckDeck>
     </>
   );

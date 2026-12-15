@@ -45,7 +45,7 @@ export const siteConfig = {
   logo: "/logo.svg",
   /** White version, for dark backgrounds: the header menu */
   logoLight: "/logo-white.svg",
-  /** The pitch deck as a PDF (a file in public/), offered on the closing slide of /pitchdeck; empty hides the button */
+  /** The pitch deck as a PDF (a file in public/), offered under the overview at the end of /pitchdeck; empty hides the link */
   pitchDeckPdf: "/pdf/zerror-studios-business-deck.pdf",
   /** 1200×630 social card. "/og" is drawn from this file (src/app/og/route.js); a designed one: public/og.jpg → "/og.jpg" */
   ogImage: "/og",
@@ -244,9 +244,11 @@ export const siteRoutes = [
     path: "/pitchdeck",
     label: "Pitch deck",
     title: "Pitch deck",
-    description: `The ${siteConfig.name} pitch deck: why the studio exists, what it does, who it has built for and four case studies.`,
+    description: `The ${siteConfig.name} pitch deck: who the studio is, what it does and the work it has shipped, slide by slide.`,
     priority: 0.6,
     changeFrequency: "monthly",
+    // Its copy is dummy text for now (src/data/pitchDeck.js): out of search results until the real words are in
+    noIndex: true,
   },
   {
     path: "/contact",
