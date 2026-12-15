@@ -1,4 +1,5 @@
 import EcommerceOnePlaceDemo from "@/components/sections/ecommerce/EcommerceOnePlaceDemo";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 /**
  * Run your whole store from one place: the heading and its line centred, as See one in action has
@@ -10,7 +11,9 @@ export default function EcommerceOnePlace() {
   return (
     <section data-shape="none" className="relative pb-section text-paper">
       <div className="container flex flex-col items-center justify-center py-section text-center">
-        <h2 className="h2 secondary-font">Run your whole store from one place.</h2>
+        <h2 className="h2 secondary-font">
+          <ScrambleReveal lines={["Run your whole store from one place."]} />
+        </h2>
         <p className="mt-4 max-w-xl text-body-lg text-mist">
           Products, stock, orders, payments, shipping and customers in one dashboard.
         </p>

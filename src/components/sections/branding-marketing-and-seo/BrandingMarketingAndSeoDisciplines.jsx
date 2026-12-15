@@ -5,6 +5,7 @@ import PixelDial from "@/components/ui/PixelDial";
 import { disciplines } from "@/data/disciplines";
 import { useActiveStep } from "@/lib/useActiveStep";
 import { cn } from "@/utils/cn";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 /**
  * Five disciplines, one team. — Six things' dial and list on night, read one step at a time
@@ -52,13 +53,12 @@ export default function BrandingMarketingAndSeoDisciplines() {
             return (
               <li key={discipline.title} className="grid h-step content-center gap-2 md:gap-3">
                 <h3
-                  data-heading-effect
                   className={cn(
                     "h4 leading-tight uppercase transition-colors duration-500",
                     open ? "text-paper" : "text-paper/40",
                   )}
                 >
-                  {discipline.title}
+                  <ScrambleReveal lines={[discipline.title]} />
                 </h3>
                 <p
                   className={cn(

@@ -19,4 +19,18 @@ export function whenEntered() {
 /** The visitor enters: the loading screen's button */
 export function enterSite() {
   open();
+  entered.at = performance.now();
+}
+
+/** How long the loading screen takes to fade once the visitor enters (ms) — Loader.jsx uses it */
+export const ENTER_FADE = 600;
+
+/**
+ * Resolves once the page is seen: the visitor has entered and the loading screen has faded off.
+ * At once for pages reached later by a link
+ */
+export async function whenShown() {
+  await entered;
+  const left = ENTER_FADE - (performance.now() - entered.at);
+  if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
 }

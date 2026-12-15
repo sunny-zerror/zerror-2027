@@ -8,6 +8,7 @@ import ContactForm from "@/components/sections/contact/ContactForm";
 import { contactPaths } from "@/data/contactBrief";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { prefersReducedMotion } from "@/utils/motion";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 const FORMS = { project: ContactForm, call: ContactCall };
 const QUESTION = "How can we help?";
@@ -101,7 +102,9 @@ function Paths({ path }) {
       ) : (
         // The question: two cards, in the middle of the screen
         <>
-          <h2 className="h4 text-center">{QUESTION}</h2>
+          <h2 className="h4 text-center">
+            <ScrambleReveal lines={[QUESTION]} />
+          </h2>
           <ul className="mt-8 grid gap-3">
             {contactPaths.map((item) => (
               <li key={item.key}>

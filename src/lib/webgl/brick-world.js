@@ -19,17 +19,17 @@ import { keyPoints } from "@/data/heroStory";
 import { BEATS, KEY_POINTS, storyAt } from "@/lib/hero-story";
 import { createBricks, FOOTPRINT, GROW, HALVES, STAGE, STORY } from "@/lib/webgl/brick-world/bricks";
 import { createIntro } from "@/lib/webgl/brick-world/intro";
-import { holdQuiet, liftCurtain, setCovering } from "@/lib/webgl/cover";
+import { holdQuiet, liftCurtain } from "@/lib/webgl/cover";
 import { whenEntered } from "@/utils/entry";
 import { SECTION_CUT } from "@/lib/ice-cut";
 import { createIceCut } from "@/lib/webgl/ice-cut";
+import { aimSky, holdSky, releaseSky } from "@/lib/page-sky";
 import { readHex } from "@/lib/webgl/night-gradient";
 import { createCrystals } from "@/lib/webgl/planet/crystals";
 import { createIglooLand } from "@/lib/webgl/planet/igloo-land";
 import { CRYSTALS, createNightLights, GROUND } from "@/lib/webgl/planet/night";
 import { BLOOM, createPost } from "@/lib/webgl/planet/post";
 import { createHeight, createTerrain } from "@/lib/webgl/planet/terrain";
-import { createUniverse } from "@/lib/webgl/planet/universe";
 
 /*
  * The Home hero's world (docs/home-r83-storyboard.md): a brick gate on a moonlit planet in deep
@@ -38,7 +38,9 @@ import { createUniverse } from "@/lib/webgl/planet/universe";
  * brand's blue, cut and polished as the pages' calls' are (HERO_CRYSTALS), standing on the IGLOO clone's own planet surface — the snow the igloo
  * stood on and the mountains round it, its wind blowing streaks of snow over it, at night
  * (planet/igloo-land.js). Over it a pure black sky of twinkling stars (no Milky Way) wheels slowly,
- * shooting stars streaking past (planet/universe.js).
+ * shooting stars streaking past — the page's one sky (page-sky.js, the user 2026-12-15), drawn behind
+ * the hero by the page's backdrop and seen as the hero's camera sees it: the canvas is clear wherever
+ * the land and the gate aren't (planet/post.js `skyBehind`).
  *
  * On landing it plays the IGLOO clone's intro (brick-world/intro.js): out of the dark the gate's
  * outline draws itself inside a spreading lattice of flickering lines, the bricks come in behind a
@@ -88,14 +90,14 @@ const VIEW = {
  * The wide view, the story's first move (the user, 2026-12-14: "first make my 3D get wide angle,
  * make it far from my screen view"): the camera pulls back and a little up, the lens opening wider,
  * the gate whole and smaller on the screen — held there while the land fades away (WORLD), the gate
- * left standing alone among the stars, before it comes apart. Half as wide a move as it was (the
- * user, 2026-12-14: "don't make it too much wide… reduce it to 50%"): halfway from the rest view
- * (VIEW) to the old wide one (0.35, 3.2, 17 → 0, 1.5, 0 at 40°)
+ * left standing alone among the stars, before it comes apart. Halved twice (the user, 2026-12-14
+ * and again 2026-12-15: "don't make it too much wide… reduce by 50% more"): a quarter of the way
+ * from the rest view (VIEW) to the old wide one (0.35, 3.2, 17 → 0, 1.5, 0 at 40°)
  */
 const WIDE = {
-  position: new Vector3(0.35, 2.85, 14.5).multiplyScalar(GROW),
-  target: new Vector3(0, 1.55, 0).multiplyScalar(GROW),
-  fov: 35.5,
+  position: new Vector3(0.35, 2.675, 13.25).multiplyScalar(GROW),
+  target: new Vector3(0, 1.575, 0).multiplyScalar(GROW),
+  fov: 33.25,
 };
 
 /**
@@ -179,10 +181,11 @@ const PATH = [
 const APART_HELD = [PATH.find((key) => key.apart).at, PATH.findLast((key) => key.apart).at];
 
 /**
- * The planet: on until `fade[0]`, gone (fallen away, `sink` units down) by `fade[1]` — once the view
- * has pulled back, before the gate comes apart (hero-story.js BEATS)
+ * The planet: on until `fade[0]`, faded out by `fade[1]` — once the view has pulled back, before the
+ * gate comes apart (hero-story.js BEATS). It fades where it lies (`sink` 0 — the user, 2026-12-15:
+ * falling away down the screen it left the gate looking afloat in the air)
  */
-const WORLD = { fade: BEATS.land, sink: 4 };
+const WORLD = { fade: BEATS.land, sink: 0 };
 
 /**
  * The crystals' light on the bricks near them (the planet's night: planet/night.js — the moon, the
@@ -355,7 +358,7 @@ class BrickWorld {
     const canvas = document.createElement("canvas");
     canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
     // Throws without WebGL 2 — createBrickWorld() catches it
-    // See-through: once the planet falls away, Home's fixed backdrop is the night behind the sphere (post.js)
+    // See-through: the page's sky is behind it (post.js skyBehind), the night behind the sphere too
     this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: "high-performance" });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = NoToneMapping;
@@ -368,7 +371,7 @@ class BrickWorld {
     this.scene = new Scene();
     // Its side of the ice cut into What we do (setCut)
     this.iceCut = createIceCut(this.renderer, SECTION_CUT);
-    this.post = createPost(this.renderer, { small: this.small, host, seeThrough: true, cut: this.iceCut });
+    this.post = createPost(this.renderer, { small: this.small, host, skyBehind: true, cut: this.iceCut });
 
     this.bricks = createBricks({
       anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()),
@@ -390,8 +393,6 @@ class BrickWorld {
     // The crystals' blue: they're made once the land they stand on is in
     this.brand = readHex(host, "--color-brand") ?? CRYSTALS.fallback;
 
-    // A pure black sky: stars and shooting stars only, no Milky Way haze (the user, 2026-12-14)
-    this.universe = createUniverse({ small: this.small, milkyWay: false });
     this.createLights();
 
     // Ready once the land, the bricks and the intro are in
@@ -465,6 +466,10 @@ class BrickWorld {
     this.gatePlane = new Plane(new Vector3(0, 0, 1), 0);
     this.listen();
     this.resize();
+    // The page's sky stays dark till the intro brings its stars up (the clone's sky, from its flat
+    // colour) — all of them at once if it's skipped, or the page is already further down while the
+    // hero's still loading (it'll be skipped)
+    holdSky(this, () => (!this.started && this.progress > 0.01 ? 1 : this.intro.state.sky));
     // Looking at it from the console while building: window.__brickWorld
     if (process.env.NODE_ENV === "development") window.__brickWorld = this;
   }
@@ -700,11 +705,7 @@ class BrickWorld {
     // The cut into What we do too, long before anyone scrolls to it
     const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
     this.renderer.setRenderTarget(target);
-    const compiled = Promise.all([
-      this.renderer.compileAsync(this.scene, this.camera),
-      this.renderer.compileAsync(this.universe.scene, this.universe.camera),
-      this.post.compileCut(),
-    ]);
+    const compiled = Promise.all([this.renderer.compileAsync(this.scene, this.camera), this.post.compileCut()]);
     this.renderer.setRenderTarget(null);
     // …and for the visitor: the first page waits behind the loading screen till they enter
     Promise.all([compiled, liftCurtain(), whenEntered()])
@@ -930,9 +931,6 @@ class BrickWorld {
   }
 
   tick(_time, deltaTime) {
-    // While the planet fills the screen — or the hero's black, till it's in — the page's backdrop
-    // behind it rests (cover.js)
-    setCovering(this, this.visible && (!this.started || this.world >= 0.999));
     if (!this.started || !this.visible) return;
     // Its stage leaving the screen (it only does once the story's told), What we do coming up under
     // it: its last frame held — little in it moves by then, and the engine coming in needs the GPU —
@@ -970,6 +968,8 @@ class BrickWorld {
     const progress = story;
 
     this.placeCamera(progress, this.still ? 60 : frames);
+    // The page's sky, seen as this camera sees it
+    aimSky(this.camera);
     // Where the pointer meets the gate's plane: the bricks it pushes
     const pointer = this.gatePointer();
     this.updateWorld(progress);
@@ -1001,15 +1001,6 @@ class BrickWorld {
     // The planet's sound: its wind while it's there, the bricks' hum while the pointer pushes them
     siteSound.setLevel("wind", this.world);
     siteSound.setLevel("hum", pushing ? this.world : 0);
-    this.universe.update({
-      camera: this.camera,
-      time: this.time,
-      pixelRatio: this.pixelRatio,
-      width: this.buffer.x,
-      height: this.buffer.y,
-      // The stars fade up with the intro (the clone's sky, from its flat colour)
-      opacity: this.world * this.intro.state.sky,
-    });
 
     this.post.uniforms.uTime.value = this.time;
     if (cutting && !this.still) this.iceCut.jitter();
@@ -1018,10 +1009,7 @@ class BrickWorld {
     // its passes have run once (the driver's own first-draw work done) long before anyone scrolls there
     const rehearse = this.warmup === WARMUP && !cutting;
     if (rehearse) this.iceCut.set(0.5);
-    this.post.render({
-      drawSky: () => this.renderer.render(this.universe.scene, this.universe.camera),
-      drawScene: () => this.renderer.render(this.scene, this.camera),
-    });
+    this.post.render({ drawScene: () => this.renderer.render(this.scene, this.camera) });
     if (rehearse) this.iceCut.set(0);
     // Warming up, the frames' times don't count towards the pixel ratio (the long one would lower it)
     if (this.warmup > 0) {
@@ -1088,12 +1076,12 @@ class BrickWorld {
   quiet() {
     siteSound.setLevel("wind", 0);
     siteSound.setLevel("hum", 0);
-    setCovering(this, false);
   }
 
   dispose() {
     this.disposed = true;
     holdQuiet(this, false);
+    releaseSky(this);
     this.abort.abort();
     this.motion.revert();
     gsap.ticker.remove(this.tick);
@@ -1112,7 +1100,6 @@ class BrickWorld {
     this.crystals?.dispose();
     this.terrain?.dispose();
     this.land?.dispose();
-    this.universe.dispose();
     this.post.dispose();
     this.iceCut.dispose();
     this.renderer.dispose();

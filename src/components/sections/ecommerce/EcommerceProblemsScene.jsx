@@ -7,6 +7,7 @@ import { storeProblems } from "@/data/zcom";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { useActiveStep } from "@/lib/useActiveStep";
 import { cn } from "@/utils/cn";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -230,11 +231,8 @@ export default function EcommerceProblemsScene({ children }) {
                   >
                     {pad(index + 1)}
                   </span>
-                  <h3
-                    data-heading-effect
-                    className={cn("h4 mt-3 transition-colors duration-500", open ? "text-paper" : "text-paper/25")}
-                  >
-                    {problem.title}
+                  <h3 className={cn("h4 mt-3 transition-colors duration-500", open ? "text-paper" : "text-paper/25")}>
+                    <ScrambleReveal lines={[problem.title]} />
                   </h3>
                   <p
                     className={cn(

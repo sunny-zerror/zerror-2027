@@ -1,4 +1,4 @@
-import { AboutJoin, AboutTeam, AboutWalk } from "@/components/sections/about";
+import { AboutJoin, AboutStage, AboutTeam, AboutWalk } from "@/components/sections/about";
 import JsonLd from "@/components/seo/JsonLd";
 import { pageSchema } from "@/lib/schema";
 import { createPageMetadata } from "@/lib/seo";
@@ -9,9 +9,11 @@ export default function AboutPage() {
   return (
     <>
       <JsonLd data={pageSchema("/about")} />
-      <AboutWalk />
-      <AboutTeam />
-      <AboutJoin />
+      <AboutStage>
+        <AboutWalk />
+        <AboutTeam />
+        <AboutJoin />
+      </AboutStage>
     </>
   );
 }

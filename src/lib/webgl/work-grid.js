@@ -48,7 +48,7 @@ const COLUMNS = 5;
 const LENS = { zoom: 0.88, bend: -0.07, maxAspect: 1.75 };
 
 /** The lines behind the cards: `split` to a cell, through the cells' edges, at `alpha` white */
-const LINES = { split: 3, alpha: 0.06 };
+const LINES = { split: 3, alpha: 0.18 };
 
 /**
  * Shadow: the corners fall into it, from `inner` to `outer` of the way out from the middle (in

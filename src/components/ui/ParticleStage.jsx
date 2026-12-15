@@ -124,6 +124,10 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
     cutOut: 0,
     pull: 0,
     cutNight: true,
+    // The room's particles' sound, as Home's What we do plays it (particle-volume.js ROOM_SOUND):
+    // as loud as the hero says its room is in view (soundStrength, ExpertiseHero)
+    sound: true,
+    soundStrength: 0,
   }));
   const [stage] = useState(() => ({
     set(values) {

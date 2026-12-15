@@ -8,6 +8,7 @@ import ParticleShape from "@/components/ui/ParticleShape";
 import { zcomCards } from "@/data/zcom";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { cn } from "@/utils/cn";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 /** Each card's frame on the track (desktop), and how far it sits off the middle — they step up and down */
 const FRAMES = {
@@ -351,12 +352,7 @@ function Card({ card }) {
           {card.tag}
         </p>
         <h3 className="h4 leading-tight">
-          {card.title.map((line, index) => (
-            <span key={line} className="block">
-              {line}
-              {index < card.title.length - 1 && " "}
-            </span>
-          ))}
+          <ScrambleReveal lines={card.title} />
         </h3>
         {card.line && (
           <p className={cn("max-w-2xs text-caption", light ? "text-ink/65" : "text-paper/70")}>{card.line}</p>
@@ -477,8 +473,8 @@ export default function EcommerceMeetZcom() {
         className="relative overflow-hidden py-section md:motion-safe:sticky md:motion-safe:top-0 md:motion-safe:h-svh md:motion-safe:py-0"
       >
         <div className="container md:motion-safe:absolute md:motion-safe:top-24 md:motion-safe:left-0">
-          <h2 className="h5 secondary-font" data-heading-effect>
-            Meet Zcom.
+          <h2 className="h5 secondary-font">
+            <ScrambleReveal lines={["Meet Zcom."]} />
           </h2>
           <p className="mt-3 max-w-sm text-body text-muted">
             Every platform gives you the basics. Zcom adds a team and intelligence to help you grow.

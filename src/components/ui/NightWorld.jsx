@@ -21,10 +21,11 @@ if (typeof window !== "undefined") loadEngine().catch(() => {});
  * section comes that near. `preload`: the land's model is fetched with the page's HTML (the full one
  * or the phones', whichever the engine will ask for) — for a page that opens on it. `rise`: the view
  * comes down out of the stars onto the snow as its section scrolls in, scrubbed (night-world.js
- * RISE) — for a call the page scrolls to. Where WebGL can't
- * run, the night's haze stands in.
+ * RISE) — for a call the page scrolls to. `sky`: the page has one sky behind it all (Home:
+ * page-sky.js) — no stars of its own, see-through over its land, and nothing standing in for it.
+ * Elsewhere, where WebGL can't run, the night's haze stands in.
  */
-export default function NightWorld({ ahead, preload: early = false, rise = false, className }) {
+export default function NightWorld({ ahead, preload: early = false, rise = false, sky = false, className }) {
   const hostRef = useRef(null);
   // "live" once it's in, "none" where it can't run
   const [state, setState] = useState(null);
@@ -44,7 +45,7 @@ export default function NightWorld({ ahead, preload: early = false, rise = false
       loadEngine()
         .then(({ createNightWorld }) => {
           if (cancelled) return undefined;
-          world = createNightWorld(host, { surface: host.closest("section") ?? host, rise });
+          world = createNightWorld(host, { surface: host.closest("section") ?? host, rise, sky });
           return world?.ready ?? false;
         })
         .then((shown) => {
@@ -73,14 +74,14 @@ export default function NightWorld({ ahead, preload: early = false, rise = false
       observer?.disconnect();
       world?.dispose();
     };
-  }, [ahead, rise]);
+  }, [ahead, rise, sky]);
 
   return (
     <div
       ref={hostRef}
       aria-hidden="true"
       data-world={state ?? undefined}
-      className={cn("absolute inset-0 data-[world=none]:bg-night-haze", className)}
+      className={cn("absolute inset-0", !sky && "data-[world=none]:bg-night-haze", className)}
     />
   );
 }

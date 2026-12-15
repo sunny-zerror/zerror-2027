@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRef } from "react";
 import { caseStudies } from "@/data/caseStudies";
 import { gsap, useGSAP } from "@/lib/gsap";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 // The 3D of the stack: how far away it's seen from (px), how far back a card leans as it rises,
 // and, for each card that lands on it, how much a card behind shrinks, tips back and darkens
@@ -30,7 +31,9 @@ function CaseStudy({ study, number }) {
           >
             {number}
           </span>
-          <h3 className="h4 max-w-2xs secondary-font">{study.title}</h3>
+          <h3 className="h4 max-w-2xs secondary-font">
+            <ScrambleReveal lines={[study.title]} />
+          </h3>
         </div>
         <p className="text-caption text-muted md:max-w-2xs">{study.summary}</p>
       </div>
@@ -131,8 +134,8 @@ export default function SoftwareAndToolsWork() {
       <div className="flex flex-col gap-stack md:flex-row md:gap-0 md:pr-gutter">
         {/* Intro: the heading up top, the line about it down at the bottom */}
         <div className="flex flex-col gap-grid padding md:sticky md:top-header md:h-case md:w-[30vw] md:shrink-0 md:justify-between md:self-start">
-          <h2 className="h4 w-min secondary-font" data-heading-effect>
-            Selected work
+          <h2 className="h4 w-min secondary-font">
+            <ScrambleReveal lines={["Selected", "work"]} />
           </h2>
           <p className="flex max-w-xs gap-4 text-caption text-muted">
             <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 bg-brand" />

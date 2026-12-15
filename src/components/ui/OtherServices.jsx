@@ -4,9 +4,11 @@ import { RiArrowRightLine } from "@remixicon/react";
 import { Link } from "next-view-transitions";
 import { useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
+import DecodeSwap from "@/components/ui/DecodeSwap";
 import ParticleVolume from "@/components/ui/ParticleVolume";
 import { siteConfig, siteRoutes } from "@/config/site";
 import { otherServices } from "@/data/otherServices";
+import { siteSound } from "@/lib/audio/site-sound";
 import { cn } from "@/utils/cn";
 
 /**
@@ -31,12 +33,20 @@ function ServiceCard({ service, live }) {
   const cardRef = useRef(null);
   const linked = siteRoutes.some((route) => route.path === service.path);
   const Card = linked ? Link : "div";
+  // Hovered or focused, its name and line decode in again, with the manifesto cue (as More work's cards)
+  const [replay, setReplay] = useState(0);
+  const decode = () => {
+    setReplay((count) => count + 1);
+    siteSound.play("manifesto");
+  };
 
   return (
     // Moving anywhere over the card stirs its particles
     <li ref={cardRef}>
       <Card
         {...(linked && { href: service.path })}
+        onMouseEnter={decode}
+        onFocus={decode}
         className={cn(
           "flex h-full flex-col overflow-hidden rounded-xl border border-paper/10 p-3 transition-colors duration-300",
           linked && "group hover:border-brand focus-visible:border-brand",
@@ -64,9 +74,11 @@ function ServiceCard({ service, live }) {
         {/* Positioned, so it's drawn over the picture's flood rather than under it */}
         <div className="relative flex items-start justify-between gap-4 px-2 pt-5 pb-2">
           <div>
-            <h3 className="h6">{service.title}</h3>
+            <h3 className="h6">
+              <DecodeSwap text={service.title} replay={replay} speed={30} />
+            </h3>
             <p className="mt-1.5 text-caption text-mist transition-colors duration-300 group-hover:text-paper group-focus-visible:text-paper">
-              {service.text}
+              <DecodeSwap text={service.text} replay={replay} speed={30} />
             </p>
           </div>
           {linked && (

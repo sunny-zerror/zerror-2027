@@ -74,6 +74,7 @@ class SiteSound {
   gains = {};
   levels = { music: 1, wind: 0, hum: 0, particles: 0 };
   cues = {};
+  cueLoads = {};
   played = {};
   listeners = new Set();
 
@@ -177,10 +178,15 @@ class SiteSound {
       });
     }
     for (const [name, cue] of Object.entries(CUES)) {
-      this.load(cue.file).then((buffer) => {
+      this.cueLoads[name] = this.load(cue.file).then((buffer) => {
         if (buffer) this.cues[name] = buffer;
       });
     }
+  }
+
+  /** Resolves once a cue can play — at once if the sound's off (it won't play anyway) or it's in */
+  cueReady(name) {
+    return (this.on && this.cueLoads[name]) || Promise.resolve();
   }
 
   /** A sound's file, decoded — the format this browser plays first, the other if that fails */

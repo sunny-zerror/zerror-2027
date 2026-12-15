@@ -14,23 +14,13 @@ export default function WebsitesHowWeBuild() {
           "data-shape": "left",
           side: "right",
           eyebrow: "How we build",
-          title: (
-            <>
-              No handover. <br />
-              No lost detail.
-            </>
-          ),
+          title: ["No handover.", "No lost detail."],
           features: oneTeam,
         },
         {
           "data-shape": "right",
           side: "left",
-          title: (
-            <>
-              Found on Google. <br />
-              Quoted by AI.
-            </>
-          ),
+          title: ["Found on Google.", "Quoted by AI."],
           features: searchReady,
         },
       ]}

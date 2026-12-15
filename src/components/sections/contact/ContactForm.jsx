@@ -9,6 +9,7 @@ import { budgets, sources } from "@/data/contactBrief";
 import { projectKinds } from "@/data/projectKinds";
 import { cn } from "@/utils/cn";
 import { isEmail } from "@/utils/validate";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 const FIELD =
   "w-full border-b border-paper/25 bg-transparent py-2 text-body text-paper outline-none transition-colors duration-300 placeholder:text-paper/30 focus:border-paper aria-invalid:border-glint";
@@ -143,7 +144,9 @@ export default function ContactForm({ lead }) {
   if (status === "sent") {
     return (
       <div role="status" className="flex flex-col items-center gap-4 text-center">
-        <h2 className="h5">Thank you. It’s with us.</h2>
+        <h2 className="h5">
+          <ScrambleReveal lines={["Thank you. It’s with us."]} />
+        </h2>
         <p className="max-w-md text-body text-paper/75">
           We read every message ourselves and will be in touch soon. Until then, have a look at our work.
         </p>

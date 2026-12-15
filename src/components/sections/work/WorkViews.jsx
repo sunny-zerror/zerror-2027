@@ -38,9 +38,7 @@ function showView(view) {
 
 /**
  * The Work page: every project (src/data/projects.js) as the curved, endless grid (WorkGrid, WebGL)
- * or as the list (WorkList), switched with Grid / List up on the right — both on the site's night
- * haze (bg-night-haze), held still against the screen from md up as the footer's is, so the list
- * runs on into it. The grid is the screen and nothing more — it moves under the hand instead of
+ * or as the list (WorkList), switched with Grid / List up on the right — both on pure black. The grid is the screen and nothing more — it moves under the hand instead of
  * scrolling, so the footer steps aside (data-one-screen); the list is a page, the footer after it.
  * Without WebGL 2 the list shows.
  */
@@ -52,10 +50,7 @@ export default function WorkViews() {
     <section
       aria-labelledby="work-title"
       data-one-screen={grid || undefined}
-      className={cn(
-        "relative bg-night-haze text-paper md:bg-fixed",
-        grid ? "h-svh overflow-hidden" : "pt-page pb-section",
-      )}
+      className={cn("relative bg-black text-paper", grid ? "h-svh overflow-hidden" : "pt-page pb-section")}
     >
       {/* On phones the eyebrow and the switch sit over the grid's top row: a shade keeps them readable */}
       {grid && (

@@ -14,6 +14,7 @@ import { siteSound } from "@/lib/audio/site-sound";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { IGLOO_LAND_FILES } from "@/lib/igloo-land";
 import { backdropDrawing, curtainDown, quietHeld } from "@/lib/webgl/cover";
+import { lookSky, SKY_CLIMB } from "@/lib/page-sky";
 import { readHex } from "@/lib/webgl/night-gradient";
 import { createCrystals } from "@/lib/webgl/planet/crystals";
 import { createIglooLand } from "@/lib/webgl/planet/igloo-land";
@@ -43,29 +44,36 @@ import { createUniverse } from "@/lib/webgl/planet/universe";
  * own section on screen and nothing of it shown yet, likewise. Drawn only while on screen, with fewer
  * pixels should frames run slow; with reduced motion it's one still frame, drawn again when the size
  * changes.
+ *
+ * `sky` (Home's call, the user 2026-12-15: one sky behind the whole page): no sky of its own — the
+ * page's is behind it (page-sky.js), clear over the land (planet/post.js `skyBehind`); the mouse's
+ * turn of the view turns that sky too, and its coming down out of the stars (RISE) is the sky's
+ * climb coming down.
  */
 
 /**
  * The view: the hero's rest view (brick-world.js VIEW) — from a little above, looking down across
  * the snow, the mountains behind and the starry sky over them
  */
-const VIEW = { position: new Vector3(0.35, 2.5, 12), target: new Vector3(0, 1.6, 0), fov: 31 };
+export const VIEW = { position: new Vector3(0.35, 2.5, 12), target: new Vector3(0, 1.6, 0), fov: 31 };
 
 /**
  * The mouse turns the view about where it looks, up to `yaw`° either way and `pitch`° up and down,
  * easing `follow` of the way a frame — held where the mouse rests, back to the middle once it leaves
  * the section
  */
-const LOOK = { yaw: 4, pitch: 1.5, follow: 0.03 };
+export const LOOK = { yaw: 4, pitch: 1.5, follow: 0.03 };
 
 /**
  * `rise` (Home's and About's calls): as the section scrolls in it comes down out of the night — the
  * view starts looking up into the stars, `tilt`° above its rest and `lift` higher, and tilts down
  * onto the snow as the section's top runs from the screen's foot to its top, scrubbed by the scroll
- * and eased `follow` of the way a frame (the user, 2026-12-11: "the camera angle changes from night
- * view to surface view… on scrub smoothly"). None with reduced motion: the rest view
+ * (the user, 2026-12-11: "the camera angle changes from night view to surface view… on scrub
+ * smoothly") — in step with it, no lag of its own (2026-12-15: in sync with the page's scrolling, as
+ * About's call), eased in and out over the way — as far up as Home's sky climbs before it (page-sky.js
+ * SKY_CLIMB). None with reduced motion: the rest view
  */
-const RISE = { tilt: 42, lift: 1.2, follow: 0.08, start: "top bottom", end: "top top" };
+export const RISE = { tilt: SKY_CLIMB.tilt, lift: 1.2, start: "top bottom", end: "top top" };
 
 /**
  * The crystals: where (x, z on the land), how big, how many — four clusters over the snow, a fifth
@@ -75,7 +83,7 @@ const RISE = { tilt: 42, lift: 1.2, follow: 0.08, start: "top bottom", end: "top
  * screen's narrow view sees few of those: it gets four of its own, nearer the middle (`narrow`)
  */
 const GROW = 1.2;
-const CLUSTERS = {
+export const CLUSTERS = {
   wide: [
     { x: -3.4, z: 3.0, size: 1.4 * GROW, count: 6 },
     { x: 3.5, z: 1.8, size: 1.15 * GROW, count: 5 },
@@ -91,7 +99,7 @@ const CLUSTERS = {
 };
 
 /** Their bases a touch into the snow */
-const SUNK = 0.03;
+export const SUNK = 0.03;
 
 /**
  * Its making: the dearer steps wait for a moment where nothing moves — the page behind its curtain;
@@ -133,10 +141,11 @@ class NightWorld {
   // How far up into the night the view looks (RISE): 1 the stars, 0 the snow — eased after `to`
   rise = { now: 0, to: 0 };
 
-  constructor(host, { surface, rise = false } = {}) {
+  constructor(host, { surface, rise = false, sky = false } = {}) {
     this.host = host;
     this.surface = surface ?? host;
     this.rises = rise;
+    this.sharesSky = sky;
     // The model the page's preload asked for (NightWorld.jsx): the same screens get the lighter one
     this.small = !window.matchMedia(IGLOO_LAND_FILES.wide).matches;
     this.abort = new AbortController();
@@ -170,8 +179,8 @@ class NightWorld {
 
     if (!(await this.calm())) return;
     // A black night of stars, no Milky Way's glow over the mountains (the user, 2026-12-11: "full
-    // black… some stars… remove that gray dusk")
-    this.universe = createUniverse({ small: this.small, milkyWay: false });
+    // black… some stars… remove that gray dusk") — the page's own, where it has one
+    if (!this.sharesSky) this.universe = createUniverse({ small: this.small, milkyWay: false });
 
     const loaded = await land;
     if (this.disposed) return loaded?.dispose?.();
@@ -210,8 +219,9 @@ class NightWorld {
 
     this.camera = new PerspectiveCamera(VIEW.fov, 1, 0.1, 600);
     this.scene = new Scene();
-    // The hero's finish as it is: the land's colours are worked out for it (igloo-land.js)
-    this.post = createPost(this.renderer, { small: this.small, host: this.host });
+    // The hero's finish as it is: the land's colours are worked out for it (igloo-land.js) — over the
+    // page's sky, where it has one
+    this.post = createPost(this.renderer, { small: this.small, host: this.host, skyBehind: this.sharesSky });
     this.resize();
   }
 
@@ -332,7 +342,7 @@ class NightWorld {
     const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
     this.renderer.setRenderTarget(target);
     const scene = this.renderer.compileAsync(this.scene, this.camera);
-    const sky = this.renderer.compileAsync(this.universe.scene, this.universe.camera);
+    const sky = this.universe && this.renderer.compileAsync(this.universe.scene, this.universe.camera);
     this.renderer.setRenderTarget(null);
     const textures = new Set();
     this.scene.traverse(({ material }) => {
@@ -370,15 +380,19 @@ class NightWorld {
     offset.applyAxisAngle(_right, -this.look.pitch);
     this.camera.position.copy(VIEW.target).add(offset);
 
-    // Looking up into the night, a little higher (RISE), tilting down onto the snow as it scrolls in
-    this.rise.now = this.still ? this.rise.to : lerpFPS(this.rise.now, this.rise.to, RISE.follow, frames);
-    const rise = this.rise.now;
+    // Looking up into the night, a little higher (RISE), tilting down onto the snow as it scrolls in —
+    // with the scroll itself, no lag of its own (the page's smooth scroll is the ease, as About's call:
+    // the user, 2026-12-15), eased in and out over the way
+    this.rise.now = this.rise.to;
+    const rise = MathUtils.smoothstep(this.rise.now, 0, 1);
     const aim = _aim.copy(VIEW.target).sub(this.camera.position);
     this.camera.position.y += rise * RISE.lift;
     if (rise > 1e-4) aim.applyAxisAngle(_right, -MathUtils.degToRad(RISE.tilt) * rise);
     if (rise > 1e-4 || Math.abs(this.rise.to - rise) > 1e-4) this.redraw = true;
     this.camera.lookAt(aim.add(this.camera.position));
     this.camera.updateMatrixWorld();
+    // The page's sky turns with the mouse's turn
+    if (this.sharesSky) lookSky(this.look.yaw, this.look.pitch);
   }
 
   /** The planet's wind (the site's sound) while it's on screen — the hero's land, the hero's wind */
@@ -415,7 +429,7 @@ class NightWorld {
     this.land.update({ time: this.time, width: this.buffer.x, height: this.buffer.y });
     this.crystals.uniforms.uTime.value = this.time;
     this.crystals.uniforms.uShine.value = this.still ? 0 : 1;
-    this.universe.update({
+    this.universe?.update({
       camera: this.camera,
       time: this.time,
       pixelRatio: this.pixelRatio,
@@ -425,6 +439,7 @@ class NightWorld {
     });
     this.post.uniforms.uTime.value = this.time;
     this.post.render({
+      // (none with the page's sky behind: post.js skips it)
       drawSky: () => this.renderer.render(this.universe.scene, this.universe.camera),
       drawScene: () => this.renderer.render(this.scene, this.camera),
     });
@@ -452,6 +467,7 @@ class NightWorld {
     this.resizeObserver.disconnect();
     this.intersectionObserver.disconnect();
     this.setSound(false);
+    if (this.sharesSky) lookSky(0, 0);
     this.crystals?.dispose();
     this.land?.dispose();
     this.universe?.dispose();

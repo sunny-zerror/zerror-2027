@@ -3,10 +3,13 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  CustomBlending,
   Euler,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
+  OneFactor,
+  OneMinusConstantAlphaFactor,
   PMREMGenerator,
   PointLight,
   Scene,
@@ -287,7 +290,7 @@ function createSolidMaterial(geometry, { color, look: own = {} }, uniforms) {
     // The shine sweeping through them now and then — off for a still frame (reduced motion)
     uShine: { value: 1 },
   });
-  return new ShaderMaterial({
+  const material = new ShaderMaterial({
     uniforms,
     vertexShader: /* glsl */ `
       attribute float aHeight;
@@ -389,11 +392,26 @@ function createSolidMaterial(geometry, { color, look: own = {} }, uniforms) {
         float shine = exp(-across * across) * step(since, ${look.shine.sweep.toFixed(2)}) * uShine;
         color += vec3(0.75, 0.88, 1.0) * shine * (0.5 + 0.5 * facet) * ${look.shine.strength.toFixed(1)};
 
-        // As it's to be shown: past the finish (post.js), but for the bloom round its glints
-        gl_FragColor = vec4(min(color, vec3(24.0)), 2.0 * uWorld);
+        // As it's to be shown: past the finish (post.js), but for the bloom round its glints — and
+        // only as much as it's there (uWorld: blended over what's behind by the material's constant)
+        gl_FragColor = vec4(min(color, vec3(24.0)) * uWorld, 2.0 * uWorld);
       }
     `,
   });
+  // Fading in and out (the user, 2026-12-15: they popped): the alpha is post.js's "shown" flag, so
+  // it can't blend them — the draw's constant alpha does, set to uWorld before each draw
+  Object.assign(material, {
+    transparent: true,
+    blending: CustomBlending,
+    blendSrc: OneFactor,
+    blendDst: OneMinusConstantAlphaFactor,
+    blendSrcAlpha: OneFactor,
+    blendDstAlpha: OneMinusConstantAlphaFactor,
+  });
+  material.onBeforeRender = () => {
+    material.blendAlpha = uniforms.uWorld.value;
+  };
+  return material;
 }
 
 /**

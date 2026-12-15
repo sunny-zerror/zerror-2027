@@ -46,9 +46,12 @@ import { loadIglooRoom, preloadIglooRoom } from "@/lib/webgl/igloo-room";
 import { Fluid } from "@/lib/webgl/fluid";
 import { createIceCut, glslIceCut } from "@/lib/webgl/ice-cut";
 import { glslBitangentNoise, glslFit, glslLinearStep, glslRotateY, glslTiming } from "@/lib/webgl/glsl";
+import { skyVersion } from "@/lib/page-sky";
 import { DRIFT_SPEED, glslNightGradient, readHex, toOklab } from "@/lib/webgl/night-gradient";
 import { createFullscreenTriangle, createPassMaterial, Pass, passVertexShader } from "@/lib/webgl/pass";
+import { createUniverse } from "@/lib/webgl/planet/universe";
 import { shapes } from "@/lib/webgl/shapes";
+import { skyView } from "@/lib/webgl/sky-view";
 import { bakeVoxelVolume, createVoxelVolume, TONES, warmBaker } from "@/lib/webgl/voxels";
 import { whenEntered } from "@/utils/entry";
 
@@ -80,6 +83,10 @@ import { whenEntered } from "@/utils/entry";
  * (brick-platform.js), or its footer's floor (igloo-floor.js) — comes up with the element, then
  * rides it away; the platform is drawn in the same scene, so the particles stand on it and its
  * glow blooms with them.
+ *
+ * As Home's backdrop (view.backdrop "stars", the user 2026-12-15) its background is the page's one
+ * sky instead of the night gradient — the hero's stars (planet/universe.js), seen as page-sky.js says
+ * — drawn every frame it's on screen, behind every section, whether the particles are out or not.
  */
 const IGLOO = {
   particles: 150000,
@@ -304,6 +311,18 @@ function footOf({ rows }) {
   const last = row.length - 1 - [...row].reverse().findIndex((char) => char !== ".");
   return new Vector3((width / 2 - (first + last) / 2 - 0.5) * voxel, (rows.length / 2 - bottom - 1) * voxel, 0);
 }
+
+/**
+ * A baked volume goes up to the GPU `slices` of its depth a frame (uploadVolume): 8 slices of a 128³
+ * field are 512 KB — a few ms — where all of it at once stalled a frame for ~300 ms
+ */
+const UPLOAD = { slices: 8 };
+
+/**
+ * How long the first frame waits, at most, for the shaders compiling ahead (ms) — should the browser
+ * never say they're done (a lost context), the shape is drawn anyway
+ */
+const COMPILE_WAIT = 5000;
 
 /** Runs `callback` when the browser has a moment (soon regardless), returning how to cancel it */
 function whenIdle(callback) {
@@ -763,6 +782,9 @@ const backgroundFragmentShader = /* glsl */ `
   uniform vec3 uVoidLab;
   uniform float uBlackout;
 
+  // Home: the page's sky, drawn for the frame (drawStars)
+  uniform sampler2D tStars;
+
   varying vec2 vUv;
 
   ${glslNightGradient}
@@ -772,6 +794,11 @@ const backgroundFragmentShader = /* glsl */ `
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
   }
 
+  #ifdef STARS
+  void main() {
+    gl_FragColor = texture2D(tStars, vUv);
+  }
+  #else
   void main() {
     // The drifting night (night-gradient.js), the same field the Home hero's sphere sits in
     float amount = nightAmount(vUv, uAspect, uTime);
@@ -795,6 +822,7 @@ const backgroundFragmentShader = /* glsl */ `
 
     gl_FragColor = vec4(max(oklabToLinear(lab), 0.0), 1.0);
   }
+  #endif
 `;
 
 /** The footer's bloom, fed the particles alone so the night sky doesn't glow with them */
@@ -1081,13 +1109,19 @@ class ParticleVolume {
     this.points.layers.enable(BLOOM_LAYER);
     this.scene.add(this.points);
 
-    this.background = this.createBackground();
-    this.scene.add(this.background);
-
     // With the shape away (view.presence 0), the background alone: soft all over, so it's drawn at
     // half the resolution and stretched over the canvas — a quarter of the work, and none of the
-    // post-processing — then encoded to sRGB and dithered as the last pass does
+    // post-processing — then encoded to sRGB and dithered as the last pass does. Home's sky (the
+    // page's stars: view.backdrop "stars") is drawn into it at the full resolution every frame, for
+    // the background to show — the stars are points, nothing soft
     this.backgroundTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
+    this.sky =
+      this.view.backdrop === "stars"
+        ? createUniverse({ small: host.clientWidth < DETAIL.minWidth, milkyWay: false })
+        : null;
+    this.skyTime = 0;
+    this.background = this.createBackground();
+    this.scene.add(this.background);
     this.backgroundCopy = new Mesh(
       createFullscreenTriangle(),
       new ShaderMaterial({
@@ -1182,6 +1216,19 @@ class ParticleVolume {
     // the spot — drawn ahead, unseen, while the page is behind Home's cover (warm); the platform's
     // asked for now, for that
     this.preparePlatform();
+    // The particles' and their simulation's shaders compiled side by side, off the page's thread where
+    // the browser can, before the first frame draws them (else that frame compiles them all, a stall
+    // the page shows — on an expertise page opened from the menu, with no loading screen over it)
+    this.simulationReady = false;
+    this.pass.mesh.material = this.simulation;
+    this.renderer.setRenderTarget(this.targets[0]);
+    const simulation = this.renderer.compileAsync(this.pass.scene, this.pass.camera).catch(() => {});
+    this.renderer.setRenderTarget(null);
+    // (and the post-processing's: compilePasses)
+    const compiled = Promise.all([simulation, this.compileAhead([this.points]), this.compilePasses()]);
+    Promise.race([compiled, new Promise((resolve) => window.setTimeout(resolve, COMPILE_WAIT))])
+      .then(() => this.warmSteps())
+      .then(() => (this.simulationReady = true));
     warmUp(() => this.warm());
   }
 
@@ -1192,7 +1239,10 @@ class ParticleVolume {
    */
   refineVolume(source) {
     const { draft, shapeName } = this;
-    bakeVoxelVolume(source, { resolution: this.detail.volume, fill: IGLOO.volumeFill }).then((volume) => {
+    bakeVoxelVolume(source, { resolution: this.detail.volume, fill: IGLOO.volumeFill }).then(async (volume) => {
+      if (this.disposed) return volume.dispose();
+      // Up to the GPU a few slices a frame first, not all at once by the frame that first draws with it
+      await this.uploadVolume(volume);
       if (this.disposed) return volume.dispose();
       this.draft = null;
       this.volume = volume;
@@ -1202,7 +1252,172 @@ class ParticleVolume {
         else if (uniform.value === draft.tone) uniform.value = volume.tone;
       }
       draft.dispose();
+      return undefined;
     });
+  }
+
+  /**
+   * `textures` up to the GPU one at a time, each when the browser has a moment — so none is uploaded
+   * on the spot by the frame that first draws with it (a 128³ volume, a floor's colour: a long
+   * frame each). Resolves once they're all up (or it's been taken down)
+   */
+  uploadAhead(textures) {
+    return textures.reduce(
+      (chain, texture) =>
+        chain.then(
+          () =>
+            new Promise((resolve) => {
+              whenIdle(() => {
+                if (!this.disposed && texture) this.renderer.initTexture(texture);
+                resolve();
+              });
+            }),
+        ),
+      Promise.resolve(),
+    );
+  }
+
+  /**
+   * What the first frames would otherwise do all at once, a frame each: the particles' starting
+   * positions, speeds and origins and the shape's textures up to the GPU, then a step of the fluid
+   * that stirs them (its passes' shaders) and of their simulation — so the first frame drawn, and
+   * the entrance's first steps, are no longer long stalls
+   */
+  async warmSteps() {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    for (const texture of [this.initial?.position, this.initial?.velocity, this.origin]) {
+      if (this.disposed) return;
+      if (texture) this.renderer.initTexture(texture);
+      await frame();
+    }
+    // The shape's own volume (its full 128³ one where it's made on the spot: Home's, formed ahead) a few slices a frame
+    await this.uploadVolume(this.volume);
+    if (this.disposed) return;
+    this.fluid.step(this.time, 1, this.aspect ?? 1);
+    await frame();
+    // And a still step of the particles' own simulation (no time passing): the first draw into its
+    // float targets is a long stall on the GPU's side (ANGLE fits the shader to them then), unseen here
+    if (this.disposed) return;
+    this.simulate(0);
+    await frame();
+  }
+
+  /**
+   * A baked volume's two 3D textures (voxels.js, n³ bytes) up to the GPU a few slices a frame
+   * (UPLOAD.slices) — whole, each is a long frame (an 8 MB 128³ field took ~300 ms here); resolves
+   * once both are up. The texture's storage is made first, empty, then filled slice by slice
+   */
+  uploadVolume(volume) {
+    return [volume.field, volume.tone].reduce(
+      (chain, texture) => chain.then(() => this.uploadSliced(texture)),
+      Promise.resolve(),
+    );
+  }
+
+  uploadSliced(texture) {
+    const { renderer } = this;
+    if (this.disposed || renderer.properties.get(texture).__webglTexture) return Promise.resolve();
+    const gl = renderer.getContext();
+    const { data, width, height, depth } = texture.image;
+    // Its storage, nothing in it yet
+    texture.source.dataReady = false;
+    renderer.initTexture(texture);
+    texture.source.dataReady = true;
+    const perSlice = data.length / depth;
+    const format = texture.format === RGBAFormat ? gl.RGBA : gl.RED;
+    return new Promise((resolve) => {
+      let z = 0;
+      const step = () => {
+        if (this.disposed) return resolve();
+        const count = Math.min(UPLOAD.slices, depth - z);
+        renderer.state.bindTexture(gl.TEXTURE_3D, renderer.properties.get(texture).__webglTexture);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        const slices = data.subarray(z * perSlice, (z + count) * perSlice);
+        gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, z, width, height, count, format, gl.UNSIGNED_BYTE, slices);
+        z += count;
+        if (z < depth) requestAnimationFrame(step);
+        else resolve();
+        return undefined;
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  /**
+   * Shaders for what's in the scene now (`show`: objects drawn for it though hidden yet — the floor and
+   * the room before they come in), compiled side by side off the page's thread where the browser can
+   * — as they'll be drawn, into the composer's linear buffer — rather than on the spot by the frame
+   * that first draws them
+   */
+  compileAhead(show = []) {
+    const was = show.map((object) => object.visible);
+    show.forEach((object) => (object.visible = true));
+    this.renderer.setRenderTarget(this.composer.inputBuffer);
+    // (compileAsync gathers what it compiles at once: shown only for that)
+    const compiled = this.renderer.compileAsync(this.scene, this.camera).catch(() => {});
+    this.renderer.setRenderTarget(null);
+    show.forEach((object, index) => (object.visible = was[index]));
+    return compiled;
+  }
+
+  /**
+   * The post-processing's shaders — the bloom's, SMAA's, the ice cut's: each pass's and those its
+   * effects draw with on their own — compiled as compileAhead does, else the first frame compiles them
+   * one after another (a stall of up to half a second). Each into what it draws to: the last pass the
+   * screen, the others the composer's linear buffers
+   */
+  compilePasses() {
+    const { composer, renderer } = this;
+    const materials = new Set();
+    const seen = new Set();
+    const skip = (value) =>
+      value.isWebGLRenderer ||
+      value.isScene ||
+      value.isCamera ||
+      value.isTexture ||
+      value.isRenderTarget ||
+      value.isBufferGeometry;
+    const gather = (value) => {
+      if (!value || typeof value !== "object" || seen.has(value) || ArrayBuffer.isView(value)) return;
+      seen.add(value);
+      if (value.isMaterial) materials.add(value);
+      else if (!skip(value)) Object.values(value).forEach(gather);
+    };
+    composer.passes.forEach(gather);
+    const toScreen = composer.passes.at(-1).fullscreenMaterial;
+    const triangle = createFullscreenTriangle();
+    const sceneOf = (list) =>
+      new Scene().add(...list.map((material) => Object.assign(new Mesh(triangle, material), { frustumCulled: false })));
+    const others = [...materials].filter((material) => material !== toScreen);
+    const compiled = [];
+    if (others.length) {
+      renderer.setRenderTarget(composer.inputBuffer);
+      compiled.push(renderer.compileAsync(sceneOf(others), this.camera));
+    }
+    renderer.setRenderTarget(null);
+    if (toScreen) compiled.push(renderer.compileAsync(sceneOf([toScreen]), this.camera));
+    return Promise.all(compiled)
+      .catch(() => {})
+      .finally(() => triangle.dispose());
+  }
+
+  /** Every texture a set of meshes draws with */
+  texturesOf(objects) {
+    const textures = new Set();
+    objects.forEach((object) =>
+      object?.traverse(({ material }) => {
+        [material]
+          .flat()
+          .filter(Boolean)
+          .forEach((each) => {
+            Object.values(each.uniforms ?? {}).forEach(({ value }) => value?.isTexture && textures.add(value));
+            Object.values(each).forEach((value) => value?.isTexture && textures.add(value));
+          });
+      }),
+    );
+    return [...textures];
   }
 
   /**
@@ -1332,7 +1547,9 @@ class ParticleVolume {
           uCanvasSize: { value: new Vector2(1, 1) },
           uVoidLab: { value: toOklab(black) },
           uBlackout: { value: 0 },
+          tStars: { value: this.backgroundTarget.texture },
         },
+        defines: this.sky ? { STARS: "" } : {},
         vertexShader: /* glsl */ `
           varying vec2 vUv;
           void main() {
@@ -1412,9 +1629,11 @@ class ParticleVolume {
     // Sizes the canvas (CSS too: a canvas doesn't stretch between left / right like a box would)
     this.composer.setSize(width, canvasHeight);
     this.bloomSource.setSize(Math.round(width * pixelRatio), Math.round(canvasHeight * pixelRatio));
+    // The night gradient at half the resolution; the page's sky at the full
+    const share = this.sky ? 1 : 0.5;
     this.backgroundTarget.setSize(
-      Math.max(1, Math.round((width * pixelRatio) / 2)),
-      Math.max(1, Math.round((canvasHeight * pixelRatio) / 2)),
+      Math.max(1, Math.round(width * pixelRatio * share)),
+      Math.max(1, Math.round(canvasHeight * pixelRatio * share)),
     );
     this.aspect = width / canvasHeight;
 
@@ -1624,6 +1843,10 @@ class ParticleVolume {
           room.group.visible = false;
           this.scene.add(room.group);
         }
+        // Their shaders and textures made ready now, in quiet moments — not by the frames that first
+        // draw them as they come in (each a long frame of its own, mid-entrance)
+        const parts = [platform.mesh, room?.group].filter(Boolean);
+        return this.compileAhead(parts).then(() => this.uploadAhead(this.texturesOf(parts)));
       });
     };
     if (this.view.land > 0) this.platformLoading = load();
@@ -1721,13 +1944,20 @@ class ParticleVolume {
     const name = (this.view.shapes ?? []).find((candidate) => shapes[candidate] && !this.shapeVolumes.has(candidate));
     if (!name) return;
     this.bakingShape = true;
-    bakeVoxelVolume(shapes[name], { resolution: this.detail.volume, fill: IGLOO.volumeFill }).then((volume) => {
-      this.bakingShape = false;
-      // Gone, or a switch couldn't wait and baked it on the spot meanwhile
-      if (this.disposed || this.shapeVolumes.has(name)) return volume.dispose();
-      this.shapeVolumes.set(name, volume);
-      this.makeShapeVolumes();
-    });
+    bakeVoxelVolume(shapes[name], { resolution: this.detail.volume, fill: IGLOO.volumeFill })
+      // Up to the GPU a few slices a frame, so the switch to it doesn't upload it all at once
+      .then(async (volume) => {
+        await this.uploadVolume(volume);
+        return volume;
+      })
+      .then((volume) => {
+        this.bakingShape = false;
+        // Gone, or a switch couldn't wait and baked it on the spot meanwhile
+        if (this.disposed || this.shapeVolumes.has(name)) return volume.dispose();
+        this.shapeVolumes.set(name, volume);
+        this.makeShapeVolumes();
+        return undefined;
+      });
   }
 
   /**
@@ -1833,14 +2063,19 @@ class ParticleVolume {
     const shape = (this.view.targets ?? []).map((target) => target.shape).find((name) => !this.splitVolumes.has(name));
     if (!shape) return;
     this.bakingSplit = true;
-    bakeVoxelVolume(shapes[shape] ?? shapes.gear, { resolution: this.detail.volume, fill: IGLOO.volumeFill }).then(
-      (volume) => {
+    bakeVoxelVolume(shapes[shape] ?? shapes.gear, { resolution: this.detail.volume, fill: IGLOO.volumeFill })
+      // Up to the GPU a few slices a frame before the split draws with it
+      .then(async (volume) => {
+        await this.uploadVolume(volume);
+        return volume;
+      })
+      .then((volume) => {
         this.bakingSplit = false;
         if (this.disposed || this.splitVolumes.has(shape)) return volume.dispose();
         this.splitVolumes.set(shape, volume);
         this.makeSplitVolumes();
-      },
-    );
+        return undefined;
+      });
   }
 
   /**
@@ -1942,7 +2177,9 @@ class ParticleVolume {
       }
       const { left, width, scale, turn, presence, land = 0, drop = 0, landTarget } = this.view;
       const landAt = land > 0 && landTarget ? Math.round(landTarget.getBoundingClientRect().top) : 0;
-      const place = `${left} ${width} ${scale} ${turn} ${presence} ${land} ${landAt} ${Boolean(this.platform)} ${this.shapeName} ${this.view.cut} ${this.view.cutOut} ${this.view.pull}`;
+      // (Home's sky: whenever it changes — the hero's still turning it, the page holding it back)
+      const sky = this.sky ? skyVersion() : 0;
+      const place = `${left} ${width} ${scale} ${turn} ${presence} ${land} ${landAt} ${Boolean(this.platform)} ${this.shapeName} ${this.view.cut} ${this.view.cutOut} ${this.view.pull} ${sky}`;
       if (place === drawn) return;
       drawn = place;
       this.updateCamera();
@@ -1962,16 +2199,24 @@ class ParticleVolume {
   }
 
   tick(_time, deltaTime) {
-    // Off screen, or covered (the page sets view.hidden; Home's hero, its planet filling the screen,
-    // says so through cover.js), nothing is simulated or drawn — which cover.js passes on
-    const drawing = this.visible && !this.view.hidden && !backdropCovered();
-    setBackdropDrawing(this, drawing);
+    // Its shaders still compiling ahead, its textures going up (warmSteps): nothing drawn yet (a few
+    // frames — the page's background shows), else that first frame does it all on the spot, a stall
+    // of half a second (the loading screen frozen, or the page, opened from the menu)
+    if (!this.simulationReady) return;
+    // Off screen, or covered (the page sets view.hidden, or says so through cover.js), nothing is
+    // simulated or drawn — which cover.js passes on (Home's sky going on alone isn't drawing to stall)
+    const covered = backdropCovered();
+    const drawing = this.visible && !this.view.hidden && !covered;
+    setBackdropDrawing(this, drawing && (!this.sky || (this.view.presence ?? 1) > 0));
+    // Home's sky turns on — its stars twinkling, wheeling, shooting — wherever the page is
+    if (this.sky) this.skyTime += Math.min(deltaTime, 100) / 1000;
     if (!drawing) {
       // Its particles unseen, their sound falls silent
       if (this.view.sound) siteSound.setLevel("particles", 0);
       // Hidden by the page (Home, past What we do) with the shape still in its last frame: the night
-      // alone, once — the vacant spaces between the sections further down show it
-      if (this.visible && this.view.hidden && !this.nightOnly && !backdropCovered()) this.renderNight();
+      // alone, once — the vacant spaces between the sections further down show it. Home's sky, every
+      // frame: it's behind every section
+      if (this.visible && !covered && (this.sky || (this.view.hidden && !this.nightOnly))) this.renderNight();
       return;
     }
     // In 60fps frames, capped (as the Igloo engine's) so a long pause doesn't fling the particles
@@ -2120,11 +2365,39 @@ class ParticleVolume {
     }
   }
 
-  /** The background alone, at half the resolution (see backgroundTarget), stretched over the canvas */
+  /**
+   * Home's sky for the frame (page-sky.js: seen as the hero's camera last saw it, climbing up into the
+   * stars past it, down again for the closing call) into backgroundTarget, at the full resolution
+   */
+  drawStars() {
+    const { renderer, backgroundTarget: target } = this;
+    const view = skyView(target.width / Math.max(1, target.height));
+    this.sky.update({
+      camera: view,
+      time: this.skyTime,
+      pixelRatio: renderer.getPixelRatio(),
+      width: target.width,
+      height: target.height,
+      opacity: view.opacity,
+    });
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x000000, 1);
+    renderer.clear();
+    renderer.render(this.sky.scene, this.sky.camera);
+    renderer.setClearColor(0x000000, 0);
+  }
+
+  /**
+   * The background alone, at half the resolution (see backgroundTarget), stretched over the canvas —
+   * or Home's sky, at the full
+   */
   renderNight() {
     const { renderer, camera } = this;
-    renderer.setRenderTarget(this.backgroundTarget);
-    renderer.render(this.background, camera);
+    if (this.sky) this.drawStars();
+    else {
+      renderer.setRenderTarget(this.backgroundTarget);
+      renderer.render(this.background, camera);
+    }
     renderer.setRenderTarget(null);
     renderer.render(this.backgroundCopyScene, camera);
     this.nightOnly = true;
@@ -2141,6 +2414,8 @@ class ParticleVolume {
       return;
     }
     this.nightOnly = false;
+    // Home's sky, for the background (and the far side of a crack) to show
+    if (this.sky) this.drawStars();
 
     // A cut under way — in from the hero (view.cut) or out to Clients (view.cutOut): the night alone,
     // for the other side of the crack — at half the resolution, as when it's alone — and the noise
@@ -2151,6 +2426,9 @@ class ParticleVolume {
       const arriving = into > 0 && into < 1;
       this.cutPass.enabled = arriving || (out > 0 && out < 1);
       this.iceCut.set(arriving ? into : out, { aspect: this.aspect, second: arriving });
+      // Leaving, the crack slants as the clone's does where the page asks (view.leaveSlope: Home's
+      // What we do → Clients); coming in, level
+      this.iceCut.uniforms.uIceSlope.value = arriving ? SECTION_CUT.slope : (this.view.leaveSlope ?? SECTION_CUT.slope);
       // Black below the chapter's top (screens down it: cutEdge) coming in; all of the far side,
       // leaving — or the night there, where the next section sees through to it (view.cutNight:
       // an expertise hero's cut to its reel)
@@ -2160,8 +2438,11 @@ class ParticleVolume {
       this.cutPass.fullscreenMaterial.uniforms.uBlackBelow.value = arriving ? 0 : leaveBlack;
       if (this.cutPass.enabled) {
         if (!this.still) this.iceCut.jitter();
-        renderer.setRenderTarget(this.backgroundTarget);
-        renderer.render(this.background, camera);
+        // (Home's sky is already there)
+        if (!this.sky) {
+          renderer.setRenderTarget(this.backgroundTarget);
+          renderer.render(this.background, camera);
+        }
       }
     }
 
@@ -2206,6 +2487,7 @@ class ParticleVolume {
 
     this.composer.dispose();
     this.iceCut?.dispose();
+    this.sky?.dispose();
     this.bloomSource.dispose();
     this.backgroundTarget.dispose();
     this.fluid.dispose();

@@ -134,6 +134,9 @@
      side of the name → px-ticker-pad, and the gap to the names beside it → gap-x-ticker-gap (the user, 2026-12-11). The room held on screen while the scroll goes
      through the services — a screen of it for each of src/data/homeServices.js's four → h-what-we-do */
   --spacing-what-we-do: 400svh;
+  /* …and the room it keeps from the statement above it, so the room's ring and forcefield come up
+     clear of its words (the user, 2026-12-15: "add spacing between them") → mt-what-we-do-gap */
+  --spacing-what-we-do-gap: 25svh;
   --spacing-service-shape: min(45.8vw, 60svh);
   --spacing-service-arrow-at: calc(var(--spacing-service-shape) * 0.633);
   --spacing-service-arrow: calc(var(--spacing-service-shape) * 0.137);
@@ -152,7 +155,7 @@
   --spacing-zcom-lead: 45vw;
   /* About's walk through the planet world, one pinned scroll — about a screen of it for each move
      between stops, about three at the lake while the scroll lights its four values in turn, the last
-     stop held at its end for the cut into the team → h-walk */
+     stop held at its end, its words going up with it as the camera climbs into the stars → h-walk */
   --spacing-walk: 890svh;
   /* How a month runs on phones: the phone's card, held under the header as the steps scroll up under it → h-phone-card */
   --spacing-phone-card: 45svh;

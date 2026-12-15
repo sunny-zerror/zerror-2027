@@ -6,7 +6,7 @@ import Button from "@/components/ui/Button";
 import { siteConfig } from "@/config/site";
 import { siteSound } from "@/lib/audio/site-sound";
 import { cn } from "@/utils/cn";
-import { enterSite } from "@/utils/entry";
+import { ENTER_FADE, enterSite } from "@/utils/entry";
 
 /** The footer's letter SVGs (public/images/common/footer/) and their drawn sizes */
 const LETTERS = { z: [313, 313], e: [331, 332], r: [66, 109], o: [90, 109] };
@@ -18,7 +18,7 @@ const WORD = "zerror";
 const DELAYS = [0, 0.7, 0.25, 1.1, 0.45, 0.9];
 
 /** How long the screen takes to fade away once the visitor has entered (ms) */
-const FADE = 600;
+const FADE = ENTER_FADE;
 
 /**
  * The loading screen, and the site's door: a full black screen with "zerror" in white — the

@@ -99,17 +99,36 @@ export function cutShift(progress, calm = false) {
  * the cut at its top and at its foot have gone (0–1); its box's bottom edge `bottom` px above the
  * screen's, the screen `screen` px tall. It shows below the crack at its top and above the one at its
  * foot. The crack is soft: all cut past one line, not at all short of another parallel to it — where
- * the shaders' cut is 1 and 0, the ice at its mean
+ * the shaders' cut is 1 and 0, the ice at its mean.
+ *
+ * `slope` (the clone's own crack, ICE_CUT.slope — What we do → Clients, the user 2026-12-15): the crack
+ * slants as the shaders' does, lower to the right — up `slope` px for each px leftwards, sweeping that
+ * much faster to cross the whole screen — so the mask needs the box's `left` and `width` (px across
+ * the screen) and `height` too. Its bend, the ice's wander along the crack, it can't follow: the
+ * crack's straight middle
  */
-export function cutMask({ arrive = 0, leave = 0 }, { bottom, screen }) {
+export function cutMask({ arrive = 0, leave = 0 }, { bottom, screen, slope = 0, left = 0, width, height }) {
   const arriving = arrive > 0 && arrive < 1;
   const leaving = leave > 0 && leave < 1;
   if (!arriving && !leaving) return "";
   const { ice } = ICE_CUT.margins;
-  // The band's two lines up the screen (screens), as px from the box's foot
+  const across = typeof window === "undefined" ? screen : window.innerWidth;
+  // The shaders' slope over the screen's height (uIceSlope × aspect), and how far a gradient stop is
+  // along the mask's gradient for a point of the crack — a level crack: px from the box's foot; a
+  // slanted one: along the gradient square to it, from where it starts (its corner's projection)
+  const tilt = slope * (across / screen);
+  const angle = Math.atan(slope);
+  const length = slope ? (width ?? across) * Math.sin(angle) + (height ?? screen) * Math.cos(angle) : 0;
+  const start = slope
+    ? bottom +
+      (height ?? screen) / 2 -
+      (Math.cos(angle) * length) / 2 +
+      slope * (left + (width ?? across) / 2 - (Math.sin(angle) * length) / 2)
+    : 0;
+  const at = (line) => `${(slope ? (line * screen - start) * Math.cos(angle) : line * screen - bottom).toFixed(1)}px`;
+  // The band's two lines up the screen (screens) — where the shaders' cut is 1 and 0
   const lines = (progress) => {
-    const band = -BAND + (1 + BAND) * progress;
-    const at = (line) => `${(line * screen - bottom).toFixed(1)}px`;
+    const band = -BAND + (1 + BAND) * progress * (1 + tilt);
     return { cut: at(band + (BAND * (1 - MEAN.ice)) / (1 + ice)), clear: at(band + BAND * (1 - MEAN.ice / (1 + ice))) };
   };
   const stops = [];
@@ -121,5 +140,6 @@ export function cutMask({ arrive = 0, leave = 0 }, { bottom, screen }) {
     const { cut, clear } = lines(arrive);
     stops.push(`#000 ${cut}`, `transparent ${clear}`);
   }
-  return `linear-gradient(to top, ${stops.join(", ")})`;
+  const direction = slope ? `${((angle * 180) / Math.PI).toFixed(3)}deg` : "to top";
+  return `linear-gradient(${direction}, ${stops.join(", ")})`;
 }

@@ -1,4 +1,5 @@
 import SampleDashboard from "./sample-dashboard/SampleDashboard";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 /**
  * See one in action: the kind of software we build, as a sample to click around in — Minutes, a
@@ -13,16 +14,16 @@ export default function SoftwareAndToolsInAction() {
       data-shape="behind"
       className="relative flex flex-col gap-grid bg-night/85 pb-section text-paper md:min-h-svh md:bg-transparent md:pb-header"
     >
-      <div className="container flex py-section flex-col items-center justify-center text-center">
-        <h2 className="h2 secondary-font" data-heading-effect>
-          See one in action
+      <div className="container flex flex-col items-center justify-center py-section text-center">
+        <h2 className="h2 secondary-font">
+          <ScrambleReveal lines={["See one in action"]} />
         </h2>
         <p className="mt-4 max-w-xl text-body-lg text-mist">
           A sample dashboard of the kind of software we build — a meeting notetaker. Click around.
         </p>
       </div>
 
-      <div className="container  flex grow items-center" data-reveal>
+      <div className="container flex grow items-center" data-reveal>
         <SampleDashboard />
       </div>
     </section>

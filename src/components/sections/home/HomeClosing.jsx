@@ -10,6 +10,7 @@ import { siteSound } from "@/lib/audio/site-sound";
 import { createGlitch, GLITCH_SCALE } from "@/lib/glitch";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { createScramble } from "@/lib/text-scramble";
+import { climbSky } from "@/lib/page-sky";
 
 /**
  * The sentence's four pictures, in reading order — each falls onto the footer letter that names it
@@ -49,6 +50,9 @@ const SCRAMBLE_IN = { start: "top 80%", scale: 1.2, outScale: 0.6 };
 /** Only where the footer shows its letters (md up), and for those who don't mind motion */
 const MOTION = "(min-width: 48rem) and (prefers-reduced-motion: no-preference)";
 
+/** For those who don't mind motion */
+const MOVING = "(prefers-reduced-motion: no-preference)";
+
 const cssColor = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 /** A picture inside the sentence, the height of its line (TILES[index]) */
@@ -69,12 +73,15 @@ function Tile({ index }) {
 /**
  * The closing call (Home chapter 06): one sentence with its four pictures inline — the sphere, the
  * pencil, the browser, the rocket — over the planet at night, and the page's one primary button. The
- * planet is live (NightWorld): the hero's land and sky without its gate, solid blue crystals on the
- * snow — made as the page loads, behind the hero's black curtain, so it's in long before anyone
- * scrolls to it.
+ * planet is live (NightWorld): the hero's land without its gate, solid blue crystals on the snow —
+ * made as the page loads, behind the hero's black curtain, so it's in long before anyone scrolls to
+ * it. Over it the page's one sky (page-sky.js — the user, 2026-12-15: the same stars behind every
+ * section): no background of its own, its world leaving its sky out.
  *
  * It comes up after Clients as the page scrolls — no cut between them (the user, 2026-12-10: Home's
- * only cut is What we do → Clients).
+ * only cut is What we do → Clients). Past the hero the page's view has been climbing up into the
+ * stars; as the call comes up it comes back down with the call's own view, out of the night onto
+ * the snow (climbSky, night-world.js RISE).
  *
  * Then the page's end (Closing → Footer slider), scrubbed by the scroll: the words fade back while
  * the pictures grow, lift out of the sentence and fall, each on its own curve, onto the footer's
@@ -109,6 +116,19 @@ export default function HomeClosing() {
       return () => scramble.set(false);
     },
     { scope: sectionRef, dependencies: [calm], revertOnUpdate: true },
+  );
+
+  // The page's sky climbs up into the stars from the hero's foot, and comes back down as the call
+  // comes up — none with reduced motion, as the call's view doesn't come down either
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add(MOVING, () => {
+        const hero = document.querySelector("[data-sky-climb]");
+        return hero ? climbSky(hero, sectionRef.current) : undefined;
+      });
+    },
+    { scope: sectionRef },
   );
 
   useGSAP(
@@ -259,9 +279,9 @@ export default function HomeClosing() {
       <section
         ref={sectionRef}
         aria-labelledby="closing-title"
-        className="relative isolate flex min-h-svh items-center overflow-hidden bg-void text-paper"
+        className="relative isolate flex min-h-svh items-center overflow-hidden text-paper"
       >
-        <NightWorld rise className="-z-10" />
+        <NightWorld rise sky className="-z-10" />
         <div ref={wordsRef} className="container flex flex-col items-center gap-stack py-section text-center">
           <h2 ref={sentenceRef} id="closing-title" className="text-h2 leading-tight md:text-h1">
             <ScrambleText

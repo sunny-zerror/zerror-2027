@@ -7,12 +7,11 @@ import ScrambleText from "@/components/ui/ScrambleText";
 import { siteConfig } from "@/config/site";
 import { walkStills, walkStops, walkValues } from "@/data/aboutWalk";
 import { siteSound } from "@/lib/audio/site-sound";
-import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { CUT_SCROLL, cutEdge, cutMask } from "@/lib/ice-cut";
+import { gsap, useGSAP } from "@/lib/gsap";
 import { createScramble } from "@/lib/text-scramble";
 import { whenEntered } from "@/utils/entry";
 import { cn } from "@/utils/cn";
-import { prefersReducedMotion } from "@/utils/motion";
+import { useAboutWorld } from "./AboutStage";
 
 /**
  * Where a stop's words sit — each in the calm part of its frame, never over the object. On phones
@@ -62,35 +61,28 @@ const stillAt = (progress) => walkStops.findLast((stop) => progress >= stop.at[0
 /** The lake's stop, where the values stand */
 const VALUES = walkStops.find((stop) => stop.id === "values");
 
-/** The last stop: its words stay to the walk's end, for the cut into the team to take them */
+/** The last stop: its words stay to the walk's end, going up the screen with its last screen as the team comes up */
 const LAST = walkStops.length - 1;
 
 /**
- * About's planet (docs/about-copy-deck.md, "The planet walk"), live (src/lib/webgl/about-world.js):
- * the studio room, across to the table, out through the arched door, down to the lake where the
- * four values stand in the water together, then up into the universe — scrubbed by the scroll. At
- * each stop the camera holds and the words scramble in, then scramble away as it moves on. At the
- * lake the values wait, dim: the scroll lights each in turn, its name and line under the label
- * (VALUE_WORDS).
+ * About's planet (docs/about-copy-deck.md, "The planet walk"), live — the page's one world
+ * (src/lib/webgl/about-world.js, held behind the whole page by AboutStage): the studio room, across to
+ * the table, out through the arched door, down to the lake where the four values stand in the water
+ * together, then up into the universe — scrubbed by the scroll. At each stop the camera holds and the
+ * words scramble in, then scramble away as it moves on. At the lake the values wait, dim: the scroll
+ * lights each in turn, its name and line under the label (VALUE_WORDS).
  *
  * The camera glides on one smooth path, slowing into each stop and easing out of it (the user,
  * 2026-12-09: no jolts — about-world.js), a screen or so of scroll for each move. The last stop's
- * words — who we build for — stay to the walk's end, and the walk cuts away into the team through the
- * IGLOO clone's ice cut (src/lib/ice-cut.js, CUT_SCROLL): nothing pinned through it — the walk scrolls
- * off at the page's pace, its foot frosted away into a level crack, the world cutting its side and
- * its lens opening wide, the team scrolling in under the same crack (IceCut; the user, 2026-12-14). Without WebGL the designer's frames stand in; with reduced motion the camera cuts from stop to
- * stop and the words fade.
+ * words — who we build for — stay to the walk's end and go up the screen with its last screen, no
+ * transition (the user, 2026-12-15), as the camera climbs on into the stars and the team comes up
+ * over them (AboutStage). Without WebGL the designer's frames stand in; with reduced motion the camera
+ * cuts from stop to stop and the words fade.
  */
 export default function AboutWalk() {
   const rootRef = useRef(null);
-  // The stage's words (and stills, without WebGL), which the crack takes as the walk leaves
-  const overlayRef = useRef(null);
-  const hostRef = useRef(null);
-  const worldRef = useRef(null);
+  const { world, failed } = useAboutWorld();
   const progressRef = useRef(0);
-  // How far the cut into the team has gone (0–1), the stage with it, and the lens's opening (0–1)
-  const cutRef = useRef({ progress: 0, lift: 0, wide: 0 });
-  const [failed, setFailed] = useState(false);
   const [still, setStill] = useState(walkStops[0].still);
   // The value the scroll's on at the lake (a quarter of the stop each)
   const [active, setActive] = useState(null);
@@ -100,37 +92,12 @@ export default function AboutWalk() {
   // The values' words, under the lake's label
   const valueWordsRef = useRef(null);
 
-  // The world: three.js is only downloaded here
-  useEffect(() => {
-    let world = null;
-    let cancelled = false;
-    import("@/lib/webgl/about-world").then(({ createAboutWorld }) => {
-      if (cancelled) return;
-      world = createAboutWorld(hostRef.current, {
-        surface: rootRef.current,
-        logo: siteConfig.logoLight,
-      });
-      worldRef.current = world;
-      if (!world) setFailed(true);
-      else {
-        world.setProgress(progressRef.current);
-        world.setHover(activeRef.current);
-        world.setCut(cutRef.current.progress, cutRef.current.lift, cutRef.current.wide);
-      }
-    });
-    return () => {
-      cancelled = true;
-      world?.dispose();
-      worldRef.current = null;
-    };
-  }, []);
-
   // The value the scroll is on glows, its name and line under the label
   useEffect(() => {
     activeRef.current = active;
-    worldRef.current?.setHover(active);
+    world.setHover(active);
     showValueRef.current?.(active);
-  }, [active]);
+  }, [active, world]);
 
   useGSAP(
     () => {
@@ -148,13 +115,15 @@ export default function AboutWalk() {
               trigger: rootRef.current,
               start: "top top",
               end: "bottom bottom",
-              scrub: motion ? 0.4 : true,
+              // Straight with the scroll: the page's own smoothing (Lenis) is the camera's only
+              // easing, so the world and the words move in step with the page (the user, 2026-12-15)
+              scrub: true,
             },
-            // The world follows the walk as the timeline plays it (eased by the scrub)
+            // The world follows the walk as the timeline plays it
             onUpdate() {
               const progress = this.progress();
               progressRef.current = progress;
-              worldRef.current?.setProgress(progress);
+              world.setProgress(progress);
               setStill(stillAt(progress));
             },
           });
@@ -222,7 +191,7 @@ export default function AboutWalk() {
             const words = copy.querySelector("[data-words]");
             const line = copy.querySelector("[data-line]");
             const first = from === 0;
-            // The last stop's words stay: the cut into the team takes them
+            // The last stop's words stay, going up the screen with the walk's last screen
             const stays = index === LAST;
             const arrive = first ? -Infinity : from - WORDS.early;
             const leave = to - WORDS.late;
@@ -335,7 +304,7 @@ export default function AboutWalk() {
           timeline.eventCallback("onUpdate", function update() {
             const progress = this.progress();
             progressRef.current = progress;
-            worldRef.current?.setProgress(progress);
+            world.setProgress(progress);
             setStill(stillAt(progress));
             place(progress);
           });
@@ -351,41 +320,17 @@ export default function AboutWalk() {
     { scope: rootRef },
   );
 
-  // The ice cut into the team (CUT_SCROLL.leave: the crack's band running along the walk's foot, the
-  // team's own along its top, IceCut): nothing held or pinned — the walk scrolls off at the
-  // page's pace (the user, 2026-12-14), its foot frosted away into the level crack, its words
-  // following it, the world cutting its side and opening its lens wide — the team scrolling in under
-  // it, its top cut too (IceCut). With reduced motion, the lens as it was
-  useGSAP(
-    () => {
-      const overlay = overlayRef.current;
-      const cut = ({ progress }) => {
-        const screen = window.innerHeight;
-        const calm = prefersReducedMotion();
-        // How far up the screen the walk's foot has gone (screens), at the page's own pace
-        const lift = Math.max(0, cutEdge.leave(progress));
-        const mask = cutMask({ leave: progress }, { bottom: lift * screen, screen });
-        Object.assign(overlay.style, { maskImage: mask, webkitMaskImage: mask });
-        const wide = calm ? 0 : progress * progress * (3 - 2 * progress);
-        cutRef.current = { progress, lift, wide };
-        worldRef.current?.setCut(progress, lift, wide);
-      };
-      ScrollTrigger.create({ trigger: rootRef.current, ...CUT_SCROLL.leave, onUpdate: cut, onRefresh: cut });
-      return () => {
-        Object.assign(overlay.style, { maskImage: "", webkitMaskImage: "" });
-      };
-    },
-    { scope: rootRef },
-  );
-
   return (
-    <section ref={rootRef} aria-label={`About ${siteConfig.name}`} className="relative h-walk bg-void text-paper">
-      {/* The stage, pinned while the walk plays */}
+    <section
+      ref={rootRef}
+      data-about-walk
+      aria-label={`About ${siteConfig.name}`}
+      className="relative h-walk text-paper"
+    >
+      {/* The words, held on the screen while the walk plays, over the page's world (AboutStage) */}
       <div className="sticky top-0 h-svh overflow-hidden">
-        {/* The world */}
-        <div ref={hostRef} aria-hidden="true" className="absolute inset-0" />
-        {/* Over it, what the crack takes with it: the designer's frames where WebGL can't run, the words */}
-        <div ref={overlayRef} className="pointer-events-none absolute inset-0">
+        {/* The designer's frames where WebGL can't run, the words */}
+        <div className="pointer-events-none absolute inset-0">
           {failed &&
             walkStills.map(({ id, alt }) => (
               <Image

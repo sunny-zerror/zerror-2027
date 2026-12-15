@@ -6,6 +6,7 @@ import { useActiveStep } from "@/lib/useActiveStep";
 import StepRuler from "@/components/ui/StepRuler";
 import { cn } from "@/utils/cn";
 import MonthPhone from "./month-phone/MonthPhone";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 /**
  * How a month runs — a white section read one step at a time (src/data/howAMonthRuns.js): the
@@ -66,11 +67,8 @@ export default function BrandingMarketingAndSeoHowAMonthRuns() {
                   >
                     {String(index + 1).padStart(2, "0")}
                   </span>
-                  <h3
-                    data-heading-effect
-                    className={cn("h4 mt-3 transition-colors duration-500", open ? "text-ink" : "text-ink/25")}
-                  >
-                    {step.title}
+                  <h3 className={cn("h4 mt-3 transition-colors duration-500", open ? "text-ink" : "text-ink/25")}>
+                    <ScrambleReveal lines={[step.title]} />
                   </h3>
                   <p
                     className={cn(

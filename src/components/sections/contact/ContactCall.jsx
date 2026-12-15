@@ -9,6 +9,7 @@ import { cn } from "@/utils/cn";
 import { clockOf, dayLabel, listTimeZones, shiftMonth, zoneNames } from "@/utils/dates";
 import { googleCalendarHref, icsHref } from "@/utils/invite";
 import { isEmail } from "@/utils/validate";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 const STEPS = 3;
 const KIND = "Video call";
@@ -223,7 +224,9 @@ export default function ContactCall({ lead }) {
           <span className="mx-auto center size-10 rounded-full bg-brand">
             <RiCheckLine aria-hidden="true" className="size-6" />
           </span>
-          <h2 className="h6 mt-5">You’re booked.</h2>
+          <h2 className="h6 mt-5">
+            <ScrambleReveal lines={["You’re booked."]} />
+          </h2>
           <p className="mx-auto mt-2 max-w-md text-caption text-paper/75">
             {dayLabel(day)} · {when} · {KIND}. The invite with the call link is on its way to your email.
           </p>

@@ -8,7 +8,8 @@ import ParticleVolume from "@/components/ui/ParticleVolume";
 import { homeServices } from "@/data/homeServices";
 import { siteSound } from "@/lib/audio/site-sound";
 import { ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { CUT_SCROLL, cutEdge, cutMask, PARALLAX_SCROLL } from "@/lib/ice-cut";
+import { cutMask, ICE_CUT, PARALLAX_SCROLL } from "@/lib/ice-cut";
+import { prefersReducedMotion } from "@/utils/motion";
 
 /**
  * The object's place (particle-volume.js LAND, as view.landing): its larger side `width` of the
@@ -18,8 +19,10 @@ import { CUT_SCROLL, cutEdge, cutMask, PARALLAX_SCROLL } from "@/lib/ice-cut";
  * its forcefield and under its ring of light (`room`, igloo-room.js) — every shape centred, floating
  * where the clone's do, the floor's top 0.345 under its middle — so the room reaches across the
  * screen round it. The engine is fixed behind the page, so object and room `ride` the stage: they
- * come in and go with it, and stay while it's held. Cutting away to Clients it keeps its view — no
- * wide angle, no pulling back (the user, 2026-12-14)
+ * come in and go with it, and stay while it's held. Cutting away to Clients its camera `pull`s away
+ * as the clone's does out of its links room (view.pull, particle-volume.js PULL: backing off and
+ * tilting down — the room shrinking away; the user, 2026-12-15: the clone's zoom out, not the wide
+ * angle of 2026-12-11, which went on 2026-12-14)
  */
 const LANDING = {
   width: 0.48,
@@ -31,6 +34,7 @@ const LANDING = {
   platform: "floor",
   room: true,
   ride: true,
+  pull: true,
 };
 
 /**
@@ -66,17 +70,21 @@ const clamp = (value) => Math.min(Math.max(value, 0), 1);
  * keyboard's arrow keys, or a swipe) scroll to the service before or after — none past the first or
  * the last. Nothing changes on its own, and the object doesn't turn.
  *
- * It comes up out of the hero and goes on to Clients as the page scrolls — nothing held (the user,
- * 2026-12-11: "normal scroll") — half a screen of the night before it (none after: the user, 2026-12-11), each edge
- * frosted by the IGLOO clone's level ice crack as it crosses the screen (src/lib/ice-cut.js
- * CUT_SCROLL). The engine cuts its side, the words follow the crack.
+ * It comes up right after the statement as the page scrolls — no transition, no gap (the user,
+ * 2026-12-15: "remove the transition present above my what we do section… that white space as
+ * well"), the room riding up with the chapter. It goes on to Clients, right after it, as the
+ * clone's scenes hand over — never held (the user, 2026-12-15): the clone's slanted crack sweeping the
+ * screen over it, the room running on ahead of the scroll a little as its camera pulls away as the
+ * clone's does out of its links room — shrinking and tilting off — Clients trailing in below. The
+ * engine cuts its side, the words follow the crack.
  *
- * Its particle engine is also the Home page's backdrop: fixed behind the whole page, its drifting
- * night gradient stays put while the sections scroll over it — the hero (see-through once its planet
- * falls away) and this chapter have no background of their own; Clients, the closing call and the
- * footer cover it with theirs. The object and its room only show while the chapter's on screen — all
- * there from the first, for the crack to reveal. Past the chapter, the covering sections fill the
- * screen and the engine pauses.
+ * Its particle engine is also the Home page's backdrop: fixed behind the whole page, it draws the
+ * page's one sky (page-sky.js — the hero's stars, the user 2026-12-15: the same universe behind every
+ * section) while the sections scroll over it. None of them has a background of its own — the hero and
+ * the closing call leave their skies out and see through to it, the statement, this chapter and
+ * Clients are drawn over it — only the footer covers it. The object and its room only show while the
+ * chapter's on screen — all there from the first, riding up with it. Past the chapter only the
+ * sky goes on.
  */
 export default function HomeWhatWeDo() {
   const sectionRef = useRef(null);
@@ -101,8 +109,10 @@ export default function HomeWhatWeDo() {
   // in view, soundStrength), and the other shapes, baked ahead so each change is instant. Until the
   // chapter comes in, the backdrop alone (presence 0); no entrance — the shape all there, settled
   // ahead (`formed`), as the floor is — leaving, cut out to Clients (`cutOut`; `cut`, the way in out of
-  // the hero, has none now: it stays 0)
+  // the hero, has none now: it stays 0). Behind it all, the page's one sky (`backdrop` "stars",
+  // page-sky.js — the user, 2026-12-15: the same universe behind every section, no blue gradient)
   const [view] = useState(() => ({
+    backdrop: "stars",
     left: 0,
     width: 1,
     scale: 1,
@@ -117,6 +127,7 @@ export default function HomeWhatWeDo() {
     hidden: false,
     cut: 0,
     cutOut: 0,
+    pull: 0,
     wide: 0,
     // Steadier while the mouse is still: 30% of the particles' wander (all of it while it moves)
     calm: 0.3,
@@ -206,30 +217,50 @@ export default function HomeWhatWeDo() {
     { scope: sectionRef },
   );
 
-  // In out of the hero, the chapter scrolls up as the page does, after half a screen of the night (the
-  // gap before it), its top frosted in by the level ice crack (CUT_SCROLL.arrive, `edge`: the band
-  // rides its top — the engine cuts its side, the words follow); `arrive` (its top up the screen, 0–1)
-  // times its controls and sound. Out to Clients the same way (the user, 2026-12-11: not held — normal
-  // scroll, then Clients right after — no gap): its foot frosted away by the crack (CUT_SCROLL.leave,
-  // `leave`), black beyond it (view.cutNight off) — Clients' top frosted in after the gap (IceCut)
+  // In out of the statement, the chapter scrolls up as the page does — no cut, no gap before it (the
+  // user, 2026-12-15: "remove the transition present above my what we do section… that white space as
+  // well"); `arrive` (its top up the screen, 0–1) times its controls and sound. Out to Clients as the IGLOO clone's scenes hand over — scrolling as
+  // the page does, never held, Clients right after it (the user, 2026-12-15: "same section
+  // transition… same spacing… zoom… parallax… y-axis movement… don't make any section sticky"): over
+  // the one screen of scroll in which its foot goes up the screen (PARALLAX_SCROLL.leave, `leave`) the
+  // clone's own crack sweeps the screen — slanted (ICE_CUT.slope, view.leaveSlope), the engine cutting
+  // its side, the page's sky beyond it (view.cutNight), the words following — while the room runs on
+  // ahead of the scroll as the clone's first scene drifts (ICE_CUT.parallax × progress³ of a screen) and
+  // its camera pulls away as the clone's does out of its links room (view.pull: backing off, tilting
+  // down — the zoom out). Clients trails in below the crack (IceCut clone). With reduced motion the
+  // room scrolls off as ever, the camera still, the crack crossing it
   useGSAP(
     () => {
       const stage = stageRef.current;
-      const cuts = { arrive: 0, leave: 0, edge: 0 };
+      const cuts = { arrive: 0, leave: 0 };
       const apply = () => {
-        const { arrive, leave, edge } = cuts;
+        const { arrive, leave } = cuts;
         const screen = window.innerHeight;
-        // Coming in, the stage's foot is a screen below its top (screens down: cutEdge.arrive); leaving,
-        // the section's foot (up the screen: cutEdge.leave) — at the screen's foot while it's held
-        const mask =
-          edge > 0 && edge < 1
-            ? cutMask({ arrive: edge }, { bottom: -cutEdge.arrive(edge) * screen, screen })
-            : cutMask({ leave }, { bottom: Math.max(0, cutEdge.leave(leave)) * screen, screen });
+        const calm = prefersReducedMotion();
+        const leaving = leave > 0 && leave < 1;
+        // Leaving, its foot up the screen with the page, and further up by the clone's drift
+        const drift = leaving && !calm ? ICE_CUT.parallax * leave ** 3 : 0;
+        stage.style.transform = drift ? `translate3d(0, ${(-drift * screen).toFixed(2)}px, 0)` : "";
+        // The words follow the crack leaving: the section's foot (the stage's) as far up the screen as
+        // the page and the drift have it
+        const mask = cutMask(
+          { leave },
+          {
+            bottom: (leave + drift) * screen,
+            screen,
+            slope: ICE_CUT.slope,
+            width: window.innerWidth,
+            height: stage.offsetHeight,
+          },
+        );
         Object.assign(stage.style, { maskImage: mask, webkitMaskImage: mask });
-        view.cut = edge;
         view.cutOut = leave;
-        // Black beyond the crack leaving, not the night's blue glow: no blue strip over Clients (the user, 2026-12-14)
-        view.cutNight = false;
+        view.leaveSlope = ICE_CUT.slope;
+        // The camera pulling away as the crack climbs — back where it was once the room's gone
+        view.pull = leaving && !calm ? leave : 0;
+        // The page's sky beyond the crack leaving — Clients is drawn over it there (the user,
+        // 2026-12-15: one sky behind every section; it was black, never the night's blue glow)
+        view.cutNight = true;
         setLive(arrive >= CONTROLS.revealed && leave <= 1 - CONTROLS.revealed);
         // The particles' sound, all there while the room's held, easing out as it goes either way
         const near = clamp((Math.min(arrive, 1 - leave) - (1 - SOUND.reach)) / SOUND.reach);
@@ -247,19 +278,13 @@ export default function HomeWhatWeDo() {
       });
       ScrollTrigger.create({
         trigger: sectionRef.current,
-        ...CUT_SCROLL.leave,
+        ...PARALLAX_SCROLL.leave,
         onUpdate: track("leave"),
         onRefresh: track("leave"),
       });
-      ScrollTrigger.create({
-        trigger: sectionRef.current,
-        ...CUT_SCROLL.arrive,
-        onUpdate: track("edge"),
-        onRefresh: track("edge"),
-      });
       return () => {
-        Object.assign(stage.style, { maskImage: "", webkitMaskImage: "" });
-        Object.assign(view, { cut: 0, cutOut: 0, cutNight: false, wide: 0, soundStrength: 0 });
+        Object.assign(stage.style, { transform: "", maskImage: "", webkitMaskImage: "" });
+        Object.assign(view, { cut: 0, cutOut: 0, pull: 0, cutNight: false, wide: 0, soundStrength: 0 });
       };
     },
     { scope: sectionRef },
@@ -279,59 +304,54 @@ export default function HomeWhatWeDo() {
   };
 
   return (
-    <>
-      {/* The gap between the hero and the chapter: the night behind the page (the user,
-          2026-12-11: not black), the ice cut at either edge of it */}
-      <div aria-hidden="true" className="h-cut-gap" />
-      <section
-        ref={sectionRef}
-        id="what-we-do"
-        aria-labelledby="what-we-do-title"
-        onPointerDown={press}
-        onPointerUp={release}
-        onPointerCancel={() => (pressRef.current = null)}
-        className="relative h-what-we-do touch-pan-y text-paper"
-      >
-        {/* The page's backdrop: fixed behind everything, taking no room (bg-night-haze till WebGL draws) */}
-        <div className="pointer-events-none fixed inset-0 -z-10 bg-night-haze">
-          <ParticleVolume
-            shape={homeServices[0].shape}
-            morph={service.shape}
-            direction={direction}
-            view={view}
-            surfaceRef={sectionRef}
-            landRef={landRef}
-            className="absolute inset-0"
-          />
-        </div>
+    <section
+      ref={sectionRef}
+      id="what-we-do"
+      aria-labelledby="what-we-do-title"
+      onPointerDown={press}
+      onPointerUp={release}
+      onPointerCancel={() => (pressRef.current = null)}
+      className="relative mt-what-we-do-gap h-what-we-do touch-pan-y text-paper"
+    >
+      {/* The page's backdrop — its one sky: fixed behind everything, taking no room (black till WebGL draws) */}
+      <div className="pointer-events-none fixed inset-0 -z-10 bg-void">
+        <ParticleVolume
+          shape={homeServices[0].shape}
+          morph={service.shape}
+          direction={direction}
+          view={view}
+          surfaceRef={sectionRef}
+          landRef={landRef}
+          className="absolute inset-0"
+        />
+      </div>
 
-        {/* For screen readers, the service the scroll (or an arrow) has brought */}
-        <p aria-live="polite" className="sr-only">
-          {service.name}
-        </p>
+      {/* For screen readers, the service the scroll (or an arrow) has brought */}
+      <p aria-live="polite" className="sr-only">
+        {service.name}
+      </p>
 
-        {/* The room, held on screen through the services: its words and the object's landing */}
-        <div ref={stageRef} className="pointer-events-none sticky top-0 h-svh">
-          <div ref={landRef} aria-hidden="true" className="absolute inset-y-0 left-1/2 w-5/6 -translate-x-1/2" />
+      {/* The room, held on screen through the services: its words and the object's landing */}
+      <div ref={stageRef} className="pointer-events-none sticky top-0 h-svh">
+        <div ref={landRef} aria-hidden="true" className="absolute inset-y-0 left-1/2 w-5/6 -translate-x-1/2" />
 
-          <Eyebrow as="h2" id="what-we-do-title" className="absolute top-page left-gutter md:top-12">
-            What we do
-          </Eyebrow>
+        <Eyebrow as="h2" id="what-we-do-title" className="absolute top-page left-gutter md:top-12">
+          What we do
+        </Eyebrow>
 
-          {/* Beside the object: the clone's arrows — none past the first service or the last */}
-          <WhatWeDoArrows
-            on={live}
-            ways={{ [-1]: active > 0, 1: active < count - 1 }}
-            level={LANDING.at}
-            blinks={blinks}
-            onChange={change}
-            onHover={hoverArrow}
-          />
+        {/* Beside the object: the clone's arrows — none past the first service or the last */}
+        <WhatWeDoArrows
+          on={live}
+          ways={{ [-1]: active > 0, 1: active < count - 1 }}
+          level={LANDING.at}
+          blinks={blinks}
+          onChange={change}
+          onHover={hoverArrow}
+        />
 
-          {/* At the foot of the room: the names, the current one framed — its link to the service's page */}
-          <WhatWeDoNames on={live} active={active} services={homeServices} onHover={() => siteSound.play("switch")} />
-        </div>
-      </section>
-    </>
+        {/* At the foot of the room: the names, the current one framed — its link to the service's page */}
+        <WhatWeDoNames on={live} active={active} services={homeServices} onHover={() => siteSound.play("switch")} />
+      </div>
+    </section>
   );
 }

@@ -5,6 +5,7 @@ import PixelDial from "@/components/ui/PixelDial";
 import { sixThings } from "@/data/sixThings";
 import { useActiveStep } from "@/lib/useActiveStep";
 import { cn } from "@/utils/cn";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 /**
  * Six things. Every site. — a white section read one step at a time (src/data/sixThings.js): the
@@ -45,13 +46,12 @@ export default function WebsitesSixThings() {
             return (
               <li key={thing.title} className="grid h-step content-center gap-2 md:gap-3">
                 <h3
-                  data-heading-effect
                   className={cn(
                     "h4 leading-tight uppercase transition-colors duration-500",
                     open ? "text-ink" : "text-ink/30",
                   )}
                 >
-                  {thing.title}
+                  <ScrambleReveal lines={[thing.title]} />
                 </h3>
                 <p
                   className={cn(

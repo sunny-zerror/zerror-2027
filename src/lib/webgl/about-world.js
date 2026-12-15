@@ -5,6 +5,7 @@ import {
   Color,
   DirectionalLight,
   DoubleSide,
+  HalfFloatType,
   HemisphereLight,
   MathUtils,
   Mesh,
@@ -14,43 +15,53 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
+  Quaternion,
   Scene,
   SRGBColorSpace,
   Vector2,
   Vector3,
   WebGLRenderer,
+  WebGLRenderTarget,
 } from "three";
 import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
 import { walkStops } from "@/data/aboutWalk";
+import { siteSound } from "@/lib/audio/site-sound";
 import { gsap } from "@/lib/gsap";
+import { createCall, REST_HEADING, REST_PITCH } from "@/lib/webgl/about-world/call";
 import { createLake, ICONS, VIEWPOINT } from "@/lib/webgl/about-world/lake";
-import { SECTION_CUT } from "@/lib/ice-cut";
-import { createIceCut } from "@/lib/webgl/ice-cut";
 import { createLand, LAKE } from "@/lib/webgl/about-world/land";
 import { createMirror, reflectInMaterial } from "@/lib/webgl/about-world/mirror";
 import { createRoom } from "@/lib/webgl/about-world/room";
+import { VIEW as CALL_VIEW } from "@/lib/webgl/night-world";
 import { createPost } from "@/lib/webgl/planet/post";
 import { createTerrain } from "@/lib/webgl/planet/terrain";
 import { createUniverse } from "@/lib/webgl/planet/universe";
 
 /*
  * About's world (docs/about-copy-deck.md, "The planet walk"; the designer's scenes in
- * assets/about/planet/): one camera walk on the planet, scrubbed by the scroll. It starts square
- * to the studio's back wall and its glowing sign, glides in to the table, turns to the arched door
- * and goes out through it, down to the lake, where the four values stand in the water together —
- * the camera held still while the scroll lights each in turn, or the pointer one (setHover) — then
- * it rises over the water and tilts up into the universe (the Home hero's: planet/universe.js), holding there while the page's team
- * scrolls over it.
+ * assets/about/planet/): the whole page in one world, one camera, held on the screen behind every
+ * section (the user, 2026-12-15: "make all the sections in a single three-JS part"). The walk starts
+ * square to the studio's back wall and its glowing sign, glides in to the table, turns to the arched
+ * door and goes out through it, down to the lake, where the four values stand in the water together —
+ * the camera held still while the scroll lights each in turn (setHover) — then it rises over the water
+ * and tilts up into the universe (the Home hero's: planet/universe.js).
+ *
+ * Past the walk it climbs on up into the stars till nothing of the land is left in the frame (setClimb,
+ * CLIMB) and holds there, still, while the team scrolls over it; then, as the call comes up, it comes
+ * down out of the stars onto the call's snow (setDescent): the planet at night that every page's call
+ * stands on (about-world/call.js, night-world.js's land and crystals), drawn here in the same
+ * renderer — the sky turned so the stars stay put as the view changes from the walk's to the call's.
  *
  * The walk is one smooth path through every shot (createPath): the camera never stops on the way —
- * it slows into each stop, drifting while the words show, and eases out of it — and it follows the
- * scroll a touch behind (FOLLOW), so an uneven scroll or frame never shows as a jolt.
+ * it slows into each stop, drifting while the words show, and eases out of it. It moves straight with
+ * the page's scroll — the page's own smoothing (Lenis) its only easing, the climb and the descent
+ * likewise — so the camera and the sections start, glide and settle together (the user, 2026-12-15:
+ * the camera's easing and the page's weren't in sync).
  *
- * The page drives it with setProgress(0–1, the pinned walk's scroll); the stops' timing is the
- * copy's (src/data/aboutWalk.js `at`), so the camera holds where the words are. At the lake it
- * reports where the icons are on screen (onIcons). Leaving — the team coming up — it cuts away as
- * the IGLOO clone's scenes do (setCut: the ice cut, src/lib/ice-cut.js). With reduced motion it's a
- * still per stop, drawn when the stop changes.
+ * The page drives it with setProgress(0–1, the walk's scroll); the stops' timing is the copy's
+ * (src/data/aboutWalk.js `at`), so the camera holds where the words are. At the lake it reports where
+ * the icons are on screen (onIcons). With reduced motion it's a still per stop, then the stars, then
+ * the call, drawn when one changes.
  */
 
 /** The renders' 36 mm sensor on a 16:10 frame: a lens's vertical field of view */
@@ -91,6 +102,18 @@ const FOCUS = { follow: 0.15 };
 /** The sky (render_sky.sh): closer over the water, looking up past the heart into the sky */
 const SKY_VIEW = { from: [0.4, -2.5], height: 1.4, ahead: 10, up: 10, lens: 24 };
 
+/**
+ * Past the walk — the team coming up — the camera climbs on up into the stars: on the walk's last
+ * heading, its lens narrowing to the call's (night-world.js VIEW), only as far as it takes for the
+ * frame to be the universe alone (the user, 2026-12-15: "my overall screen view just have my
+ * universe", then: "minimal movement… don't make it too much high") — its foot `clear`° over the
+ * land, which reaches up to `land`° over the level as the walk's last view sees it (from there on
+ * the land isn't drawn) — and held there while the team scrolls over it. So it climbs higher on a
+ * portrait screen, which sees taller. The walk's night grade eases out over `grade` of the way — the
+ * land gone by then — so the call's land after it has the hero's finish
+ */
+const CLIMB = { clear: 2, grade: [0.35, 0.9], land: 20 };
+
 /** Between the arch and the lake: in the doorway, over the threshold, gliding down the slope (frame 3b) */
 const DOOR_PATH = [
   { position: [3.74, 9.3, 1.72], target: [3.9, 22, 0.6] },
@@ -99,19 +122,24 @@ const DOOR_PATH = [
 ];
 
 /**
- * The camera follows the scroll's progress this far behind (s): smooth however the scroll and the
- * frames come — the time it takes to close most of a jump
+ * The camera follows the scroll with no easing of its own (the page's is enough) — except coming down
+ * onto the call when its land is only just in, the page already there: then it eases down, the time
+ * it takes to close most of the way (s)
  */
-const FOLLOW = { lag: 0.22 };
-
-/**
- * Cutting into the team, the lens opens to this field of view (°) — Home's What we do's wide angle
- * (particle-volume LANDING.wide; the user, 2026-12-10: "that wide angle effect" here too)
- */
-const WIDE = { fov: 75 };
+const ARRIVE = { lag: 0.8 };
 
 /** The look around: up to `yaw`° either way and `pitch`° up and down, following the mouse */
 const LOOK = { yaw: 2.6, pitch: 1.4, follow: 0.04 };
+
+/**
+ * The call's land is made once the walk is `from` of the way along (or the page opens past that), its
+ * dearer steps — its shaders, its textures going up — in the reader's rests (no scrolling for `rest`
+ * ms), unless it's wanted now
+ */
+const BUILD = { from: 0.3, rest: 300 };
+
+/** The planet's wind (the site's sound) blows once the view is this far down onto the call's snow */
+const WIND = { from: 0.02 };
 
 /**
  * The room's and the lake's sky light (the script's world colour for `--amb` 6 and 24 — the lake's
@@ -147,6 +175,8 @@ const DUST = [0.018, 0.019, 0.024];
 const RESOLUTION = { max: 1.75, maxSmall: 1.5, min: 1, fps: 42, step: 0.25 };
 
 const smooth = (a, b, x) => MathUtils.smoothstep(x, a, b);
+/** Eased in and out: a climb or a descent starting and settling gently */
+const eased = (x) => x * x * (3 - 2 * x);
 
 /**
  * A smooth curve through `keys` ([x, y], x rising) that never turns back where they don't — a
@@ -193,10 +223,10 @@ function lengthsAtPoints(curve, count) {
 }
 const lerpFPS = (from, to, amount, frames) => from + (to - from) * (1 - Math.pow(1 - amount, frames));
 const at = ([x, y, h]) => new Vector3(x, h, -y);
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
 const _v = new Vector3();
 const _v2 = new Vector3();
-const _toward = new Vector3();
 const _icon = new Vector3();
 const _iconTop = new Vector3();
 
@@ -209,9 +239,13 @@ function shot({ position, target, lens }) {
 
 class AboutWorld {
   progress = 0;
-  // The progress the camera is at: easing after the scroll's (FOLLOW)
-  eased = 0;
-  shown = -1;
+  // Past the walk: up into the stars (setClimb), then down onto the call (setDescent) — each 0–1,
+  // where the scroll has it (`to`) and where the camera is (`now`)
+  climb = { now: 0, to: 0 };
+  descent = { now: 0, to: 0 };
+  // Coming down onto the call late (its land only just in, the page already there): eased (ARRIVE)
+  arriving = false;
+  shown = null;
   time = 0;
   visible = false;
   pointer = { ndc: new Vector2(), inside: false };
@@ -223,14 +257,26 @@ class AboutWorld {
   active = true;
   hovered = null;
   focus = ICONS.map(() => 0);
+  // The call's land (createCall), once made; whether it's ready to draw; whether the view is on it
+  call = null;
+  callReady = false;
+  onCall = false;
+  callPointer = { x: 0, y: 0, inside: false };
+  // The sky as the call's view sees it, turned onto the walk's heading (createPath: skyTurn)
+  skyCamera = { quaternion: new Quaternion(), fov: CALL_VIEW.fov, aspect: 1, zoom: 1 };
+  // Its wind sounding (the site's sound)
+  sounding = false;
 
-  constructor(host, { surface, logo, onReady, onIcons }) {
+  constructor(host, { surface, logo, covered = false, onReady, onShown, onIcons }) {
     this.host = host;
     this.surface = surface ?? host;
+    this.covered = covered;
     this.onReady = onReady;
+    this.onShown = onShown;
     this.onIcons = onIcons;
     this.small = host.clientWidth < 768;
     this.abort = new AbortController();
+    this.scrolledAt = performance.now();
 
     const canvas = document.createElement("canvas");
     canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
@@ -238,6 +284,8 @@ class AboutWorld {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = NoToneMapping;
+    // Its shaders' logs only read while building: reading one waits for it to compile
+    this.renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     // Nothing that casts a shadow moves: the maps are drawn once, when the room is in
@@ -251,9 +299,10 @@ class AboutWorld {
 
     this.camera = new PerspectiveCamera(fovOf(32), 1, 0.05, 900);
     this.scene = new Scene();
-    // Its side of the ice cut into the team (setCut)
-    this.iceCut = createIceCut(this.renderer, SECTION_CUT);
-    this.post = createPost(this.renderer, { small: this.small, host, grade: true, cut: this.iceCut });
+    // Up in the stars, drawn in the scene's stead: its target is multisampled, and only a draw clears
+    // what's shown of it (the resolve) — skipping the draw would leave the last frame's land there
+    this.nothing = new Scene();
+    this.post = createPost(this.renderer, { small: this.small, host, grade: true });
 
     this.land = createLand();
     this.floorMirror = createMirror({ height: 0, scale: 0.35 });
@@ -275,7 +324,7 @@ class AboutWorld {
     let waiting = 2;
     const loaded = () => {
       waiting -= 1;
-      if (waiting === 0 && !this.disposed) this.start();
+      if (waiting === 0 && !this.disposed) this.compile().then(() => !this.disposed && this.start());
     };
     // A pure black sky like the Home hero's: stars and shooting stars only, no Milky Way haze (the user, 2026-12-14)
     this.universe = createUniverse({ small: this.small, milkyWay: false });
@@ -365,7 +414,9 @@ class AboutWorld {
    * second while the words show (the copy's `at`) — and the doorway's between the arch and the lake,
    * smooth curves of where it stands and where it looks (Catmull-Rom). The scroll's progress goes
    * onto each curve by a monotone cubic through the shots' own places along it (spaced by length on
-   * the doorway), so it slows into every stop and eases out again, never stopping in between
+   * the doorway), so it slows into every stop and eases out again, never stopping in between. Then
+   * where it climbs to past the walk (CLIMB), and how the sky turns to stay put as the view changes
+   * to the call's
    */
   createPath() {
     const { water, height } = this.land;
@@ -462,6 +513,26 @@ class AboutWorld {
       fov: monotone(keys((point) => point.fov)),
     };
     this.values = walkStops.find((stop) => stop.id === "values");
+
+    // The walk's last heading, which the climb keeps (aimTop); the sky turned from the call's heading
+    // onto it, so the stars stay put as the view changes over
+    this.heading = targets.getPointAt(1).sub(positions.getPointAt(1)).setY(0).normalize();
+    this.skyTurn = new Quaternion().setFromUnitVectors(REST_HEADING, this.heading);
+    this.top = new Quaternion();
+  }
+
+  /**
+   * The climb's top for a screen of this `zoom` (CLIMB): on the walk's last heading, just high enough
+   * that the frame's foot clears the land at the call's lens — and the call's view comes down from as
+   * far up (its tilt from its rest view)
+   */
+  aimTop(zoom) {
+    const half = Math.atan(Math.tan(MathUtils.degToRad(CALL_VIEW.fov) / 2) / zoom);
+    const pitch = MathUtils.degToRad(CLIMB.land + CLIMB.clear) + half;
+    const probe = new PerspectiveCamera();
+    probe.lookAt(this.heading.clone().multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch)));
+    this.top.copy(probe.quaternion);
+    this.callTilt = pitch - REST_PITCH;
   }
 
   listen() {
@@ -480,6 +551,11 @@ class AboutWorld {
     };
     surface.addEventListener("pointermove", this.onPointerMove);
     surface.addEventListener("pointerleave", this.onPointerLeave);
+    // The call's land is made in the reader's rests (BUILD)
+    this.onScroll = () => {
+      this.scrolledAt = performance.now();
+    };
+    window.addEventListener("scroll", this.onScroll, { passive: true });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.host);
@@ -487,6 +563,7 @@ class AboutWorld {
     this.intersectionObserver = new IntersectionObserver(
       ([entry]) => {
         this.visible = entry.isIntersecting && entry.intersectionRatio > 0;
+        if (!this.visible) this.setSound(false);
       },
       { threshold: [0, 0.001] },
     );
@@ -521,48 +598,125 @@ class AboutWorld {
     this.waterMirror.setSize(...pixels);
     // Narrow screens see wider, so each stop still holds what it frames
     const aspect = width / height;
-    this.iceCut.set(this.iceCut.progress, { aspect: width / window.innerHeight, tall: height / window.innerHeight });
     this.zoom = Math.min(1, aspect * 1.25);
     this.camera.aspect = aspect;
     this.camera.zoom = this.zoom;
     this.camera.updateProjectionMatrix();
-    this.redraw = true;
-  }
-
-  /** Everything's in: fade up */
-  start() {
-    this.started = true;
-    this.redraw = true;
-    // From where the page is, not flying in from the start; the cut's passes compiled before it's needed
-    this.eased = this.progress;
-    this.post.compileCut().catch(() => {});
-    gsap.to(this.post.uniforms.uFade, { value: 1, duration: this.still ? 0 : 1.4, ease: "power2.out" });
-    this.onReady?.();
-  }
-
-  setProgress(progress) {
-    this.progress = MathUtils.clamp(progress, 0, 1);
+    this.aimTop(this.zoom);
+    this.call?.resize(aspect, this.zoom);
     this.redraw = true;
   }
 
   /**
-   * The ice cut into the team, `progress` of the way (src/lib/ice-cut.js), the stage moved `lift` of
-   * its height up the screen by then: above the crack only, smeared behind it — the lens opening
-   * `wide` (0–1) of the way to WIDE as it goes
+   * Every shader compiled ahead — the scene's and the sky's as they're drawn, into linear half-float
+   * targets (post.js's scene, the mirrors), and the finish's passes — side by side, off the page's
+   * thread where the browser can. Drawn without it, the first frame compiled them all there and
+   * then, and held the page still for seconds (≈15 s measured on a cold load, Iris Xe / ANGLE D3D11)
    */
-  setCut(progress, lift = 0, wide = 0) {
-    this.iceCut.set(progress, { top: -lift });
-    this.wide = MathUtils.clamp(wide, 0, 1);
-    this.redraw = true;
+  async compile() {
+    const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+    this.placeCamera(this.progress, 0, 60);
+    this.renderer.setRenderTarget(target);
+    const scene = this.renderer.compileAsync(this.scene, this.camera);
+    const sky = this.renderer.compileAsync(this.universe.scene, this.universe.camera);
+    this.renderer.setRenderTarget(null);
+    await Promise.all([scene, sky, this.post.compile()]).catch(() => {});
+    target.dispose();
   }
 
-  /** The value the pointer's on (an ICONS key), or none: it glows */
+  /** Everything's in: fade up — at once if the page covers it with a picture of its first frame (`covered`) */
+  start() {
+    this.started = true;
+    this.redraw = true;
+    const fade = this.still || this.covered ? 0 : 1.4;
+    gsap.to(this.post.uniforms.uFade, { value: 1, duration: fade, ease: "power2.out" });
+    this.onReady?.();
+  }
+
+  /**
+   * The call's land (about-world/call.js): its model fetched, then a step at a time, each in a moment
+   * where nothing moves (calm) — the crystals stood on it, its shaders compiled, its textures sent up,
+   * a first frame drawn unseen at its rest view — so it's ready to come down onto without a stall
+   */
+  async buildCall() {
+    if (this.callBuilding) return;
+    this.callBuilding = true;
+    try {
+      const call = await createCall({ host: this.host, signal: this.abort.signal });
+      if (!call) return;
+      if (this.disposed) {
+        call.dispose();
+        return;
+      }
+      this.call = call;
+      call.resize(this.camera.aspect, this.zoom);
+      if (!(await this.calm())) return;
+      call.standCrystals();
+      if (!(await this.calm())) return;
+      await call.compile(this.renderer);
+      let unsent = true;
+      while (unsent) {
+        if (!(await this.calm())) return;
+        unsent = call.upload(this.renderer);
+      }
+      if (!(await this.calm())) return;
+      call.place({ up: 0, tilt: this.callTilt, pointer: this.callPointer, frames: 60 });
+      call.update({ time: this.time, still: this.still, width: this.pixels[0], height: this.pixels[1] });
+      call.warm(this.renderer);
+      this.callReady = true;
+      // The page already at the call: down onto it in its own time
+      this.arriving = this.descent.to > 0.05;
+      this.redraw = true;
+    } catch (error) {
+      console.warn("About's call could not load:", error);
+    }
+  }
+
+  /**
+   * The next moment where nothing moves — no scrolling for BUILD.rest ms — or the view's up in the
+   * stars over the team (only the sky to draw: room to spare), or at once if the call is wanted now
+   * (its section's coming up); false if it's been taken down meanwhile
+   */
+  async calm() {
+    const ready = () => this.descent.to > 0 || this.skyOnly || performance.now() - this.scrolledAt >= BUILD.rest;
+    do {
+      await nextFrame();
+      if (this.disposed) return false;
+    } while (!ready());
+    return true;
+  }
+
+  /** The walk's progress (0–1) — far enough along, the call's land is made (BUILD) */
+  setProgress(progress) {
+    this.progress = MathUtils.clamp(progress, 0, 1);
+    this.redraw = true;
+    if (this.progress >= BUILD.from) this.buildCall();
+  }
+
+  /** Past the walk, `progress` (0–1) of the way up into the stars (CLIMB): the team coming up the screen */
+  setClimb(progress) {
+    this.climb.to = MathUtils.clamp(progress, 0, 1);
+    this.redraw = true;
+    if (this.climb.to > 0) this.buildCall();
+  }
+
+  /**
+   * `progress` (0–1) of the way down out of the stars onto the call's snow: the call coming up the
+   * screen — its land made at once if it isn't yet
+   */
+  setDescent(progress) {
+    this.descent.to = MathUtils.clamp(progress, 0, 1);
+    this.redraw = true;
+    if (this.descent.to > 0) this.buildCall();
+  }
+
+  /** The value the scroll's on (an ICONS key), or none: it glows */
   setHover(key) {
     this.hovered = key;
     this.redraw = true;
   }
 
-  /** Whether it's drawn while on screen: the page holds it once something covers it (About's call) */
+  /** Whether it's drawn while on screen: the page holds it once something covers it */
   setActive(active) {
     this.active = active;
     this.redraw = true;
@@ -578,15 +732,19 @@ class AboutWorld {
     return (from + to) / 2;
   }
 
-  /** The camera at a point of the walk (createPath), and the look around */
-  placeCamera(progress, frames) {
+  /**
+   * The camera at a point of the walk (createPath), `up` (0–1) of the way on up into the stars past
+   * it (CLIMB), and the look around
+   */
+  placeCamera(progress, up, frames) {
     const { path } = this;
     const position = path.positions.getPointAt(MathUtils.clamp(path.where(progress), 0, 1), _v);
     const target = path.targets.getPointAt(MathUtils.clamp(path.look(progress), 0, 1), _v2);
     const fov = path.fov(progress);
 
-    // The mouse turns the view a touch, settling back when it leaves
-    const active = this.pointer.inside && !this.still;
+    // The mouse turns the view a touch, settling back when it leaves — and as the view climbs into
+    // the stars, which hold still over the team
+    const active = this.pointer.inside && !this.still && up === 0;
     this.look.yaw = lerpFPS(
       this.look.yaw,
       active ? -this.pointer.ndc.x * MathUtils.degToRad(LOOK.yaw) : 0,
@@ -600,21 +758,14 @@ class AboutWorld {
       frames,
     );
 
-    // Cutting into the team, the lens opening wide (setCut) as What we do's does on Home — the camera
-    // closing in on what it looks at as it does, so that keeps its size and the world round it stretches
-    const widen = this.wide ?? 0;
-    const lens = MathUtils.lerp(fov, WIDE.fov, widen);
-    if (widen > 0) {
-      const near = Math.tan(MathUtils.degToRad(fov / 2)) / Math.tan(MathUtils.degToRad(lens / 2));
-      position.addScaledVector(_toward.copy(target).sub(position), 1 - near);
-    }
-
     const { camera } = this;
     camera.position.copy(position);
     camera.lookAt(target);
-    camera.rotateOnWorldAxis(_v.set(0, 1, 0), this.look.yaw);
-    camera.rotateX(this.look.pitch);
-    camera.fov = lens;
+    // Past the walk, turned on up into the stars, the lens narrowing to the call's
+    if (up > 0) camera.quaternion.slerp(this.top, up);
+    camera.rotateOnWorldAxis(_v.set(0, 1, 0), this.look.yaw * (1 - up));
+    camera.rotateX(this.look.pitch * (1 - up));
+    camera.fov = MathUtils.lerp(fov, CALL_VIEW.fov, up);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
@@ -630,7 +781,7 @@ class AboutWorld {
     this.post.uniforms.uGradeExposure.value = MathUtils.lerp(room.exposure, lake.exposure, outside);
     this.outside = outside;
 
-    // The values: the one the pointer's on glows (setHover), the others wait, dim
+    // The values: the one the scroll's on glows (setHover), the others wait, dim
     const follow = 1 - Math.pow(1 - FOCUS.follow, frames);
     ICONS.forEach((icon, i) => {
       const aim = icon.key === this.hovered ? 1 : 0;
@@ -665,12 +816,15 @@ class AboutWorld {
     this.onIcons?.(icons);
   }
 
-  /** Whether any of the view reaches below the horizon — the water can only show then (not up in the sky) */
-  seesDown() {
+  /**
+   * Whether the view reaches down below `elevation` (rad over the level): by default, the horizon —
+   * the water can only show then (not up in the sky)
+   */
+  seesDown(elevation = 0.02) {
     const { camera } = this;
     const pitch = Math.asin(MathUtils.clamp(camera.getWorldDirection(_icon).y, -1, 1));
     const half = Math.atan(Math.tan(MathUtils.degToRad(camera.fov) / 2) / camera.zoom);
-    return pitch - half < 0.02;
+    return pitch - half < elevation;
   }
 
   /** The two mirrors: the floor's while the camera is in the room, the water's once the lake can be seen */
@@ -709,6 +863,70 @@ class AboutWorld {
     });
   }
 
+  /**
+   * A frame of the walk, `up` (0–1) of the way on up into the stars past it — up there, once nothing
+   * of the land can be in the frame (CLIMB.land), the sky alone
+   */
+  drawWalk(progress, up, frames) {
+    this.onCall = false;
+    this.placeCamera(progress, up, frames);
+    const land = up === 0 || this.seesDown(MathUtils.degToRad(CLIMB.land));
+    this.skyOnly = !land;
+    if (land) {
+      this.updatePlace(progress, frames);
+      this.reportIcons(progress);
+      this.lake.update(this.still ? 0 : this.time);
+      this.drawMirrors();
+    }
+    // The walk's night grade easing out as the view climbs (CLIMB.grade)
+    this.post.uniforms.uGrade.value = 1 - smooth(CLIMB.grade[0], CLIMB.grade[1], up);
+    this.aimUniverse(this.camera);
+    this.post.uniforms.uTime.value = this.time;
+    this.post.render({
+      drawSky: () => this.renderer.render(this.universe.scene, this.universe.camera),
+      drawScene: () => this.renderer.render(land ? this.scene : this.nothing, this.camera),
+    });
+  }
+
+  /**
+   * A frame of the call, `down` (0–1) of the way down out of the stars onto its snow: its view, its
+   * land and its crystals, the sky turned onto the walk's heading (skyTurn) so the stars the walk
+   * climbed into are where it left them — and the hero's finish as it is, no night grade
+   */
+  drawCall(down, frames) {
+    const { call } = this;
+    // Coming in from the stars, the mouse's turn starts afresh
+    if (!this.onCall) call.reset();
+    this.onCall = true;
+    this.skyOnly = false;
+    const pointer = this.callPointer;
+    pointer.x = this.pointer.ndc.x;
+    pointer.y = this.pointer.ndc.y;
+    pointer.inside = this.pointer.inside && !this.still;
+    call.place({ up: 1 - down, tilt: this.callTilt, pointer, frames });
+    call.update({ time: this.still ? 0 : this.time, still: this.still, width: this.pixels[0], height: this.pixels[1] });
+
+    const sky = this.skyCamera;
+    sky.quaternion.copy(this.skyTurn).multiply(call.camera.quaternion);
+    sky.fov = call.camera.fov;
+    sky.aspect = call.camera.aspect;
+    sky.zoom = call.camera.zoom;
+    this.aimUniverse(sky);
+    this.post.uniforms.uGrade.value = 0;
+    this.post.uniforms.uTime.value = this.time;
+    this.post.render({
+      drawSky: () => this.renderer.render(this.universe.scene, this.universe.camera),
+      drawScene: () => this.renderer.render(call.scene, call.camera),
+    });
+  }
+
+  /** The planet's wind (the site's sound) while the view's on the call's snow */
+  setSound(on) {
+    if (on === this.sounding) return;
+    this.sounding = on;
+    siteSound.setLevel("wind", on ? 1 : 0);
+  }
+
   /** Frames running slow: fewer pixels, a step at a time */
   adapt(deltaTime) {
     this.frameTimes.push(deltaTime);
@@ -725,36 +943,45 @@ class AboutWorld {
     if (!this.started || !this.visible || !this.active) return;
     const seconds = Math.min(deltaTime, 100) / 1000;
     this.time += seconds;
-    const frames = seconds * 60;
+    const frames = this.still ? 60 : seconds * 60;
 
-    // The camera easing after the scroll (FOLLOW) — with reduced motion, a still for each stop,
-    // drawn when it changes. Cutting into the team, every frame (its noise moves on)
-    let progress = this.progress;
+    // Where the scroll has the camera — down onto the call only once its land is in (eased down if
+    // that's late: ARRIVE). With reduced motion, a still for each stop, then the stars, then the call:
+    // drawn when the one to show changes
+    let progress;
+    let climb;
+    let descent;
     if (this.still) {
       progress = this.stillProgress();
-      if (!this.redraw && progress === this.shown) return;
+      climb = this.climb.to >= 0.5 ? 1 : 0;
+      descent = this.callReady && this.descent.to >= 0.5 ? 1 : 0;
+      const shown = `${progress} ${climb} ${descent}`;
+      if (!this.redraw && shown === this.shown) return;
+      this.shown = shown;
     } else {
-      const gap = this.progress - this.eased;
-      this.eased = Math.abs(gap) < 1e-5 ? this.progress : this.eased + gap * (1 - Math.exp(-seconds / FOLLOW.lag));
-      progress = this.eased;
-      if (this.iceCut.active) this.iceCut.jitter();
+      this.climb.now = this.climb.to;
+      if (this.callReady) {
+        const gap = this.descent.to - this.descent.now;
+        this.descent.now = this.arriving
+          ? this.descent.now + gap * (1 - Math.exp(-seconds / ARRIVE.lag))
+          : this.descent.to;
+        if (Math.abs(gap) < 0.01) this.arriving = false;
+      }
+      progress = this.progress;
+      climb = this.climb.now;
+      descent = this.descent.now;
     }
-    this.shown = progress;
     this.redraw = false;
 
-    this.placeCamera(progress, this.still ? 60 : frames);
-    this.updatePlace(progress, this.still ? 60 : frames);
-    this.reportIcons(progress);
-    this.lake.update(this.still ? 0 : this.time);
-
-    this.drawMirrors();
-    this.aimUniverse(this.camera);
-    this.post.uniforms.uTime.value = this.time;
-    this.post.render({
-      drawSky: () => this.renderer.render(this.universe.scene, this.universe.camera),
-      drawScene: () => this.renderer.render(this.scene, this.camera),
-    });
+    if (descent > 0) this.drawCall(eased(descent), frames);
+    else this.drawWalk(progress, eased(climb), frames);
+    this.setSound(descent > WIND.from);
     if (!this.still) this.adapt(deltaTime);
+    // Its first frame drawn: the page can take its picture of it away (onShown)
+    if (!this.drawnOnce) {
+      this.drawnOnce = true;
+      this.onShown?.();
+    }
   }
 
   dispose() {
@@ -765,14 +992,16 @@ class AboutWorld {
     gsap.killTweensOf(this.post.uniforms.uFade);
     this.surface.removeEventListener("pointermove", this.onPointerMove);
     this.surface.removeEventListener("pointerleave", this.onPointerLeave);
+    window.removeEventListener("scroll", this.onScroll);
     this.resizeObserver.disconnect();
     this.intersectionObserver.disconnect();
+    this.setSound(false);
     this.room.dispose();
     this.lake.dispose();
     this.terrain?.dispose();
+    this.call?.dispose();
     this.universe.dispose();
     this.post.dispose();
-    this.iceCut.dispose();
     this.floorMirror.dispose();
     this.waterMirror.dispose();
     this.environment.dispose();
@@ -782,7 +1011,10 @@ class AboutWorld {
   }
 }
 
-/** Starts About's world in `host` (an element that fills the pinned walk) — null without WebGL 2 */
+/**
+ * Starts About's world in `host` (an element held on the screen behind the whole page; pointer moves
+ * on `surface` turn the view) — null without WebGL 2
+ */
 export function createAboutWorld(host, options) {
   try {
     return new AboutWorld(host, options);

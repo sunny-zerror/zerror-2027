@@ -27,7 +27,7 @@ import { cn } from "@/utils/cn";
  */
 const MARKS = {
   heroOut: 0.035,
-  captions: [BEATS.detach, BEATS.apart, BEATS.one, BEATS.spin],
+  captions: [BEATS.wide, BEATS.apart, BEATS.one, BEATS.spin],
   why: 0.38,
   apart: [BEATS.apart, BEATS.close[0]],
   sphere: BEATS.one,
@@ -99,7 +99,7 @@ function HalfCard({ half }) {
         {content.label}
       </p>
       <p className="mt-4 text-body-lg">
-        {content.title} <span className="text-paper/70">{content.line}</span>
+        {content.title} {content.line}
       </p>
     </div>
   );
@@ -326,12 +326,15 @@ export default function HeroStage() {
       onPointerMove={trackPointer}
       data-holds-chrome
       data-dark-page
+      // Past its foot the page's sky climbs up into the stars (src/lib/page-sky.js: HomeClosing)
+      data-sky-climb
       className="group/hero relative h-hero-story text-paper data-dragging:cursor-grabbing"
     >
       <div ref={stageRef} className="sticky top-0 h-svh overflow-hidden">
-        {/* The world, or the hero's render where WebGL can't run. No background of its own: once the
-            planet falls away, the world is see-through and the page's backdrop (What we do's
-            engine, fixed behind Home) is the night the sphere sits in */}
+        {/* The world, or the hero's render where WebGL can't run. No background of its own: the
+            world is see-through wherever its land and gate aren't, and the page's one sky (What we
+            do's engine, fixed behind Home: src/lib/page-sky.js) shows there — over the planet, and
+            all round the sphere once the planet has gone */}
         <div ref={hostRef} aria-hidden="true" className="absolute inset-0" />
         {failed && (
           <Image

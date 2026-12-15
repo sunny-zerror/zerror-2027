@@ -1,28 +1,26 @@
 import JoinForm from "@/components/sections/about/JoinForm";
 import Eyebrow from "@/components/ui/Eyebrow";
 import ScrambleReveal from "@/components/ui/ScrambleReveal";
-import NightWorld from "@/components/ui/NightWorld";
 
 /**
- * Its world is made this far ahead of it coming on screen — from about the walk's lake on, its
- * dearer steps on the moments the reader rests (night-world.js BUILD), so it's live on arrival
- * rather than finishing as the call comes up (three.js is already in for the walk by then)
- */
-const AHEAD = "600% 0px";
-
-/**
- * Join us (About chapter 07): the planet at night, live (NightWorld — the Home hero's land and sky
- * without its gate, solid blue crystals on the snow, the backdrop Home's call and the contact page
- * share), and the page's one primary button. It simply scrolls up after the team: About's one cut
- * is the walk's into the team (the user, 2026-12-10).
+ * Join us (About chapter 07): the page's world come down out of the stars onto the planet at night
+ * as its top comes up the screen (AboutStage, about-world.js — the Home hero's land and sky without
+ * its gate, solid blue crystals on the snow, the land Home's call and the contact page stand on too),
+ * and the page's one primary button. No world of its own and no transition: it scrolls up after the
+ * team, see-through over the page's (the user, 2026-12-15). Where WebGL can't run, the night's haze
+ * stands in behind it.
  */
 export default function AboutJoin() {
   return (
     <section
+      data-about-call
       aria-labelledby="join-title"
-      className="relative isolate flex min-h-svh items-center overflow-hidden bg-void text-paper"
+      className="relative isolate flex min-h-svh items-center overflow-hidden text-paper"
     >
-      <NightWorld ahead={AHEAD} rise className="-z-10" />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 hidden bg-night-haze group-data-[world=none]/about:block"
+      />
       <div className="container flex flex-col items-center gap-6 py-section text-center md:-mt-section">
         <Eyebrow data-reveal="fade">Join us</Eyebrow>
         <h2 id="join-title" className="text-h2 leading-tight md:text-h1">

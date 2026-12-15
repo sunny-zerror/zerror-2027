@@ -1,4 +1,5 @@
 import EcommerceProblemsScene from "@/components/sections/ecommerce/EcommerceProblemsScene";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 /**
  * Every store has the same three problems, half and half (EcommerceProblemsScene): each problem's
@@ -10,9 +11,8 @@ export default function EcommerceProblems() {
   return (
     <section data-shape="none" className="relative text-paper">
       <EcommerceProblemsScene>
-        <h2 className="h3 secondary-font" data-heading-effect>
-          Every store has <br />
-          the same 3 problems.
+        <h2 className="h3 secondary-font">
+          <ScrambleReveal lines={["Every store has", "the same 3 problems."]} />
         </h2>
       </EcommerceProblemsScene>
     </section>

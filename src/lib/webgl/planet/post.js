@@ -16,7 +16,9 @@ import { createFullscreenTriangle, passVertexShader } from "@/lib/webgl/pass";
  *
  * About's world adds the night grade every frame of its walk was given (`grade`; the designer's
  * assets/about/planet/ai_edit/grade_frame.py): a touch more exposure in a cool moonlit balance,
- * then a gradient map through the hero palette over it, the brightest white light left alone.
+ * then a gradient map through the hero palette over it, the brightest white light left alone —
+ * `uGrade` of it: About eases it out as its camera climbs into the stars past the walk, so the call's
+ * land it comes down onto after has this finish as it is (the night world's).
  */
 
 /** Bloom: what glows (brightness above `threshold`, eased in over `knee`), how far it spreads, how strongly */
@@ -38,6 +40,7 @@ export const GRADE = { exposure: 1.3, mix: 0.55 };
 const glslNightGrade = /* glsl */ `
   uniform float uGradeExposure;
   uniform float uGradeMix;
+  uniform float uGrade;
 
   vec3 fromSRGB(vec3 c) {
     return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
@@ -99,10 +102,15 @@ const glslAgX = /* glsl */ `
 `;
 
 /**
- * `seeThrough` (Home's hero): no night of its own — the scene and the sky come out over a
- * transparent canvas (premultiplied), the sky fading with the planet, so the page's fixed backdrop
- * is the night wherever the scene leaves it clear; it fades in (uFade) out of black rather than
- * out of that backdrop. The canvas needs `alpha: true`.
+ * `seeThrough`: no night of its own — the scene and the sky come out over a transparent canvas
+ * (premultiplied), the sky fading with the planet, so the page's fixed backdrop is the night wherever
+ * the scene leaves it clear; it fades in (uFade) out of black rather than out of that backdrop. The
+ * canvas needs `alpha: true`.
+ *
+ * `skyBehind` (Home's hero and closing call, the user 2026-12-15): see-through, and no sky either —
+ * the page's one sky is behind the canvas (page-sky.js, drawn by the page's backdrop), so it's clear
+ * wherever the scene left the frame clear. Not through the land, though: as the sky was kept out of it,
+ * the land covers to its faintest far reaches (fading as the planet goes).
  *
  * `cut` (createIceCut, src/lib/webgl/ice-cut.js): the IGLOO clone's ice cut, this canvas's side of
  * it — the finished frame drawn aside (finishTarget), then onto the canvas (renderCut) only above the
@@ -113,13 +121,15 @@ const glslAgX = /* glsl */ `
  */
 export function createPost(
   renderer,
-  { small = false, host, grade = false, seeThrough = false, cut = null, look = {} } = {},
+  { small = false, host, grade = false, seeThrough: clear = false, skyBehind = false, cut = null, look = {} } = {},
 ) {
+  const seeThrough = clear || skyBehind;
   const finish = { ...FINISH, ...look };
   const colours = nightColours(host);
   const size = new Vector2();
   const samples = small ? 2 : 4;
   const sceneTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples });
+  // No sky of its own to draw with the page's behind it: never sized past a pixel
   const skyTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   const brightTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   // The night gradient is soft all over: drawn at half the resolution (as ParticleVolume draws it) and stretched
@@ -199,10 +209,16 @@ export function createPost(
     uFade: { value: 0 },
     uGradeExposure: { value: GRADE.exposure },
     uGradeMix: { value: GRADE.mix },
+    // How much of the night grade shows (`grade`): About's world eases it out climbing into the stars
+    uGrade: { value: 1 },
   };
   const final = new ShaderMaterial({
     uniforms,
-    defines: { ...(grade && { NIGHT_GRADE: "" }), ...(seeThrough && { SEE_THROUGH: "" }) },
+    defines: {
+      ...(grade && { NIGHT_GRADE: "" }),
+      ...(seeThrough && { SEE_THROUGH: "" }),
+      ...(skyBehind && { SKY_BEHIND: "" }),
+    },
     vertexShader: passVertexShader,
     fragmentShader: /* glsl */ `
       uniform sampler2D tScene;
@@ -241,6 +257,13 @@ export function createPost(
         scene.a = min(scene.a, 1.0);
         vec3 color = mix(agx((scene.rgb + bloom) * uExposure), clamp(scene.rgb + bloom, 0.0, 1.0), shown);
 
+        #ifdef SKY_BEHIND
+          // The page's sky behind the canvas: clear where the scene is, but the land covers to its far
+          // reaches (their alpha, the haze, down to 0.08 — over the planet's share, as it goes) — no star
+          // shows through the ground, it fades into the dark instead. Covered as far as the glow reaches
+          float ground = smoothstep(0.02, 0.08, scene.a / max(uWorld, 1e-3)) * uWorld;
+          float alpha = clamp(max(max(scene.a, ground), max(color.r, max(color.g, color.b))), 0.0, 1.0);
+        #else
         // The sky only shows where there's no land: the land's far reaches fade out (their alpha, the
         // haze, down to 0.08), but no star shows through the ground — it fades into the dark instead
         float land = smoothstep(0.02, 0.08, scene.a);
@@ -257,6 +280,7 @@ export function createPost(
           color += mix(texture2D(tNight, vUv).rgb, sky, uWorld) * (1.0 - scene.a);
           float alpha = 1.0;
         #endif
+        #endif
 
         // Vignette, then into sRGB (of the colour itself, not its share of the cover) with a fine
         // moving grain (less in the highlights), and the fade in
@@ -264,7 +288,7 @@ export function createPost(
         color *= 1.0 - uVignette * pow(clamp(length(r) / 1.414, 0.0, 1.0), 2.2);
         vec3 display = toSRGB(color / max(alpha, 1e-4));
         #ifdef NIGHT_GRADE
-          display = nightGrade(display);
+          display = mix(display, nightGrade(display), uGrade);
         #endif
         float grain = hash(gl_FragCoord.xy + fract(uTime * 0.37) * 911.0) - 0.5;
         display += grain * uGrain * (1.0 - 0.6 * dot(display, vec3(0.333)));
@@ -387,17 +411,22 @@ export function createPost(
     size.set(width, height);
     sceneTarget.setSize(width, height);
     finishTarget?.setSize(width, height);
-    skyTarget.setSize(width, height);
+    if (!skyBehind) skyTarget.setSize(width, height);
     brightTarget.setSize(Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2)));
     nightTarget.setSize(brightTarget.width, brightTarget.height);
     night.uniforms.uAspect.value = width / Math.max(1, height);
     blur.setSize(brightTarget.width, brightTarget.height);
   }
 
-  /** Draws a frame: `drawSky` and `drawScene` render into the targets they're given */
+  /**
+   * Draws a frame: `drawSky` and `drawScene` render into the targets they're given — no sky with the
+   * page's behind the canvas (`skyBehind`)
+   */
   function render({ drawSky, drawScene }) {
-    renderer.setRenderTarget(skyTarget);
-    drawSky();
+    if (!skyBehind) {
+      renderer.setRenderTarget(skyTarget);
+      drawSky();
+    }
     renderer.setRenderTarget(sceneTarget);
     renderer.setClearColor(0x000000, 0);
     renderer.clear();

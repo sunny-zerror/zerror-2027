@@ -3,9 +3,16 @@
 import { useRef } from "react";
 import ClientMarquee from "@/components/ui/ClientMarquee";
 import { useStage } from "@/components/ui/ParticleStage";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 import { ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { cutMask, cutShift, HAND_OFF, ICE_CUT } from "@/lib/ice-cut";
+import { cutMask, ICE_CUT, PARALLAX_SCROLL } from "@/lib/ice-cut";
 import { prefersReducedMotion } from "@/utils/motion";
+
+/**
+ * The room's particles' sound (particle-volume.js ROOM_SOUND) is all there while the hero's on
+ * screen, easing out over the last `reach` of its cut to the reel — as Home's What we do's
+ */
+const SOUND = { reach: 0.5 };
 
 /**
  * Every expertise page's hero (the user, 2026-12-11, after eCommerce's "A new foundation"): one
@@ -15,17 +22,18 @@ import { prefersReducedMotion } from "@/utils/motion";
  * ring of light. The page's stage draws shape and room behind (ParticleStage, data-shape="land",
  * standing in the data-land-target box), so the section itself is see-through.
  *
- * It hands over to the reel as the clone's links room does to the next scene (the user, 2026-12-14):
- * the reel scrolls in at the page's pace (IceCut arrive), and the crack runs along its top
- * (src/lib/ice-cut.js, HAND_OFF) — the hero held above it, drifting up only cutShift's way, its
- * words following the crack, the stage's engine cutting its side (view.cutOut) while its camera
- * pulls away as the clone's does there (view.pull): backing off and tilting down, the room shrinking
- * away up the screen. Scrubbed by the scroll, no snap; with reduced motion the hero scrolls off as
- * ever, the crack crossing it, the camera still.
+ * It hands over to the reel as Home's What we do does to Clients (the user, 2026-12-15: "do the same
+ * section transition as done in my home page"): both scrolling as the page does, nothing held, the
+ * IGLOO clone's slanted crack sweeping the screen over the one screen of scroll in which the hero's
+ * foot goes up it (PARALLAX_SCROLL) — the stage's engine cutting its side (view.cutOut, leaveSlope),
+ * the words following — the hero running on a little ahead of the scroll as the clone's first scene
+ * drifts, its camera pulling away as the clone's does out of its links room (view.pull: backing off
+ * and tilting down), and the reel trailing in below the crack (IceCut clone). With reduced motion the
+ * hero scrolls off as ever, the crack crossing it, the camera still.
  */
 export default function ExpertiseHero({ name, title: [first, second], intro }) {
   const sectionRef = useRef(null);
-  // The hero held on screen through the cut: its words, logos and the shape's landing
+  // The hero as it goes through the cut: its words, logos and the shape's landing
   const holdRef = useRef(null);
   const stage = useStage();
 
@@ -36,22 +44,43 @@ export default function ExpertiseHero({ name, title: [first, second], intro }) {
         const screen = window.innerHeight;
         const cutting = cut > 0 && cut < 1;
         const calm = prefersReducedMotion();
-        // Screens the page has scrolled since the cut began, and how far up the held hero has gone
-        const scrolled = (1 + ICE_CUT.margins.cut) * cut;
-        const lift = calm ? scrolled : cutShift(cut).leaving;
-        const mask = cutMask({ leave: cut }, { bottom: lift * screen, screen });
+        // Scrolling off with the page — and, as the clone's first scene drifts, a little further up
+        const drift = cutting && !calm ? ICE_CUT.parallax * cut ** 3 : 0;
+        const mask = cutMask(
+          { leave: cut },
+          {
+            bottom: (cut + drift) * screen,
+            screen,
+            slope: ICE_CUT.slope,
+            width: window.innerWidth,
+            height: hold.offsetHeight,
+          },
+        );
         Object.assign(hold.style, {
-          transform: cutting && !calm ? `translate3d(0, ${((scrolled - lift) * screen).toFixed(2)}px, 0)` : "",
+          transform: drift ? `translate3d(0, ${(-drift * screen).toFixed(2)}px, 0)` : "",
           maskImage: mask,
           webkitMaskImage: mask,
         });
-        // The camera pulling away with the cut — and back where it was once the hero's gone
-        stage?.set({ cutOut: cut, pull: calm || !cutting ? 0 : cut });
+        // The camera pulling away with the cut — and back where it was once the hero's gone — the
+        // crack slanting as the clone's
+        // The particles' sound, swelling as the pointer moves over them, easing out as the hero goes
+        const near = Math.min(1, Math.max(0, (1 - cut - (1 - SOUND.reach)) / SOUND.reach));
+        stage?.set({
+          cutOut: cut,
+          pull: calm || !cutting ? 0 : cut,
+          leaveSlope: ICE_CUT.slope,
+          soundStrength: near * near * (3 - 2 * near),
+        });
       };
-      ScrollTrigger.create({ trigger: sectionRef.current, ...HAND_OFF, onUpdate: apply, onRefresh: apply });
+      ScrollTrigger.create({
+        trigger: sectionRef.current,
+        ...PARALLAX_SCROLL.leave,
+        onUpdate: apply,
+        onRefresh: apply,
+      });
       return () => {
         Object.assign(hold.style, { transform: "", maskImage: "", webkitMaskImage: "" });
-        stage?.set({ cutOut: 0, pull: 0 });
+        stage?.set({ cutOut: 0, pull: 0, soundStrength: 0 });
       };
     },
     { scope: sectionRef },
@@ -63,12 +92,11 @@ export default function ExpertiseHero({ name, title: [first, second], intro }) {
         <div className="container flex flex-col gap-4 pt-page md:flex-row md:items-start md:justify-between md:gap-grid md:pt-section">
           <h1 className="h5 secondary-font">
             <span className="sr-only">{name}: </span>
-            <span data-heading-effect className="block">
-              {first} <br />
-              {second}
-            </span>
+            <ScrambleReveal lines={[first, second]} />
           </h1>
-          <p className="max-w-3xs text-caption text-mist md:text-right">{intro}</p>
+          <p className="max-w-3xs text-caption text-mist md:text-right">
+            <ScrambleReveal lines={[intro]} />
+          </p>
         </div>
         <ClientMarquee className="mt-auto md:pb-4" />
       </div>

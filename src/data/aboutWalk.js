@@ -8,8 +8,8 @@
  * the scroll, each one's name and line under the label (walkValues). `still` is the frame
  * shown instead where WebGL can't run. The first stop's heading is the page's title. The moves
  * between stops get about a screen of scroll each (the user, 2026-12-09: the camera "too fast, too
- * rigid"); the last stop holds to the walk's end, its words staying, and the walk cuts away into the
- * team (the IGLOO clone's ice cut).
+ * rigid"); the last stop holds to the walk's end, its words staying, then the camera climbs on into
+ * the stars as the team comes up over them (about-world.js, AboutStage).
  */
 export const walkStops = [
   {

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import ProjectReel from "@/components/sections/project/ProjectReel";
+import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 /**
  * A project's opening (the Disrptve page, option B): its reel full-bleed — or its still, when it has
@@ -27,11 +28,11 @@ export default function ProjectHero({ project }) {
       />
 
       <div className="container pb-section">
-        <h1 className="max-w-4xl" data-heading-effect>
-          {project.title}
+        <h1 className="max-w-4xl">
+          <ScrambleReveal lines={[project.title]} />
         </h1>
-        <p className="mt-4 max-w-md text-body-lg text-paper/80" data-reveal="fade">
-          {project.tagline}
+        <p className="mt-4 max-w-md text-body-lg text-paper/80">
+          <ScrambleReveal lines={[project.tagline]} />
         </p>
       </div>
     </section>
