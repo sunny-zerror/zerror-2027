@@ -1,11 +1,6 @@
-import IceCut from "@/components/ui/IceCut";
 import Reel from "@/components/ui/Reel";
 
-/** The eCommerce reel (public/videos/ecommerce/, from zerrorstudios.com/expertise/ecommerce), scrolling in right below the hero as Home's Clients does below What we do: trailing a little under the IGLOO clone's slanted crack, then in place (IceCut clone, ExpertiseHero) */
+/** The eCommerce reel (public/videos/ecommerce/, from zerrorstudios.com/expertise/ecommerce), coming up a little way below the hero as it zooms out and fades into the night (mt-reel-gap, ExpertiseHero) */
 export default function EcommerceReel() {
-  return (
-    <IceCut arrive clone>
-      <Reel src="/videos/ecommerce/reel.mp4" />
-    </IceCut>
-  );
+  return <Reel src="/videos/ecommerce/reel.mp4" className="mt-reel-gap" />;
 }

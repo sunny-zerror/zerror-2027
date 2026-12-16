@@ -18,16 +18,13 @@ import { cn } from "@/utils/cn";
 
 /**
  * Where the story is (its progress, src/lib/hero-story.js BEATS): the hero's lines leave with the
- * first scroll, as the view pulls back and the land goes; each caption comes at its mark
- * (`captions`) — the first as the gate comes apart, the second once its bricks have formed the
- * halves, the third once the halves have locked into one sphere — and the last goes as the sphere
- * starts to turn; the halves hang split apart, their key points under the pointer, over `apart`
- * (STORY.apart, as the camera reaches them, to STORY.close's start); the sphere is whole from
- * `sphere`
+ * first scroll, as the view pulls back and the land goes; the captions change at their steps
+ * (CAPTION_STEPS) and the last goes as the sphere starts to turn; the halves hang split apart, their
+ * key points under the pointer, over `apart` (STORY.apart, as the camera reaches them, to
+ * STORY.close's start); the sphere is whole from `sphere`
  */
 const MARKS = {
   heroOut: 0.035,
-  captions: [BEATS.wide, BEATS.apart, BEATS.one, BEATS.spin],
   why: 0.38,
   apart: [BEATS.apart, BEATS.close[0]],
   sphere: BEATS.one,
@@ -52,7 +49,27 @@ const WORDS = { scale: 1.75, kicker: 0.2 };
  * words change into the next; the clone's manifesto cue with each (the user, 2026-12-14: no rise,
  * no fade — only the scramble)
  */
-const CAPTIONS = { scale: 0.8, outScale: 0.6, after: 0.12 };
+const CAPTIONS = { scale: 0.8, outScale: 0.6, after: 0.12, line: 0.1 };
+
+/**
+ * The captions' steps (heroStory.js `captions`, each line by its caption and its place in it): from
+ * `at` in the story the lines in `lines` show — the first caption as the view pulls back; the
+ * second's first line ("Few can do both,") as the gate starts coming apart, its second ("fewer
+ * still do it fast.") joining it once the halves have formed (the user, 2026-12-16); the third the
+ * same way — its first line ("When design and tech move as one,") once the halves are merging
+ * (BEATS.merging, a little after their bricks start flying — the user, 2026-12-16: "delay… with one
+ * second of scroll"; the land starts fading there too), its second ("ideas don't just survive, they
+ * shine.") once they've locked into one sphere (the user, 2026-12-16); none once it turns. A line
+ * coming in with another scrambles in `line` s after it
+ */
+const CAPTION_STEPS = [
+  { at: BEATS.wide, lines: ["0-0", "0-1"] },
+  { at: BEATS.detach, lines: ["1-0"] },
+  { at: BEATS.apart, lines: ["1-0", "1-1"] },
+  { at: BEATS.merging, lines: ["2-0"] },
+  { at: BEATS.one, lines: ["2-0", "2-1"] },
+  { at: BEATS.spin, lines: [] },
+];
 
 /**
  * The site's chrome waits for the hero (src/utils/chrome.js): the sound toggle, then the header,
@@ -69,12 +86,12 @@ const CORNERS = [
 ];
 
 /**
- * The story's phase for the scroll's progress (hero-story.js): which caption shows — −1 before the
- * first, past the last once they've gone
+ * The story's phase for the scroll's progress (hero-story.js): which caption step it's at — −1
+ * before the first
  */
 const phaseAt = (scroll) => {
   const { story: progress } = storyAt(scroll);
-  const caption = MARKS.captions.findLastIndex((mark) => progress >= mark);
+  const caption = CAPTION_STEPS.findLastIndex((step) => progress >= step.at);
   return {
     hero: progress < MARKS.heroOut,
     caption,
@@ -130,7 +147,7 @@ export default function HeroStage() {
   const progressRef = useRef(0);
   const pointerRef = useRef({ x: 0, y: 0 });
   const cardRef = useRef(null);
-  const captionRefs = useRef([]);
+  const captionRefs = useRef({});
   const captionsRef = useRef({ shown: -1, scrambles: null });
   const headingRef = useRef(null);
   const kickerRef = useRef(null);
@@ -219,37 +236,37 @@ export default function HeroStage() {
     { scope: sectionRef },
   );
 
-  // The captions: as the story reaches each, the one showing scrambles out and it scrambles in, in
-  // the same place; the last scrambles out as the sphere starts to turn. Reverted (on unmount, or
-  // React's trial remount), they're hidden, so the next run brings the right one in
+  // The captions, a line at a time: as the story reaches each step (CAPTION_STEPS), the lines it no
+  // longer has scramble out and its new ones scramble in, in the same place — a line it keeps stays;
+  // the last scramble out as the sphere starts to turn. Reverted (on unmount, or React's trial
+  // remount), they're hidden, so the next run brings the right ones in
   useGSAP(
     () => {
       const state = captionsRef.current;
-      const next = phase.caption >= 0 && phase.caption < captions.length ? phase.caption : -1;
+      const next = phase.caption;
       if (next === state.shown) return undefined;
-      const replacing = state.shown >= 0;
       state.shown = next;
-      state.scrambles ??= captionRefs.current.map((caption) => createScramble(caption));
+      const lines = CAPTION_STEPS[next]?.lines ?? [];
+      state.scrambles ??= Object.entries(captionRefs.current).map(([key, line]) => [key, createScramble(line)]);
       const forget = () => {
         state.shown = -1;
-        state.scrambles.forEach((scramble) => scramble.set(false));
+        state.scrambles.forEach(([, scramble]) => scramble.set(false));
       };
       if (calm) {
-        state.scrambles.forEach((scramble, index) => scramble.set(index === next));
+        state.scrambles.forEach(([key, scramble]) => scramble.set(lines.includes(key)));
         return forget;
       }
-      state.scrambles.forEach((scramble, index) => {
-        if (index !== next && scramble.shown) scramble.hide({ scale: CAPTIONS.outScale });
-      });
-      if (next >= 0) {
-        state.scrambles[next].show({
-          delay: replacing ? CAPTIONS.after : 0,
+      const going = state.scrambles.filter(([key, scramble]) => !lines.includes(key) && scramble.shown);
+      const coming = state.scrambles.filter(([key, scramble]) => lines.includes(key) && !scramble.shown);
+      going.forEach(([, scramble]) => scramble.hide({ scale: CAPTIONS.outScale }));
+      coming.forEach(([, scramble], index) =>
+        scramble.show({
+          delay: (going.length ? CAPTIONS.after : 0) + index * CAPTIONS.line,
           scale: CAPTIONS.scale,
-          onStart: () => siteSound.play("manifesto"),
-        });
-      } else if (replacing) {
-        siteSound.play("point");
-      }
+          onStart: index === 0 ? () => siteSound.play("manifesto") : undefined,
+        }),
+      );
+      if (!coming.length && going.length) siteSound.play("point");
       return forget;
     },
     { scope: stageRef, dependencies: [phase.caption, calm] },
@@ -361,8 +378,9 @@ export default function HeroStage() {
           </Eyebrow>
 
           {/* The hero's words, level with each other: its heading on the left and its line, scrambling in,
-              on the right — on phones one under the other, under the header */}
-          <div className="pointer-events-none absolute inset-x-0 top-page flex flex-col gap-4 px-gutter md:top-1/2 md:-translate-y-1/2 md:flex-row md:items-center md:justify-between md:gap-12">
+              on the right — on phones one under the other, at the foot of the screen (where the
+              captions take over), clear of the sound toggle */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-12 flex flex-col gap-4 px-gutter md:top-1/2 md:bottom-auto md:-translate-y-1/2 md:flex-row md:items-center md:justify-between md:gap-12">
             <h1 ref={headingRef} id="hero-title" className="h3 md:max-w-md">
               <span className="sr-only">{siteConfig.name}: </span>
               <ScrambleText lines={hero.statement} className="block" />
@@ -372,18 +390,22 @@ export default function HeroStage() {
             </p>
           </div>
 
-          {/* Bottom centre as the story goes: its captions, one a beat, all in the same place — each
-              scrambling into the next (their effect above) */}
+          {/* Bottom centre as the story goes: its captions, all in the same place, each line
+              scrambling in and out on its own (their effect above) */}
           <div className="pointer-events-none absolute inset-x-0 bottom-12 grid px-gutter text-center md:bottom-5">
             {captions.map((lines, index) => (
-              <p
-                key={lines[0]}
-                ref={(element) => {
-                  captionRefs.current[index] = element;
-                }}
-                className="text-statement [grid-area:1/1]"
-              >
-                <ScrambleText lines={lines} />
+              <p key={lines[0]} className="text-statement [grid-area:1/1]">
+                {lines.map((line, at) => (
+                  <span
+                    key={line}
+                    ref={(element) => {
+                      captionRefs.current[`${index}-${at}`] = element;
+                    }}
+                    className="block"
+                  >
+                    <ScrambleText lines={[line]} />
+                  </span>
+                ))}
               </p>
             ))}
           </div>

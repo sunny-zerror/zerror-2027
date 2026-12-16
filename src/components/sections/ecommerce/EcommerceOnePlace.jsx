@@ -2,15 +2,17 @@ import EcommerceOnePlaceDemo from "@/components/sections/ecommerce/EcommerceOneP
 import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 /**
- * Run your whole store from one place: the heading and its line centred, as See one in action has
- * them, and Zcom's dashboard under them in its window — a video's poster, a little blurred under its
- * play button (OnePlaceDemo). See-through on the page's backdrop alone. Nothing here animates in — no
- * heading or picture reveal as it loads or scrolls on (the user, 2026-12-12): it is simply there.
+ * Run your whole store from one place: the heading and its line centred in a screen of their own,
+ * held there (position: sticky) while Zcom's dashboard, in its window — a video's poster, a little
+ * blurred under its play button (OnePlaceDemo) — scrolls up over them (the user, 2026-12-16: "100vh
+ * section in center… sticky, and above it the play video frame will come over it"). Plain CSS, no
+ * scroll script. See-through on the page's backdrop alone; nothing else animates in (the user,
+ * 2026-12-12).
  */
 export default function EcommerceOnePlace() {
   return (
     <section data-shape="none" className="relative pb-section text-paper">
-      <div className="container flex flex-col items-center justify-center py-section text-center">
+      <div className="sticky top-0 container flex h-svh flex-col items-center justify-center text-center">
         <h2 className="h2 secondary-font">
           <ScrambleReveal lines={["Run your whole store from one place."]} />
         </h2>
@@ -19,7 +21,8 @@ export default function EcommerceOnePlace() {
         </p>
       </div>
 
-      <div className="container">
+      {/* Over the held words as it scrolls up */}
+      <div className="relative z-10 container">
         <div className="mx-auto max-w-demo-wide rounded-xl bg-paper/90 p-1.5 shadow-2xl shadow-void/50">
           <EcommerceOnePlaceDemo />
         </div>

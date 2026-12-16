@@ -46,10 +46,17 @@ const ROOM_LANDING = { fov: 30, tilt: 0, podium: 1, platform: "floor", room: tru
  * land, `drop`: the share of the screen's height it sits below the middle, and `shape`: one of
  * `shapes`, which are baked ahead so each change is instant) and leaves the rest; what it leaves
  * alone is the page's again the next frame. Returns how to give the shape back. `set(values)` hands
- * the view what a section drives itself, outside the places — the hero's cut out to its reel
- * (`cutOut`, `pull`). Null off a stage.
+ * the view what a section drives itself, outside the places — the hero going on to its reel
+ * (`footAt`, `pull`, `pullTo`). Null off a stage.
  */
 const StageContext = createContext(null);
+
+/**
+ * The hero's room blending into the night above its foot as it goes (particle-volume.js view.edges,
+ * as Home's What we do): fading, and blurring up to `blur` px, over the last `foot` of the screen —
+ * none at its top, which is the page's
+ */
+export const EDGES = { head: 0, foot: 0.3, blur: 10 };
 export const useStage = () => use(StageContext);
 
 /**
@@ -111,8 +118,10 @@ const apart = (above, below) => below.getBoundingClientRect().top - above.getBou
  */
 export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, children }) {
   const stageRef = useRef(null);
-  // `cut` (nothing cuts in: it stays 0) gives the engine its ice cut, for the hero's cut out to its
-  // reel (`cutOut`) — the far side the night, which the reel is see-through over (`cutNight`)
+  // The hero going on to its reel (ExpertiseHero) as Home's What we do to Clients (the user,
+  // 2026-12-16): the room fading and blurring into the night above the hero's foot (`edges`, `footAt`
+  // — 2 when it's not on the screen: no fade) as the camera pulls away, evenly, no further than
+  // `pullTo` of the clone's pull (`pull`)
   const [view] = useState(() => ({
     ...PLACES.center,
     landing,
@@ -120,10 +129,10 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
     split: 0,
     targets: [],
     blackout: 0,
-    cut: 0,
-    cutOut: 0,
+    edges: EDGES,
+    headAt: -1,
+    footAt: 2,
     pull: 0,
-    cutNight: true,
     // The room's particles' sound, as Home's What we do plays it (particle-volume.js ROOM_SOUND):
     // as loud as the hero says its room is in view (soundStrength, ExpertiseHero)
     sound: true,
@@ -201,12 +210,18 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
           jump: "(min-width: 48rem) and (prefers-reduced-motion: reduce)",
           phone: "(max-width: 47.99rem)",
           reduce: "(prefers-reduced-motion: reduce)",
+          compact: "(max-width: 63.99rem)",
         },
         ({ conditions }) => {
           view.landTarget = landTarget;
-          // With reduced motion there's no split: its section shows the backdrop alone
-          const kind = (section) =>
-            section.dataset.shape === "split" && conditions.reduce ? "none" : section.dataset.shape;
+          // With reduced motion, or on phones, there's no split: its section shows the backdrop alone
+          // and the cards draw their own shapes (OtherServices). Phones and tablets have no shape
+          // beside a section's words (FeatureList stacks there): the backdrop alone
+          const kind = ({ dataset: { shape } }) => {
+            if (shape === "split" && (conditions.reduce || conditions.phone)) return "none";
+            if ((shape === "left" || shape === "right") && conditions.compact) return "none";
+            return shape;
+          };
           // Past a landing the shape has gone with its platform: what comes next only fades it out,
           // up to the first section that wants it elsewhere — one that sends it away (presence 0),
           // where it's unlanded unseen, or one with a place of its own (beside its words, the split),
@@ -227,7 +242,7 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
           const reset = () => Object.assign(view, PLACES.center, { split: 0, targets: [], drop: 0 });
           // With motion, the split plays once its section is far enough in — and back the other way
           // when it's scrolled back above that
-          if (splitSection && !conditions.reduce) {
+          if (splitSection && !conditions.reduce && !conditions.phone) {
             view.targets = targets;
             ScrollTrigger.create({
               trigger: splitSection,

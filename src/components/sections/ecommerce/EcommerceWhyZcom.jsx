@@ -53,11 +53,7 @@ export default function EcommerceWhyZcom() {
     <section data-shape="none" className="relative py-section text-paper">
       <div className="container flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-grid">
         <h2 className="h5 secondary-font">
-          <ScrambleReveal
-            lines={["Why brands", "choose Zcom."]}
-            accent="choose Zcom."
-            accentClassName="not-italic text-mist"
-          />
+          <ScrambleReveal lines={["Why brands", "choose Zcom."]} accent="choose Zcom." accentClassName="not-italic" />
         </h2>
         <p className="max-w-3xs text-caption text-mist md:text-right">
           Others sell you a platform. <br />

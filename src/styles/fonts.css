@@ -233,6 +233,24 @@
   --text-phone-xl--line-height: 1.15;
 }
 
+/*
+ * The sample site inside How it usually runs' windows (Websites: run-windows/KilnSite) — sized by
+ * its own frame (cqi: a hundredth of the frame's width, KilnSite is the container), within a
+ * readable floor and a ceiling, so it reads the same in any pane → text-sample-display (its
+ * headline), text-sample-title (product names, its logo), text-sample-body, text-sample-small
+ */
+@theme static {
+  --text-sample-display: clamp(1.75rem, 6.4cqi, 4.25rem);
+  --text-sample-display--line-height: 1.02;
+  --text-sample-display--letter-spacing: -0.02em;
+  --text-sample-title: clamp(1rem, 2cqi, 1.375rem);
+  --text-sample-title--line-height: 1.2;
+  --text-sample-body: clamp(0.8125rem, 1.45cqi, 1rem);
+  --text-sample-body--line-height: 1.55;
+  --text-sample-small: clamp(0.6875rem, 1.1cqi, 0.8125rem);
+  --text-sample-small--line-height: 1.4;
+}
+
 /* The largest lines: the words glowing behind Home's client grid (HomeClients) → text-display */
 @theme static {
   /* Phones */
@@ -329,12 +347,13 @@
 
 /*
  * What we do's service names at the foot of the room, as the IGLOO clone sets its link titles
- * (LinkTexts): IBM Plex Mono Medium, on one line — its mobile size on phones, its laptop size from md
+ * (LinkTexts): IBM Plex Mono Medium, on one line — smaller than its mobile size on phones (the user,
+ * 2026-12-16: "decrease their font size"), its laptop size from md
  */
 @utility text-ticker {
   font-family: var(--font-mono);
   font-weight: 500;
-  font-size: 1.03rem;
+  font-size: 0.8125rem;
   line-height: 1;
   white-space: nowrap;
 

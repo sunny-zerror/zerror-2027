@@ -60,7 +60,7 @@ function ServiceCard({ service, live }) {
         <div
           data-split-target={service.shape}
           data-split-scale={(VIEWS[service.shape] ?? VIEW).scale}
-          className="relative aspect-video overflow-hidden rounded-lg bg-night-haze shadow-flood shadow-transparent transition-shadow duration-300 group-hover:shadow-brand group-focus-visible:shadow-brand on-backdrop:bg-transparent on-backdrop:bg-none"
+          className="relative aspect-video overflow-hidden rounded-lg bg-night-haze shadow-flood shadow-transparent transition-shadow duration-300 group-hover:shadow-brand group-focus-visible:shadow-brand md:on-backdrop:bg-transparent md:on-backdrop:bg-none"
         >
           {live && (
             <ParticleVolume
@@ -114,9 +114,11 @@ export default function OtherServices({ current }) {
   const count = services.length;
 
   useEffect(() => {
-    // The backdrop's shape is splitting into the cards: they draw none of their own
+    // The backdrop's shape is splitting into the cards: they draw none of their own (phones: no
+    // split, every card draws its own from the start)
     const split =
-      document.querySelector("[data-stage]") && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.querySelector("[data-stage]") &&
+      !window.matchMedia("(prefers-reduced-motion: reduce), (max-width: 47.99rem)").matches;
     if (split) return;
 
     const timers = [];

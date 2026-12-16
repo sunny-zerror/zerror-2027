@@ -2,17 +2,29 @@
 
 import { useRef } from "react";
 import ClientMarquee from "@/components/ui/ClientMarquee";
-import { useStage } from "@/components/ui/ParticleStage";
+import { EDGES, useStage } from "@/components/ui/ParticleStage";
 import ScrambleReveal from "@/components/ui/ScrambleReveal";
 import { ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { cutMask, ICE_CUT, PARALLAX_SCROLL } from "@/lib/ice-cut";
 import { prefersReducedMotion } from "@/utils/motion";
 
 /**
- * The room's particles' sound (particle-volume.js ROOM_SOUND) is all there while the hero's on
- * screen, easing out over the last `reach` of its cut to the reel — as Home's What we do's
+ * The room's particles' sound (particle-volume.js ROOM_SOUND) is all there while the hero fills the
+ * screen, easing out over the last `reach` of a screen of its going — as Home's What we do's
  */
 const SOUND = { reach: 0.5 };
+
+/**
+ * Going on to the reel, the camera pulls away (the zoom out) evenly with the scroll — as Home's What
+ * we do going on to Clients (the user, 2026-12-16: "do this same thing into my expertise hero"): as far
+ * as `to` of the IGLOO clone's pull, done once the hero's foot is `by` of the way up the screen, the
+ * floor shrunk to its whole round with its foot fading into the night below it (ParticleStage EDGES).
+ * That fade comes with the zoom (the user, 2026-12-16: "by default that gradient blend will not be
+ * there… when zoomed out completely, then it's visible"): held just under the screen's foot at rest,
+ * it rises into place as the camera pulls away, all there once it has
+ */
+const ZOOM_OUT = { to: 0.7, by: 0.3 };
+
+const clamp = (value) => Math.min(1, Math.max(0, value));
 
 /**
  * Every expertise page's hero (the user, 2026-12-11, after eCommerce's "A new foundation"): one
@@ -22,73 +34,49 @@ const SOUND = { reach: 0.5 };
  * ring of light. The page's stage draws shape and room behind (ParticleStage, data-shape="land",
  * standing in the data-land-target box), so the section itself is see-through.
  *
- * It hands over to the reel as Home's What we do does to Clients (the user, 2026-12-15: "do the same
- * section transition as done in my home page"): both scrolling as the page does, nothing held, the
- * IGLOO clone's slanted crack sweeping the screen over the one screen of scroll in which the hero's
- * foot goes up it (PARALLAX_SCROLL) — the stage's engine cutting its side (view.cutOut, leaveSlope),
- * the words following — the hero running on a little ahead of the scroll as the clone's first scene
- * drifts, its camera pulling away as the clone's does out of its links room (view.pull: backing off
- * and tilting down), and the reel trailing in below the crack (IceCut clone). With reduced motion the
- * hero scrolls off as ever, the crack crossing it, the camera still.
+ * It goes on to the reel as Home's What we do does to Clients (the user, 2026-12-16, in place of the
+ * IGLOO crack of 2026-12-15): scrolling as the page does, the camera zooming out evenly with the
+ * scroll (ZOOM_OUT) and the room fading and blurring into the night above the hero's foot
+ * (view.footAt), the reel coming up after a little space (Reel `mt-reel-gap`). With reduced motion
+ * there's no zoom, only the fade.
  */
 export default function ExpertiseHero({ name, title: [first, second], intro }) {
   const sectionRef = useRef(null);
-  // The hero as it goes through the cut: its words, logos and the shape's landing
-  const holdRef = useRef(null);
   const stage = useStage();
 
   useGSAP(
     () => {
-      const hold = holdRef.current;
-      const apply = ({ progress: cut }) => {
-        const screen = window.innerHeight;
-        const cutting = cut > 0 && cut < 1;
-        const calm = prefersReducedMotion();
-        // Scrolling off with the page — and, as the clone's first scene drifts, a little further up
-        const drift = cutting && !calm ? ICE_CUT.parallax * cut ** 3 : 0;
-        const mask = cutMask(
-          { leave: cut },
-          {
-            bottom: (cut + drift) * screen,
-            screen,
-            slope: ICE_CUT.slope,
-            width: window.innerWidth,
-            height: hold.offsetHeight,
-          },
-        );
-        Object.assign(hold.style, {
-          transform: drift ? `translate3d(0, ${(-drift * screen).toFixed(2)}px, 0)` : "",
-          maskImage: mask,
-          webkitMaskImage: mask,
-        });
-        // The camera pulling away with the cut — and back where it was once the hero's gone — the
-        // crack slanting as the clone's
+      const apply = () => {
+        const foot = sectionRef.current.getBoundingClientRect().bottom / window.innerHeight;
+        const leave = 1 - foot;
+        const zoom = prefersReducedMotion() ? 1 : clamp(leave / ZOOM_OUT.by);
         // The particles' sound, swelling as the pointer moves over them, easing out as the hero goes
-        const near = Math.min(1, Math.max(0, (1 - cut - (1 - SOUND.reach)) / SOUND.reach));
+        const near = clamp((foot - (1 - SOUND.reach)) / SOUND.reach);
         stage?.set({
-          cutOut: cut,
-          pull: calm || !cutting ? 0 : cut,
-          leaveSlope: ICE_CUT.slope,
+          // Its foot on the screen while it's there — once it's gone, no fade, for the shapes further down
+          footAt: foot > 0.01 ? foot + (1 - zoom) * EDGES.foot : 2,
+          pull: prefersReducedMotion() || foot <= 0.01 ? 0 : zoom,
+          pullTo: ZOOM_OUT.to,
           soundStrength: near * near * (3 - 2 * near),
         });
       };
       ScrollTrigger.create({
         trigger: sectionRef.current,
-        ...PARALLAX_SCROLL.leave,
+        start: "top top",
+        end: "bottom top",
         onUpdate: apply,
         onRefresh: apply,
+        onLeave: apply,
+        onEnterBack: apply,
       });
-      return () => {
-        Object.assign(hold.style, { transform: "", maskImage: "", webkitMaskImage: "" });
-        stage?.set({ cutOut: 0, pull: 0, soundStrength: 0 });
-      };
+      return () => stage?.set({ footAt: 2, pull: 0, soundStrength: 0 });
     },
     { scope: sectionRef },
   );
 
   return (
     <section ref={sectionRef} data-shape="land" className="relative h-svh text-paper">
-      <div ref={holdRef} data-land-target className="absolute inset-0 flex flex-col">
+      <div data-land-target className="absolute inset-0 flex flex-col">
         <div className="container flex flex-col gap-4 pt-page md:flex-row md:items-start md:justify-between md:gap-grid md:pt-section">
           <h1 className="h5 secondary-font">
             <span className="sr-only">{name}: </span>

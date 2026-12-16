@@ -126,8 +126,9 @@ const vertexShader = /* glsl */ `
 /**
  * Floor.js's fragment shader: the baked colour, shaded across and lifted a touch; its fake shadow,
  * drifting; the blue in its low seams and a wave of it rolling round, both gone past the rings;
- * revealed from the middle out (uAlpha) and fading at the edge. For the bloom's source
- * (uBloomPass), the blue alone.
+ * revealed from the middle out (uAlpha) and fading at the edge — to clear, or with uSolid to black,
+ * opaque, so a starry sky stays behind it rather than showing through (Home's). For the bloom's
+ * source (uBloomPass), the blue alone.
  */
 const fragmentShader = /* glsl */ `
   ${glslChunks}
@@ -136,6 +137,7 @@ const fragmentShader = /* glsl */ `
   uniform float uTime;
   uniform float uAlpha;
   uniform float uBloomPass;
+  uniform float uSolid;
 
   varying vec2 vUv;
   varying vec3 vPos;
@@ -154,8 +156,9 @@ const fragmentShader = /* glsl */ `
     // animate alpha on scroll
     float alpha = falloffsmooth(posLen * 3.0, 0.0, 6.0, 3.0, uAlpha);
 
-    // fade to distance
-    alpha *= smoothstep(1.99, 1.3, posLen);
+    // fade to distance — to clear, or (uSolid) to black, still covering what's behind
+    float edge = smoothstep(1.99, 1.3, posLen);
+    alpha *= mix(edge, 1.0, uSolid);
 
     // fake shadow
     float shadow = min(1.0, length(vPos * 1.5 + vec3(1.15, 0.0, -0.55)));
@@ -172,6 +175,9 @@ const fragmentShader = /* glsl */ `
     animatedGlow *= sin(vPos.z * 5.0 + posLen * 10.0 - time * 0.75) * 0.5 + 0.5;
     vec3 glow = blue * glowModulation + blue * animatedGlow;
     color += glow;
+
+    color *= mix(1.0, edge, uSolid);
+    glow *= mix(1.0, edge, uSolid);
 
     gl_FragColor = vec4(mix(color, glow, uBloomPass), alpha);
   }
@@ -197,6 +203,7 @@ export class IglooFloor {
         uRotationTime: { value: 0 },
         uAlpha: { value: 0 },
         uBloomPass: { value: 0 },
+        uSolid: { value: 0 },
       },
       vertexShader,
       fragmentShader,

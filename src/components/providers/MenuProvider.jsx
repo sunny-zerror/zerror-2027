@@ -4,19 +4,14 @@ import { createContext, use, useState } from "react";
 
 const MenuContext = createContext(null);
 
-/**
- * The header menu's state, so any client component can open it — straight onto the project
- * form, say: const { openMenu } = useMenu(); <button onClick={() => openMenu("project")}>
- */
+/** The header menu's state, so any client component can open it: const { openMenu } = useMenu() */
 export function MenuProvider({ children }) {
-  const [state, setState] = useState({ open: false, panel: "menu" });
+  const [open, setOpen] = useState(false);
 
   const value = {
-    ...state,
-    /** panel: "menu" (the links) or "project" (the project form) */
-    openMenu: (panel = "menu") => setState({ open: true, panel }),
-    closeMenu: () => setState((current) => ({ ...current, open: false })),
-    showPanel: (panel) => setState((current) => ({ ...current, panel })),
+    open,
+    openMenu: () => setOpen(true),
+    closeMenu: () => setOpen(false),
   };
 
   return <MenuContext value={value}>{children}</MenuContext>;

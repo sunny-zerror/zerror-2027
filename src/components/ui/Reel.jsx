@@ -2,6 +2,7 @@
 
 import { RiVolumeMuteLine, RiVolumeUpLine } from "@remixicon/react";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/utils/cn";
 
 /** How much of the reel must be on screen for it to play */
 const IN_VIEW = 0.25;
@@ -11,7 +12,7 @@ const IN_VIEW = 0.25;
  * loop, muted; scrolled (mostly) away it pauses. The button bottom right turns the sound on (or
  * back off) — it stays muted until the visitor asks for it.
  */
-export default function Reel({ src }) {
+export default function Reel({ src, className }) {
   const videoRef = useRef(null);
   // What the visitor wants (the button), and whether it's audible right now (the icon)
   const soundRef = useRef(false);
@@ -63,7 +64,7 @@ export default function Reel({ src }) {
 
   return (
     // See-through: the page's backdrop and its shape stay on behind the reel (ParticleStage)
-    <section data-shape="center" className="section">
+    <section data-shape="center" className={cn("section", className)}>
       <div className="container">
         <h2 className="sr-only">Our reel</h2>
         <div className="relative aspect-video overflow-hidden rounded-sm">

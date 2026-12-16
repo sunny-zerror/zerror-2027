@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useRef } from "react";
 import { caseStudies } from "@/data/caseStudies";
-import { gsap, useGSAP } from "@/lib/gsap";
+import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 // The 3D of the stack: how far away it's seen from (px), how far back a card leans as it rises,
@@ -88,42 +88,44 @@ export default function SoftwareAndToolsWork() {
         const step = () => slots[0].offsetHeight + parseFloat(getComputedStyle(list).rowGap);
         const heldAt = (slot) => parseFloat(getComputedStyle(slot).top);
 
-        gsap.set(cards, { transformOrigin: "50% 0%", transformPerspective: PERSPECTIVE });
-
+        // From each card's top entering the screen to its landing under the header (the first one
+        // starts landed). Every card is drawn from all of them together, so the first card stays
+        // flat until the second rises (separate scrubbed timelines fought over it and tipped it back)
+        const arrivals = [];
+        const landed = (k) => (k === 0 ? 1 : (arrivals[k]?.progress ?? 0));
         slots.forEach((slot, k) => {
           if (k === 0) return;
-
-          // From the card's top entering the screen to its landing under the header
-          const arrival = gsap.timeline({
-            defaults: { ease: "none" },
-            scrollTrigger: {
-              trigger: list,
-              start: () => `top+=${k * step()} bottom`,
-              end: () => `top+=${k * step()} top+=${heldAt(slot)}`,
-              scrub: true,
-              invalidateOnRefresh: true,
-            },
+          arrivals[k] = ScrollTrigger.create({
+            trigger: list,
+            start: () => `top+=${k * step()} bottom`,
+            end: () => `top+=${k * step()} top+=${heldAt(slot)}`,
+            onUpdate: draw,
+            onRefresh: draw,
           });
-
-          arrival.fromTo(
-            cards[k],
-            { rotationX: RISE, transformOrigin: "50% 100%" },
-            { rotationX: 0, transformOrigin: "50% 100%" },
-            0,
-          );
-          for (let i = 0; i < k; i++) {
-            const depth = k - i;
-            arrival.fromTo(cards[i], sink(depth - 1), { ...sink(depth), immediateRender: false }, 0);
-            arrival.fromTo(
-              shades[i],
-              { opacity: SINK_SHADE * (depth - 1) },
-              { opacity: SINK_SHADE * depth, immediateRender: false },
-              0,
-            );
-          }
-          // Once landed it pivots from its top like the rest, ready to sink in turn
-          arrival.set(cards[k], { transformOrigin: "50% 0%" });
         });
+
+        function draw() {
+          cards.forEach((card, i) => {
+            const rise = landed(i);
+            // How far it has sunk: one step for each card fully landed on it
+            let depth = 0;
+            for (let k = i + 1; k < cards.length; k++) depth += landed(k);
+
+            // Rising it pivots from its foot; once landed from its top, ready to sink in turn
+            gsap.set(card, {
+              transformPerspective: PERSPECTIVE,
+              transformOrigin: rise < 1 ? "50% 100%" : "50% 0%",
+              ...(rise < 1 ? { scale: 1, rotationX: RISE * (1 - rise) } : sink(depth)),
+            });
+            gsap.set(shades[i], { opacity: SINK_SHADE * depth });
+          });
+        }
+        draw();
+
+        return () => {
+          gsap.set(cards, { clearProps: "transform,transformOrigin,transformPerspective" });
+          gsap.set(shades, { clearProps: "opacity" });
+        };
       });
     },
     { scope: sectionRef },

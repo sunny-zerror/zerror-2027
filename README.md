@@ -33,20 +33,19 @@ public/
   models/<page>/           3D meshes the WebGL draws, e.g. the eCommerce platform's ice bricks
   pdf/                     downloads, e.g. the pitch deck the header menu links to
   logo.svg                 the brand logo: footer and Google's knowledge panel
-  logo-white.svg           the white logo in the header menu
+  logo.svg           the white logo in the header menu
 src/
   app/                     routes — each page.js sets its metadata and lists its sections
     layout.js              <html>, global CSS, site-wide JSON-LD, SiteLayout
     page.js                home
     about/, contact/       pages
     api/contact/           contact form → email
-    api/project/           the header menu's "Start a project" form → email
     icon.js, apple-icon.js generated favicon and home-screen icon (swap for the real files)
     og/                    generated 1200×630 social card
     robots.js, sitemap.js, manifest.js, llms.txt/   generated from site.js
     not-found.js, error.js
   components/
-    layout/                SiteLayout, Header (the floating menu), ProjectForm, Footer, Logo
+    layout/                SiteLayout, Header (the floating menu), Footer, Logo
     sections/<page>/       one folder per page, one file per section (HomeHero, HomeServices…)
     ui/                    Button, PixelButton, PixelGrid, PixelIcon, NavLink, ParticleVolume, SectionHeading, SocialLinks, DevHint
     animation/             GlobalAnimations: scroll animations switched on by data attributes
@@ -128,7 +127,7 @@ Built in: per-page metadata and canonical URLs, social cards, JSON-LD (the brand
 - [ ] `public/logo.svg`; favicon — replace `src/app/icon.js` and `apple-icon.js` with `icon.png` (or `.svg`), `apple-icon.png` and `favicon.ico`
 - [ ] A designed social card: `public/og.jpg` (1200×630), then `ogImage: "/og.jpg"`
 - [ ] Brand fonts and colours (`fonts.css`, `globals.css`, `siteConfig.colors`)
-- [ ] Env vars on the host: `NEXT_PUBLIC_SITE_URL`, SMTP settings (the contact and project forms share them), verification codes (see `.env.example`)
+- [ ] Env vars on the host: `NEXT_PUBLIC_SITE_URL`, SMTP settings (the contact and join forms share them), verification codes (see `.env.example`)
 - [ ] Google Search Console: verify, submit `/sitemap.xml`, request indexing of the home page
 - [ ] Bing Webmaster Tools: verify and submit the sitemap (Bing's index also feeds ChatGPT and Copilot)
 - [ ] Local brands: a Google Business Profile with the same name, address and phone, linked in `entity.sameAs`

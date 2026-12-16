@@ -3,6 +3,8 @@
 import { RiArrowUpLine } from "@remixicon/react";
 import Image from "next/image";
 import { useRef, useState } from "react";
+import EcommerceMeetZcomClaw from "@/components/sections/ecommerce/EcommerceMeetZcomClaw";
+import EcommerceMeetZcomOrb from "@/components/sections/ecommerce/EcommerceMeetZcomOrb";
 import EcommerceMeetZcomSigns from "@/components/sections/ecommerce/EcommerceMeetZcomSigns";
 import ParticleShape from "@/components/ui/ParticleShape";
 import { zcomCards } from "@/data/zcom";
@@ -212,9 +214,8 @@ const MOVE = "transition-transform duration-700 ease-out-expo";
 const HOVER = {
   // A cut-out goes its own way (--move-x, --move-y, --turn)
   part: "motion-safe:group-hover:translate-x-(--move-x) motion-safe:group-hover:translate-y-(--move-y) motion-safe:group-hover:rotate-(--turn)",
-  // The light cards' pictures: the assistant rises a little, the claw swings on its rod
+  // The Ask Zcom card's assistant rises a little (the claw swings by itself: EcommerceMeetZcomClaw)
   ask: "motion-safe:group-hover:-translate-y-3 motion-safe:group-hover:scale-105",
-  chat: "origin-top motion-safe:group-hover:animate-sway",
 };
 /**
  * …or on its own, over and over (an art with `loop`): its cut-outs go their ways and come back,
@@ -310,7 +311,7 @@ function Art({ art, alt }) {
  * out; both chats go on live, typed and answered, the AI one changing hands each round (Chat); the
  * two signs keep changing their symbols, both at once, never the same one (MeetZcomSigns); and the
  * coins fly in from outside the card, turn once round in their ring and fly out again.
- * Under the pointer the assistant rises and the claw swings beside their chats.
+ * Under the pointer the assistant rises and the claw swings towards it, beside their chats.
  */
 function Card({ card }) {
   const { light } = card;
@@ -325,6 +326,10 @@ function Card({ card }) {
     >
       {card.art ? (
         <Art art={card.art} alt={card.alt} />
+      ) : card.orb ? (
+        <EcommerceMeetZcomOrb className={cn("absolute right-0 bottom-0 w-1/2", MOVE, HOVER.ask)} />
+      ) : card.claw ? (
+        <EcommerceMeetZcomClaw alt={card.alt} className="top-0 right-0 w-3/5" />
       ) : (
         <Image
           src={`${SRC}/${card.image}.jpg`}

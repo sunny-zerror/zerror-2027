@@ -507,7 +507,8 @@ function lutTexture({ size, rgb8 }) {
  * instead, where it stands turned `turn` about the land's middle, `scale` times as far and as big,
  * `height` of its own height, moved by `position`. `windAmount`: the wind's streaks of snow `strength` times the
  * clone's, and `spread` (0–1) of the way from its hollows-only mask to everywhere. Add `group` to
- * the scene; `setCrystals(…)` once they stand on it; `update(…)` each frame; `heightAt(x, z)` is the
+ * the scene; `setCrystals(…)` once they stand on it; `update(…)` each frame (`standing`: how much of
+ * the gate still stands on its feet, 0–1 — its piers' shade on the snow goes with it); `heightAt(x, z)` is the
  * ground's height there (the hero's world), for what stands on it. Rejects if the model won't load.
  */
 export async function createIglooLand({
@@ -751,8 +752,10 @@ export async function createIglooLand({
      * (its waves, the near and far land, the clone's darkening — played out, if not given), the
      * canvas's size (px)
      */
-    update({ time, world = 1, sink = 0, intro: state = INTRO_DONE, width, height }) {
+    update({ time, world = 1, sink = 0, intro: state = INTRO_DONE, width, height, standing = 1 }) {
       shared.time.value = time;
+      // The piers' shade round their feet, as much of the gate as still stands there (0 once it's come apart)
+      shared.uFoot.value.y = footprint ? SITE.foot[1] * standing : 0;
       shared.resolution.value.set(width, height);
       shared.uWorld.value = world;
       shared.uGrade.value = state.grade;

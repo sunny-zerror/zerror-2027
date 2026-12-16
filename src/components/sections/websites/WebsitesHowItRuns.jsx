@@ -1,11 +1,13 @@
 import Eyebrow from "@/components/ui/Eyebrow";
 import { runDays, runEvents, runPhases } from "@/data/howItRuns";
+import RunEvent from "./RunEvent";
 
 /**
  * How it usually runs: a week planner — the phases across the top in the brand blue, the days down
- * the side, and in its cell each thing that happens; the rest of the cells dashed and empty. The
- * label top left, the line top right. On phones it scrolls sideways, the days held at the left.
- * See-through on the page's backdrop alone.
+ * the side, and in its cell each thing that happens (RunEvent: its words decode in again on hover);
+ * the rest of the cells dashed and empty. The label top left, the line top right. On phones it
+ * scrolls sideways, the days held at the left. A step with a plus opens in the app it happens in,
+ * as a window over the page (run-windows/). See-through on the page's backdrop alone.
  */
 export default function WebsitesHowItRuns() {
   const at = (phase, day) => runEvents.find((event) => event.phase === phase && event.day === day);
@@ -52,12 +54,7 @@ export default function WebsitesHowItRuns() {
                 {runPhases.map((phase, index) => {
                   const event = at(index, day);
                   return event ? (
-                    <td
-                      key={phase.what}
-                      className="h-24 rounded-sm border border-paper/15 bg-paper/5 p-3 align-top text-body"
-                    >
-                      {event.text}
-                    </td>
+                    <RunEvent key={phase.what} event={event} />
                   ) : (
                     <td key={phase.what} className="h-24 rounded-sm border border-dashed border-paper/10" />
                   );

@@ -181,11 +181,14 @@ const PATH = [
 const APART_HELD = [PATH.find((key) => key.apart).at, PATH.findLast((key) => key.apart).at];
 
 /**
- * The planet: on until `fade[0]`, faded out by `fade[1]` — once the view has pulled back, before the
- * gate comes apart (hero-story.js BEATS). It fades where it lies (`sink` 0 — the user, 2026-12-15:
- * falling away down the screen it left the gate looking afloat in the air)
+ * The planet: on until `fade[0]`, faded out by `fade[1]` — as the halves merge into the sphere, gone
+ * before it's whole (hero-story.js BEATS.land; the user, 2026-12-16: it stays while the gate comes
+ * apart — it used to go before). It fades where it lies (`sink` 0 — the user, 2026-12-15:
+ * falling away down the screen it left the gate looking afloat in the air). The piers' shade on its
+ * snow goes over `stands`, as the gate comes apart and its bricks leave (else, the land now still
+ * there, it lay under the halves where the piers had stood)
  */
-const WORLD = { fade: BEATS.land, sink: 0 };
+const WORLD = { fade: BEATS.land, sink: 0, stands: [BEATS.detach, (BEATS.detach + BEATS.apart) / 2] };
 
 /**
  * The crystals' light on the bricks near them (the planet's night: planet/night.js — the moon, the
@@ -245,18 +248,19 @@ const UNDER_ARCH = { position: new Vector3(0, 0, 0), size: 1 };
 
 /**
  * The crystals (the user, 2026-12-14: "reduce my number of crystals… maximum 2 or 3, make it larger…
- * shiny as done in my CTA… crystal glassy reflective"): a few clusters of a few crystals each —
- * big at the left pier's foot and the right's (`front`: in front of the piers' faces), a medium one
- * out on the land on the right and a small one on the left — where (x, z), how big, how many. Solid
- * and polished as the night world's (crystals.js `solid`), the shine sweeping up through them now
- * and then; each pools its blue on the snow, the first LIT_CRYSTALS on the bricks too
+ * shiny as done in my CTA… crystal glassy reflective"): clusters of a few crystals each — where
+ * (x, z), how big, how many (`front`: placed from the piers' faces). Since 2026-12-16 only two (the
+ * user: "just place only 2 crystals… far from my gate… when I hover on the gate bricks are
+ * overlapping it… increase their size with 20% more"): the two that stood at the piers' feet, 1.2×
+ * their size, out on the land well clear of the gate either side. Solid and polished as the night
+ * world's (crystals.js `solid`), the shine sweeping up through them now and then; each pools its
+ * blue on the snow, the first LIT_CRYSTALS on the bricks too
  */
 const HERO_CRYSTALS = [
-  { x: -1.25, z: 0.5, size: 2.1, count: 3, front: true },
-  { x: 1.4, z: 0.6, size: 1.6, count: 3, front: true },
-  { x: 3.6, z: 2.0, size: 1.15, count: 3 },
-  // Later that day: "add one more on the left side, make it small… that right one medium"
-  { x: -3.4, z: 2.6, size: 0.8, count: 3 },
+  // The smaller on the left, the bigger on the right — forward of the gate, below the heading, and out
+  // past where the halves hang apart (the land stays while they do: the user, 2026-12-16)
+  { x: -3.3, z: 3.4, size: 1.6 * 1.2, count: 3 },
+  { x: 3.4, z: 2.8, size: 2.1 * 1.2, count: 3 },
 ];
 
 /** How far below the snow they start as they rise in after the intro — more than the tallest is high */
@@ -885,7 +889,7 @@ class BrickWorld {
     // (the finish takes their brightness for cover) — before the land is in, under it. The warm-up
     // compiles their shader all the same (compileAsync prepares every material, drawn or not)
     this.crystals.mesh.material.visible = intro.crystals > 0;
-    // Their light on the land dies away with it, before the gate comes apart (low in the crystals,
+    // Their light on the land dies away with it, as the halves merge (low in the crystals,
     // it's a hot spot on the ground that only they hide — and the camera rises above them)
     const glow = ground * (1 - smooth(WORLD.fade[0], WORLD.fade[1], progress));
     this.crystals.lights.forEach((light) => (light.intensity = light.userData.strength * glow));
@@ -900,6 +904,8 @@ class BrickWorld {
         intro,
         width: this.buffer.x,
         height: this.buffer.y,
+        // The piers' shade on the snow goes as their bricks leave (WORLD.stands)
+        standing: 1 - smooth(WORLD.stands[0], WORLD.stands[1], progress),
       });
       this.land.uniforms.uCrystalColor.value.set(...CRYSTALS.light).multiplyScalar(glow);
     }

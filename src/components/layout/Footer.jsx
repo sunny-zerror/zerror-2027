@@ -195,7 +195,7 @@ export default function Footer() {
         ))}
       </div>
 
-      <div className="relative grid h-svh grid-cols-3 grid-rows-4 padding py-3 md:hidden">
+      <div className="relative grid h-screen grid-cols-3 grid-rows-4 padding py-3 md:hidden">
         {PHONE_CELLS.map((cell, index) => (
           <Cell key={index} cell={cell} n={index} />
         ))}

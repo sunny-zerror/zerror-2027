@@ -24,8 +24,10 @@ export const whyZerror = {
 
 /**
  * At the bottom centre, one after another in the same place, each scrambling into the next (the
- * Business Deck's lines; the user, 2026-12-14): the first as the gate comes apart, the second once
- * its bricks have formed the two halves, the third once the halves have locked into one sphere
+ * Business Deck's lines; the user, 2026-12-14): the first as the view pulls back; the second a line
+ * at a time — its first line as the gate starts coming apart, its second once the bricks have formed
+ * the two halves (the user, 2026-12-16; HeroStage CAPTION_STEPS); the third once the halves have
+ * locked into one sphere
  */
 export const captions = [
   ["Great ideas often get lost", "between design and development."],

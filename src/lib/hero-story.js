@@ -10,18 +10,22 @@
 
 /**
  * The story's beats, its progress (the user, 2026-12-14): the camera pulls back to a wide view
- * (`wide`) and the first caption scrambles in there (the user, 2026-12-15); then the planet's surface
- * fades away (`land`), the gate left standing whole among the stars; then it comes apart (`detach`)
- * and its bricks form the two halves (`apart`), the second caption; over `close` both halves' bricks fly into one sphere between them
- * at once, in a random order — in about a scroll and a half (the user, 2026-12-14) — whole at `one`,
- * held still, the third caption; then the words go and the sphere turns (`spin`)
+ * (`wide`) and the first caption scrambles in there (the user, 2026-12-15); then the gate comes apart
+ * on the planet (`detach`, the second caption's first line) and its bricks form the two halves
+ * (`apart`, its second); over `close` both halves' bricks fly into one sphere between them at once,
+ * in a random order — in about a scroll and a half (the user, 2026-12-14); `merging`, a little into
+ * that, the third caption's first line, and the planet's surface starts fading away (`land`), gone
+ * before the sphere's whole (the user, 2026-12-16: the land stays while the gate splits, and goes
+ * smoothly as the halves merge — it used to go before the gate came apart); whole at `one`, held
+ * still, the third caption's second line; then the words go and the sphere turns (`spin`)
  */
 export const BEATS = {
   wide: 0.08,
-  land: [0.11, 0.2],
   detach: 0.22,
   apart: 0.44,
   close: [0.48, 0.72],
+  merging: 0.56,
+  land: [0.56, 0.68],
   one: 0.72,
   spin: 0.86,
 };

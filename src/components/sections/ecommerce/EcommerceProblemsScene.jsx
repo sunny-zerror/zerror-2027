@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useSyncExternalStore } from "react";
 import EcommerceProblemsArt, { ART, problemBuilds } from "@/components/sections/ecommerce/EcommerceProblemsArt";
-import StepRuler from "@/components/ui/StepRuler";
 import { storeProblems } from "@/data/zcom";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { useActiveStep } from "@/lib/useActiveStep";
@@ -10,6 +9,14 @@ import { cn } from "@/utils/cn";
 import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 const pad = (n) => String(n).padStart(2, "0");
+
+/** From md up: the problems held in one screen, stacking */
+const WIDE = "(min-width: 48rem)";
+const subscribeWide = (onChange) => {
+  const media = window.matchMedia(WIDE);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+};
 
 /**
  * A picture changing place as its problem opens: the one leaving rises `rise` (a share of its
@@ -28,8 +35,11 @@ const LEAN = { x: 16, y: 10 };
  * The three problems (storeProblems, src/data/zcom.js), half and half (the user, 2026-12-14, after
  * How a month runs): the pictures held still on the left half (on phones, in a band under the
  * header), the heading (`children`) and the problems on the right — each its number, its title and
- * its line, read one at a time. The one crossing the middle of the screen is open: its number turns
- * blue, its words full white, the ruler beside them lights down to it — and its picture comes up on
+ * its line, read one at a time. From md up they're held in one screen, each rising in from below
+ * and stacking under the last as the scroll comes to it (the user, 2026-12-16), till all three show;
+ * at full strength, none fading (the user, 2026-12-16); on phones they scroll past, and the open one —
+ * the one crossing the middle — has its number turn
+ * blue, its words full white, and its picture comes up on
  * the left, built layer by layer (the boxes land, the bill feeds out, the assistant settles and
  * speaks), the last one rising away. Only the shown picture lives (data-live: the store floats, the
  * card taps, the assistant blinks and looks at the pointer), and under a pointer its layers lean to
@@ -49,7 +59,17 @@ export default function EcommerceProblemsScene({ children }) {
     const bottom = parseFloat(getComputedStyle(band).top) + band.offsetHeight;
     return `${Math.round((bottom + window.innerHeight) / 2)}px`;
   }, []);
-  const { active, from } = useActiveStep(listRef, line);
+  // From md up the problems are held in one screen and the scroll is read off empty steps beside
+  // them (stepsRef); on phones off the problems themselves
+  const wide = useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(WIDE).matches,
+    () => false,
+  );
+  const stepsRef = useRef(null);
+  const listStep = useActiveStep(listRef, line);
+  const heldStep = useActiveStep(stepsRef);
+  const { active } = wide ? heldStep : listStep;
 
   // Each picture's build (a paused timeline over its layers) and what the shown one does
   const stageRef = useRef(null);
@@ -180,15 +200,12 @@ export default function EcommerceProblemsScene({ children }) {
 
   return (
     <div ref={rootRef} className="container grid md:grid-cols-2 md:gap-x-stack">
-      {/* The heading: first on phones; from md up over the problems, on the right */}
-      <div className="pt-stack md:col-start-2 md:row-start-1 md:pt-page">{children}</div>
-
       {/* The pictures: held under the header on phones, edge to edge on the night, fading out at its
           foot as the problems scroll up under it; a whole screen on the left from md up */}
       <div
         ref={bandRef}
         aria-hidden="true"
-        className="sticky top-header z-10 -mx-gutter mt-stack h-problems-band self-start bg-night px-gutter py-grid after:absolute after:inset-x-0 after:top-full after:h-stack after:bg-linear-to-b after:from-night after:to-transparent md:top-0 md:col-start-1 md:row-span-2 md:row-start-1 md:mx-0 md:mt-0 md:h-svh md:bg-transparent md:px-0 md:pt-header md:pb-grid md:after:hidden"
+        className="sticky top-header z-10 -mx-gutter mt-stack h-problems-band self-start bg-night px-gutter py-grid after:absolute after:inset-x-0 after:top-full after:h-stack after:bg-linear-to-b after:from-night after:to-transparent max-md:order-2 md:top-0 md:col-start-1 md:row-start-1 md:mx-0 md:mt-0 md:h-svh md:bg-transparent md:px-0 md:pt-header md:pb-grid md:after:hidden"
       >
         {/* The pictures' canvas, as large as fits — each picture over the others, the shown one in view */}
         <div className="[container-type:size] center size-full">
@@ -208,46 +225,70 @@ export default function EcommerceProblemsScene({ children }) {
         </div>
       </div>
 
-      {/* A problem each — room below the last, so it can reach the middle */}
-      <div className="md:col-start-2 md:row-start-2">
-        <ol ref={listRef} className="pb-step md:mt-stack md:pb-half-screen">
-          {storeProblems.map((problem, index) => {
-            const open = index === active;
-            return (
-              <li key={problem.key} className="flex gap-6 py-8 md:h-half-screen md:py-0">
-                <StepRuler
-                  index={index}
-                  active={active}
-                  from={from}
-                  tone={{ on: "bg-paper/70", off: "bg-paper/15" }}
-                  className="max-md:hidden"
-                />
-                <div className="self-center">
-                  <span
-                    className={cn(
-                      "inline-block rounded-full px-2.5 py-0.5 text-label transition-colors duration-500",
-                      open ? "bg-brand text-paper" : "text-paper/35 ring-1 ring-paper/20 ring-inset",
-                    )}
-                  >
-                    {pad(index + 1)}
-                  </span>
-                  <h3 className={cn("h4 mt-3 transition-colors duration-500", open ? "text-paper" : "text-paper/25")}>
-                    <ScrambleReveal lines={[problem.title]} />
-                  </h3>
-                  <p
-                    className={cn(
-                      "mt-2 max-w-md text-body-lg transition-colors duration-500",
-                      open ? "text-mist" : "text-paper/25",
-                    )}
-                  >
-                    <span className="sr-only">{problem.alt}. </span>
-                    {problem.text}
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+      {/*
+       * The heading and a problem each. On phones: the heading first, the problems after the band,
+       * each read as it crosses the middle (room below the last, so it can reach it). From md up the
+       * heading and the problems are held in one screen on the right while empty steps scroll past
+       * beside them: each problem rises in from below as its step comes and stacks under the last,
+       * till all three stand there together.
+       */}
+      <div className="max-md:contents md:col-start-2 md:row-start-1">
+        <div className="max-md:contents md:sticky md:top-0 md:flex md:h-svh md:flex-col md:justify-center md:pt-header">
+          <div className="pt-stack max-md:order-1 md:pt-0">{children}</div>
+          <ol ref={listRef} className="pb-step max-md:order-3 md:mt-stack md:pb-0">
+            {storeProblems.map((problem, index) => {
+              const open = index === active;
+              const held = index <= active;
+              return (
+                <li
+                  key={problem.key}
+                  className={cn(
+                    "flex gap-6 py-8 md:py-4 md:transition-[opacity,translate] md:duration-700 md:ease-out-expo",
+                    !held && "md:translate-y-24 md:opacity-0",
+                  )}
+                >
+                  <div className="self-center">
+                    <span
+                      className={cn(
+                        "inline-block rounded-full px-2.5 py-0.5 text-label transition-colors duration-500",
+                        open
+                          ? "bg-brand text-paper"
+                          : held
+                            ? "text-paper/35 ring-1 ring-paper/20 ring-inset md:bg-brand md:text-paper md:ring-0"
+                            : "text-paper/35 ring-1 ring-paper/20 ring-inset",
+                      )}
+                    >
+                      {pad(index + 1)}
+                    </span>
+                    <h3
+                      className={cn(
+                        "h4 mt-3 transition-colors duration-500",
+                        open ? "text-paper" : held ? "text-paper/25 md:text-paper" : "text-paper/25",
+                      )}
+                    >
+                      <ScrambleReveal lines={[problem.title]} />
+                    </h3>
+                    <p
+                      className={cn(
+                        "mt-2 max-w-md text-body-lg transition-colors duration-500",
+                        open ? "text-mist" : held ? "text-paper/25 md:text-mist" : "text-paper/25",
+                      )}
+                    >
+                      <span className="sr-only">{problem.alt}. </span>
+                      {problem.text}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+        {/* The steps the held problems are read off, a half screen each, then the three held together a while */}
+        <div ref={stepsRef} aria-hidden="true" className="pb-half-screen max-md:hidden">
+          {storeProblems.map((problem) => (
+            <div key={problem.key} className="h-half-screen" />
+          ))}
+        </div>
       </div>
     </div>
   );

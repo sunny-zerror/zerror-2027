@@ -8,7 +8,7 @@ import ParticleVolume from "@/components/ui/ParticleVolume";
 import { homeServices } from "@/data/homeServices";
 import { siteSound } from "@/lib/audio/site-sound";
 import { ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { cutMask, ICE_CUT, PARALLAX_SCROLL } from "@/lib/ice-cut";
+import { PARALLAX_SCROLL } from "@/lib/ice-cut";
 import { prefersReducedMotion } from "@/utils/motion";
 
 /**
@@ -19,13 +19,21 @@ import { prefersReducedMotion } from "@/utils/motion";
  * its forcefield and under its ring of light (`room`, igloo-room.js) — every shape centred, floating
  * where the clone's do, the floor's top 0.345 under its middle — so the room reaches across the
  * screen round it. The engine is fixed behind the page, so object and room `ride` the stage: they
- * come in and go with it, and stay while it's held. Cutting away to Clients its camera `pull`s away
- * as the clone's does out of its links room (view.pull, particle-volume.js PULL: backing off and
- * tilting down — the room shrinking away; the user, 2026-12-15: the clone's zoom out, not the wide
- * angle of 2026-12-11, which went on 2026-12-14)
+ * come in and go with it, and stay while it's held, full size. Going on to Clients its camera `pull`s
+ * away as the clone's does out of its links room (view.pull, particle-volume.js PULL: backing off and
+ * tilting down — ZOOM_OUT), the floor shrinking to its whole round, and the room blends into the night
+ * at the chapter's top and foot (EDGES) — the user, 2026-12-16: "full large section… when reaching
+ * its last point, then make it small, zoom out… then blur at bottom". On phones (`phone`) the room
+ * fills the screen top to foot (the user, 2026-12-16: "complete 100 vh… that top ring… at top of my
+ * screen… platform will align at bottom", the names over it): the ring stands 0.6 of the shape's size
+ * above its centre and the floor's near edge 1.61 below it, so a shape 0.443 of the screen's height,
+ * centred 0.366 down, puts the ring a tenth down and the floor's edge just past the foot (past a
+ * phone's toolbar too) — no wider than the screen (`phoneWidth` of the middle five-sixths; globals.css
+ * --spacing-service-shape matches it)
  */
 const LANDING = {
   width: 0.48,
+  phoneWidth: 1.2,
   height: 0.6,
   at: 0.46,
   tilt: 0,
@@ -35,7 +43,23 @@ const LANDING = {
   room: true,
   ride: true,
   pull: true,
+  phone: { height: 0.443, at: 0.366, pullTilt: 0 },
 };
+
+/** Where the arrows sit on phones: level with the shape's centre there (LANDING.phone.at) */
+const PHONE_LEVEL = LANDING.phone.at;
+
+/**
+ * The room blending into the page's black sky (particle-volume.js view.edges — the user, 2026-12-16:
+ * the platform "smoothly blend with my black… blur in the edges"; later: "top and bottom side, not
+ * left or right"): fading, and blurring up to `blur` px, over the first `head` of the screen below the
+ * chapter's top and the last `foot` of it above its foot — so it's gone by the time Clients comes up
+ * under it. On phones (`phone`) the room stands higher up its tall screen, well above the chapter's
+ * foot, so once that foot leaves the screen's the fade sweeps up `sweep` times as fast as it does,
+ * taking the room while it shrinks on screen (the user, 2026-12-16: on mobile it should scale and
+ * fade out the same way)
+ */
+const EDGES = { head: 0.2, foot: 0.3, blur: 10, phone: { head: 0.2, foot: 0.3, blur: 10, sweep: 3 } };
 
 /**
  * The room's controls — its arrows, its names, the keyboard's arrow keys — are on while it's held on
@@ -51,6 +75,22 @@ const CONTROLS = { revealed: 0.8, swipe: 100, speed: 1000 };
  * room's scroll)
  */
 const SOUND = { reach: 0.5 };
+
+/**
+ * Going on to Clients, the camera pulls away (the zoom out) evenly with the scroll — no ease of its
+ * own, so it keeps the page's (Lenis's) pace — as far as `to` of the clone's pull: from when the
+ * chapter's foot is `from` of a screen below the screen's foot till it's `by` of the way up it. So
+ * it's done with the room still mid-screen, the floor shrunk to its whole round and its foot fading
+ * into the night (EDGES.foot) below it, Clients clear underneath (the user, 2026-12-16: "go with this
+ * zoom value… properly sync… that bottom faded thing should be visible after my complete zoom out").
+ * On phones (`phone`) the floor is far wider than the screen, so it pulls all the way out (the
+ * clone's whole pull, straight back: LANDING.phone.pullTilt) and sooner, for the room to be seen
+ * shrinking before the fade (EDGES.phone) takes it
+ */
+const ZOOM_OUT = { to: 0.7, from: 0.3, by: 0.3, phone: { to: 1, from: 0.2, by: 0.2 } };
+
+/** Narrower than this, the room's phone layout (LANDING.phone, EDGES.phone, ZOOM_OUT.phone): md, as globals.css */
+const PHONE = "(width < 48rem)";
 
 const count = homeServices.length;
 const clamp = (value) => Math.min(Math.max(value, 0), 1);
@@ -72,11 +112,8 @@ const clamp = (value) => Math.min(Math.max(value, 0), 1);
  *
  * It comes up right after the statement as the page scrolls — no transition, no gap (the user,
  * 2026-12-15: "remove the transition present above my what we do section… that white space as
- * well"), the room riding up with the chapter. It goes on to Clients, right after it, as the
- * clone's scenes hand over — never held (the user, 2026-12-15): the clone's slanted crack sweeping the
- * screen over it, the room running on ahead of the scroll a little as its camera pulls away as the
- * clone's does out of its links room — shrinking and tilting off — Clients trailing in below. The
- * engine cuts its side, the words follow the crack.
+ * well"), the room riding up with the chapter. It goes on to Clients, right after it, the same way:
+ * plain scroll, no transition (the user, 2026-12-16: "remove that transition between them").
  *
  * Its particle engine is also the Home page's backdrop: fixed behind the whole page, it draws the
  * page's one sky (page-sky.js — the hero's stars, the user 2026-12-15: the same universe behind every
@@ -88,9 +125,6 @@ const clamp = (value) => Math.min(Math.max(value, 0), 1);
  */
 export default function HomeWhatWeDo() {
   const sectionRef = useRef(null);
-  // The room held on screen: its words and the object's landing — what shows below the crack coming
-  // in, and above it leaving
-  const stageRef = useRef(null);
   // Where the object lands: the stage's middle five-sixths, so it leaves room for the words either side
   const landRef = useRef(null);
   // A finger's press on the room: where and when, to tell a swipe
@@ -108,8 +142,8 @@ export default function HomeWhatWeDo() {
   // (LANDING), changing as the clone's did and playing its particles' sound (as loud as the room is
   // in view, soundStrength), and the other shapes, baked ahead so each change is instant. Until the
   // chapter comes in, the backdrop alone (presence 0); no entrance — the shape all there, settled
-  // ahead (`formed`), as the floor is — leaving, cut out to Clients (`cutOut`; `cut`, the way in out of
-  // the hero, has none now: it stays 0). Behind it all, the page's one sky (`backdrop` "stars",
+  // ahead (`formed`), as the floor is — no ice cut either way, the room blending into the night at the
+  // chapter's top and foot (`headAt`, `footAt`, `edges`). Behind it all, the page's one sky (`backdrop` "stars",
   // page-sky.js — the user, 2026-12-15: the same universe behind every section, no blue gradient)
   const [view] = useState(() => ({
     backdrop: "stars",
@@ -124,11 +158,14 @@ export default function HomeWhatWeDo() {
     sound: true,
     soundStrength: 0,
     formed: true,
-    hidden: false,
-    cut: 0,
-    cutOut: 0,
+    // The chapter's top and foot on screen (0 top → 1 bottom): the room fades into the night at both
+    headAt: 1,
+    footAt: 2,
+    edges: EDGES,
+    // Into the pull away as it goes on to Clients, no further than ZOOM_OUT.to of it
     pull: 0,
-    wide: 0,
+    pullTo: ZOOM_OUT.to,
+    hidden: false,
     // Steadier while the mouse is still: 30% of the particles' wander (all of it while it moves)
     calm: 0.3,
     shapes: homeServices.slice(1).map((service) => service.shape),
@@ -217,50 +254,42 @@ export default function HomeWhatWeDo() {
     { scope: sectionRef },
   );
 
-  // In out of the statement, the chapter scrolls up as the page does — no cut, no gap before it (the
-  // user, 2026-12-15: "remove the transition present above my what we do section… that white space as
-  // well"); `arrive` (its top up the screen, 0–1) times its controls and sound. Out to Clients as the IGLOO clone's scenes hand over — scrolling as
-  // the page does, never held, Clients right after it (the user, 2026-12-15: "same section
-  // transition… same spacing… zoom… parallax… y-axis movement… don't make any section sticky"): over
-  // the one screen of scroll in which its foot goes up the screen (PARALLAX_SCROLL.leave, `leave`) the
-  // clone's own crack sweeps the screen — slanted (ICE_CUT.slope, view.leaveSlope), the engine cutting
-  // its side, the page's sky beyond it (view.cutNight), the words following — while the room runs on
-  // ahead of the scroll as the clone's first scene drifts (ICE_CUT.parallax × progress³ of a screen) and
-  // its camera pulls away as the clone's does out of its links room (view.pull: backing off, tilting
-  // down — the zoom out). Clients trails in below the crack (IceCut clone). With reduced motion the
-  // room scrolls off as ever, the camera still, the crack crossing it
+  // The chapter scrolls up as the page does, in out of the statement and on out to Clients — no
+  // transition either side (the user, 2026-12-15: none above it; 2026-12-16: "remove that transition
+  // between them", Clients): no crack, no drift. `arrive` (its top up the screen, 0–1) and `leave` (its
+  // foot up the screen) time its controls and sound; the room fades into the night at the chapter's
+  // top and foot wherever they are on the screen (view.headAt, view.footAt, EDGES), the camera pulling
+  // away as it goes (ZOOM_OUT — the user, 2026-12-16)
   useGSAP(
     () => {
-      const stage = stageRef.current;
       const cuts = { arrive: 0, leave: 0 };
+      const phone = window.matchMedia(PHONE);
+      const edges = () => {
+        const { top, bottom } = sectionRef.current.getBoundingClientRect();
+        const foot = bottom / window.innerHeight;
+        // Phones pull away further and sooner, and their fade sweeps up the screen faster than the
+        // chapter's foot does (EDGES.phone, ZOOM_OUT.phone)
+        const zoomOut = phone.matches ? ZOOM_OUT.phone : ZOOM_OUT;
+        view.edges = phone.matches ? EDGES.phone : EDGES;
+        view.pullTo = zoomOut.to;
+        view.headAt = top / window.innerHeight;
+        view.footAt = phone.matches && foot < 1 ? 1 - (1 - foot) * EDGES.phone.sweep : foot;
+        // The zoom out, evenly with the scroll over ZOOM_OUT's stretch — none with reduced motion, and
+        // none once the chapter's gone (its room with it)
+        const leave = 1 - foot;
+        const zoom = clamp((leave + zoomOut.from) / (zoomOut.from + zoomOut.by));
+        view.pull = !prefersReducedMotion() && foot > 0 ? zoom : 0;
+      };
+      ScrollTrigger.create({
+        trigger: sectionRef.current,
+        start: "top bottom",
+        end: "bottom top",
+        onUpdate: edges,
+        onRefresh: edges,
+      });
       const apply = () => {
         const { arrive, leave } = cuts;
-        const screen = window.innerHeight;
-        const calm = prefersReducedMotion();
-        const leaving = leave > 0 && leave < 1;
-        // Leaving, its foot up the screen with the page, and further up by the clone's drift
-        const drift = leaving && !calm ? ICE_CUT.parallax * leave ** 3 : 0;
-        stage.style.transform = drift ? `translate3d(0, ${(-drift * screen).toFixed(2)}px, 0)` : "";
-        // The words follow the crack leaving: the section's foot (the stage's) as far up the screen as
-        // the page and the drift have it
-        const mask = cutMask(
-          { leave },
-          {
-            bottom: (leave + drift) * screen,
-            screen,
-            slope: ICE_CUT.slope,
-            width: window.innerWidth,
-            height: stage.offsetHeight,
-          },
-        );
-        Object.assign(stage.style, { maskImage: mask, webkitMaskImage: mask });
-        view.cutOut = leave;
-        view.leaveSlope = ICE_CUT.slope;
-        // The camera pulling away as the crack climbs — back where it was once the room's gone
-        view.pull = leaving && !calm ? leave : 0;
-        // The page's sky beyond the crack leaving — Clients is drawn over it there (the user,
-        // 2026-12-15: one sky behind every section; it was black, never the night's blue glow)
-        view.cutNight = true;
+        // The zoom out, as it goes on to Clients — none with reduced motion
         setLive(arrive >= CONTROLS.revealed && leave <= 1 - CONTROLS.revealed);
         // The particles' sound, all there while the room's held, easing out as it goes either way
         const near = clamp((Math.min(arrive, 1 - leave) - (1 - SOUND.reach)) / SOUND.reach);
@@ -283,8 +312,7 @@ export default function HomeWhatWeDo() {
         onRefresh: track("leave"),
       });
       return () => {
-        Object.assign(stage.style, { transform: "", maskImage: "", webkitMaskImage: "" });
-        Object.assign(view, { cut: 0, cutOut: 0, pull: 0, cutNight: false, wide: 0, soundStrength: 0 });
+        Object.assign(view, { pull: 0, headAt: 1, footAt: 2, soundStrength: 0 });
       };
     },
     { scope: sectionRef },
@@ -332,7 +360,7 @@ export default function HomeWhatWeDo() {
       </p>
 
       {/* The room, held on screen through the services: its words and the object's landing */}
-      <div ref={stageRef} className="pointer-events-none sticky top-0 h-svh">
+      <div className="pointer-events-none sticky top-0 h-svh">
         <div ref={landRef} aria-hidden="true" className="absolute inset-y-0 left-1/2 w-5/6 -translate-x-1/2" />
 
         <Eyebrow as="h2" id="what-we-do-title" className="absolute top-page left-gutter md:top-12">
@@ -344,9 +372,17 @@ export default function HomeWhatWeDo() {
           on={live}
           ways={{ [-1]: active > 0, 1: active < count - 1 }}
           level={LANDING.at}
+          phoneLevel={PHONE_LEVEL}
           blinks={blinks}
           onChange={change}
           onHover={hoverArrow}
+        />
+
+        {/* On phones the floor reaches the foot of the screen, under the names: the night darkens it
+            there so they read over it */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-1/4 bg-linear-to-t from-void/70 to-transparent md:hidden"
         />
 
         {/* At the foot of the room: the names, the current one framed — its link to the service's page */}

@@ -186,10 +186,11 @@ const SHAPE_SIZE = (IGLOO.cubeSize / IGLOO.volumeScale) * IGLOO.volumeFill;
  * goes from 0 to 1 the camera moves as the clone's does when its links room hands over to the next
  * scene (PULL): backing off to twice its distance and tilting down, its lens and height held — the
  * room shrinking away and sliding up the screen (every expertise hero as it cuts away to its reel:
- * the user, 2026-12-14, "my platform gets wide angle view or scale down"). A page can
+ * the user, 2026-12-14, "my platform gets wide angle view or scale down") — tilting `pullTilt` times
+ * the clone's (0: backing straight off, the room shrinking where it is). A page can
  * change any of these for its own landing (view.landing — Home's What we do floats its shape in the
  * Igloo's links room, through the clone's own lens, and rides its section across the page's fixed
- * backdrop).
+ * backdrop), and change them again for phones (view.landing.phone, on a canvas under DETAIL.minWidth).
  */
 const LAND = {
   width: 0.3,
@@ -206,6 +207,7 @@ const LAND = {
   ride: false,
   wide: null,
   pull: false,
+  pullTilt: 1,
 };
 
 /**
@@ -223,9 +225,19 @@ const PULL = {
 
 let pullEases = null;
 
-/** The camera `progress` (0–1) into its pull away (PULL): its distance, times the framing's, and its tilt down (radians) */
-function pullAway(progress) {
+/**
+ * The camera `progress` (0–1) into its pull away (PULL): its distance, times the framing's, and its
+ * tilt down (radians). With `to`, it goes no further than the clone's pull `to` of the way in, and
+ * straight there — distance and tilt moving evenly with `progress`, as the scroll does, rather than
+ * on the clone's eases (Home's What we do: the user, 2026-12-16, "zoom… not properly synced")
+ */
+function pullAway(progress, to) {
   pullEases ??= { back: CustomEase.create("entry_ease_2", PULL.back.ease), aim: gsap.parseEase(PULL.aim.ease) };
+  if (to !== undefined) {
+    const end = pullAway(to);
+    const along = MathUtils.clamp(progress, 0, 1);
+    return { distance: MathUtils.lerp(1, end.distance, along), tilt: end.tilt * along };
+  }
   const at = MathUtils.clamp(progress, 0, 1);
   const back = MathUtils.lerp(PULL.back.from, PULL.back.to, pullEases.back(at));
   const aim = MathUtils.lerp(PULL.aim.from, PULL.aim.to, pullEases.aim(at));
@@ -1169,8 +1181,12 @@ class ParticleVolume {
     // side of each — coming in out of the hero (view.cut), the frame below the crack, jolted and
     // smeared as the clone's second scene, and the night alone above it, the hero over it there;
     // leaving for Clients (view.cutOut), the frame above the crack as the clone's first scene, the
-    // night below, Clients over it there. Only while one's under way
-    if ("cut" in this.view) {
+    // night below, Clients over it there. Only while one's under way. The same pass, with no crack,
+    // blends a riding room into the night (view.edges: Home's What we do since 2026-12-16 — the user:
+    // the platform "smoothly blend with my black… blur in the edges"; later: "top and bottom side, not
+    // left or right"): fading and blurring away over `head` of the screen below its chapter's top
+    // (view.headAt, 0 top → 1 bottom) and `foot` of it above its foot (view.footAt), the night alone past them
+    if ("cut" in this.view || "edges" in this.view) {
       this.iceCut = createIceCut(this.renderer, SECTION_CUT);
       this.cutPass = new ShaderPass(this.createCutMaterial());
       this.cutPass.enabled = false;
@@ -1497,20 +1513,59 @@ class ParticleVolume {
         inputBuffer: { value: null },
         tBackground: { value: this.backgroundTarget.texture },
         uBlackBelow: { value: 1 },
+        uHeadAt: { value: -1 },
+        uFootAt: { value: 2 },
+        uEdges: { value: new Vector3() },
+        uTexel: { value: new Vector2(1, 1) },
       },
       vertexShader: passVertexShader,
       fragmentShader: /* glsl */ `
         uniform sampler2D inputBuffer;
         uniform sampler2D tBackground;
         uniform float uBlackBelow;
+        uniform float uHeadAt;
+        uniform float uFootAt;
+        uniform vec3 uEdges;
+        uniform vec2 uTexel;
         varying vec2 vUv;
         ${glslIceCut}
 
         void main() {
-          vec3 ice = iceCut(vUv);
           // The far side of the crack: black, as the vacant space between the sections is (the user,
           // 2026-12-10) — but the night above the chapter's top, coming in, where the hero sees through to it
           vec4 night = vUv.y < uBlackBelow ? vec4(0.0, 0.0, 0.0, 1.0) : texture2D(tBackground, vUv);
+          // No crack (view.edges): the frame fading into the night over uEdges.x of the screen below the
+          // chapter's top (uHeadAt down it) and uEdges.y above its foot (uFootAt), blurring as it goes
+          // (up to uEdges.z px)
+          if (uEdges.x + uEdges.y > 0.0) {
+            float down = 1.0 - vUv.y;
+            // (no top fade at all when its band is 0: smoothstep's edges may not meet)
+            float keep = uEdges.x > 0.0 ? smoothstep(uHeadAt, uHeadAt + uEdges.x, down) : 1.0;
+            keep *= 1.0 - smoothstep(uFootAt - uEdges.y, uFootAt, down);
+            vec4 frame = texture2D(inputBuffer, vUv);
+            if (keep <= 0.0) {
+              gl_FragColor = night;
+              return;
+            }
+            if (keep < 1.0) {
+              // Eight taps round it, unrolled (a texture read in a loop warns on ANGLE/D3D: X3595)
+              vec2 reach = (1.0 - keep) * uEdges.z * uTexel;
+              vec2 slant = reach * 0.7071068;
+              vec4 sum = frame;
+              sum += texture2D(inputBuffer, vUv + vec2(reach.x, 0.0));
+              sum += texture2D(inputBuffer, vUv - vec2(reach.x, 0.0));
+              sum += texture2D(inputBuffer, vUv + vec2(0.0, reach.y));
+              sum += texture2D(inputBuffer, vUv - vec2(0.0, reach.y));
+              sum += texture2D(inputBuffer, vUv + slant);
+              sum += texture2D(inputBuffer, vUv - slant);
+              sum += texture2D(inputBuffer, vUv + vec2(slant.x, -slant.y));
+              sum += texture2D(inputBuffer, vUv + vec2(-slant.x, slant.y));
+              frame = sum / 9.0;
+            }
+            gl_FragColor = mix(night, frame, keep * keep * (3.0 - 2.0 * keep));
+            return;
+          }
+          vec3 ice = iceCut(vUv);
           // How much of the frame shows here: below the crack coming in, above it leaving
           float shown = mix(1.0 - ice.x, ice.x, uIceSecond);
           if (shown <= 0.0) {
@@ -1709,9 +1764,9 @@ class ParticleVolume {
     this.distance =
       (fullHeight / this.pixelsPerUnit / 2 / Math.tan(MathUtils.degToRad(framed / 2))) * (1 + recede * widen);
     // Pulling away as the clone's camera does out of its links room: backed off, and tilted down (updateCamera)
-    const pull = fit.pull && this.view.pull > 0 ? pullAway(this.view.pull) : null;
+    const pull = fit.pull && this.view.pull > 0 ? pullAway(this.view.pull, this.view.pullTo) : null;
     if (pull) this.distance *= pull.distance;
-    this.tilt = pull?.tilt ?? 0;
+    this.tilt = (pull?.tilt ?? 0) * fit.pullTilt;
 
     // Sliding the visible window the other way puts the shape at the part's centre — and, landing,
     // down to where it rides its platform
@@ -1799,9 +1854,15 @@ class ParticleVolume {
     }
   }
 
-  /** LAND, with whatever the page changes for its own landing (view.landing) */
+  /**
+   * LAND, with whatever the page changes for its own landing (view.landing) — and, on a canvas under
+   * DETAIL.minWidth, whatever it changes for phones (view.landing.phone)
+   */
   get landFit() {
-    return this.view.landing ? { ...LAND, ...this.view.landing } : LAND;
+    const { landing } = this.view;
+    if (!landing) return LAND;
+    const phone = landing.phone && (this.box?.width ?? DETAIL.minWidth) < DETAIL.minWidth;
+    return { ...LAND, ...landing, ...(phone ? landing.phone : null) };
   }
 
   /**
@@ -1833,6 +1894,8 @@ class ParticleVolume {
           return;
         }
         this.platform = platform;
+        // Over Home's sky, the floor's edge fades to black rather than clear, so the stars stay behind it
+        if (this.sky && platform.material.uniforms.uSolid) platform.material.uniforms.uSolid.value = 1;
         // Its glow blooms; its bricks hide the particles behind them there too
         platform.mesh.layers.enable(BLOOM_LAYER);
         this.scene.add(platform.mesh);
@@ -2179,7 +2242,7 @@ class ParticleVolume {
       const landAt = land > 0 && landTarget ? Math.round(landTarget.getBoundingClientRect().top) : 0;
       // (Home's sky: whenever it changes — the hero's still turning it, the page holding it back)
       const sky = this.sky ? skyVersion() : 0;
-      const place = `${left} ${width} ${scale} ${turn} ${presence} ${land} ${landAt} ${Boolean(this.platform)} ${this.shapeName} ${this.view.cut} ${this.view.cutOut} ${this.view.pull} ${sky}`;
+      const place = `${left} ${width} ${scale} ${turn} ${presence} ${land} ${landAt} ${Boolean(this.platform)} ${this.shapeName} ${this.view.cut} ${this.view.cutOut} ${this.view.pull} ${this.view.headAt} ${this.view.footAt} ${sky}`;
       if (place === drawn) return;
       drawn = place;
       this.updateCamera();
@@ -2424,7 +2487,20 @@ class ParticleVolume {
       const into = this.view.cut ?? 0;
       const out = this.view.cutOut ?? 0;
       const arriving = into > 0 && into < 1;
-      this.cutPass.enabled = arriving || (out > 0 && out < 1);
+      const leaving = out > 0 && out < 1;
+      // No crack: the room blending into the night at its chapter's top and foot (view.headAt, view.footAt,
+      // view.edges) — while either fade is on the screen
+      const { edges, headAt = -1, footAt = 2 } = this.view;
+      const clipping = !arriving && !leaving && Boolean(edges) && (headAt + edges.head > 0 || footAt - edges.foot < 1);
+      this.cutPass.enabled = arriving || leaving || clipping;
+      const { uniforms } = this.cutPass.fullscreenMaterial;
+      uniforms.uHeadAt.value = headAt;
+      uniforms.uFootAt.value = footAt;
+      uniforms.uEdges.value.set(clipping ? edges.head : 0, clipping ? edges.foot : 0, edges?.blur ?? 0);
+      if (clipping) {
+        renderer.getDrawingBufferSize(uniforms.uTexel.value);
+        uniforms.uTexel.value.set(1 / uniforms.uTexel.value.x, 1 / uniforms.uTexel.value.y);
+      }
       this.iceCut.set(arriving ? into : out, { aspect: this.aspect, second: arriving });
       // Leaving, the crack slants as the clone's does where the page asks (view.leaveSlope: Home's
       // What we do → Clients); coming in, level
@@ -2435,7 +2511,7 @@ class ParticleVolume {
       const leaveBlack = this.view.cutNight ? 0 : 1;
       // Coming in (Home's hero above, see-through), the night all the way: the gap before the
       // chapter is the night too (the user, 2026-12-11: not black)
-      this.cutPass.fullscreenMaterial.uniforms.uBlackBelow.value = arriving ? 0 : leaveBlack;
+      this.cutPass.fullscreenMaterial.uniforms.uBlackBelow.value = arriving || clipping ? 0 : leaveBlack;
       if (this.cutPass.enabled) {
         if (!this.still) this.iceCut.jitter();
         // (Home's sky is already there)

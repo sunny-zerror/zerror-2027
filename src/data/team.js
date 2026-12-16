@@ -12,7 +12,7 @@ export const teamGrid = [
   { name: "Anand Vishwakarma", role: "CTO", photo: "anand" },
   null,
   { name: "Mehak Nayak", role: "Operations Manager", photo: "mehak" },
-  { name: "Sunny Kurmi Patel", role: "Senior Frontend Developer", photo: "sunny" },
+  { name: "Sunny Kurmi", role: "Senior Frontend Developer", photo: "sunny" },
 
   { name: "Ayush Kumar Ahirwar", role: "Junior Fullstack Developer", photo: "ayush" },
   { name: "Inderjit Singh", role: "Three.js Developer", photo: "inderjit" },

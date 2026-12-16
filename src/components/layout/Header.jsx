@@ -3,7 +3,6 @@
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import ProjectForm from "@/components/layout/ProjectForm";
 import { useMenu } from "@/components/providers/MenuProvider";
 import NavLink from "@/components/ui/NavLink";
 import Button from "@/components/ui/Button";
@@ -124,21 +123,20 @@ function MenuGroup({ id, item, open, onToggle, pathname, onNavigate }) {
 /**
  * A frosted bar floating at the top of every page: the logo, "Menu" and a two-line burger. Any
  * click on it unfolds the menu under it — the links (navigation.main, groups fold open), then
- * Pitch deck, Schedule a call and Start a project (siteConfig.menuActions), which swaps the links
- * for the project form. The page behind dims and holds still while it's open.
+ * Pitch deck, Schedule a call and Start a project (siteConfig.menuActions; the last two open the
+ * contact page on that path). The page behind dims and holds still while it's open.
  */
 export default function Header() {
   const pathname = usePathname();
-  const { open, panel, openMenu, closeMenu, showPanel } = useMenu();
+  const { open, openMenu, closeMenu } = useMenu();
   const [openGroup, setOpenGroup] = useState(null);
   const headerRef = useRef(null);
   const barRef = useRef(null);
   const toggleRef = useRef(null);
   const dropRef = useRef(null);
   const started = useRef(false);
-  const switching = useRef(false);
   const lastPath = useRef(pathname);
-  const { pitchDeck, bookCall } = siteConfig.menuActions;
+  const { pitchDeck, bookCall, startProject } = siteConfig.menuActions;
 
   // The bar drops in a moment after the page opens — or, on a page with an intro of its own (the
   // Home hero), a moment after that lets the site's chrome in
@@ -205,29 +203,6 @@ export default function Header() {
     { scope: headerRef, dependencies: [open] },
   );
 
-  // Links ↔ project form: hold the menu's height, swap the panel, then ease to the new one's
-  function switchPanel(next) {
-    const drop = dropRef.current;
-    gsap.set(drop, { height: drop.offsetHeight });
-    switching.current = true;
-    showPanel(next);
-  }
-
-  useGSAP(
-    () => {
-      if (!switching.current) return;
-      switching.current = false;
-      const drop = dropRef.current;
-      gsap.to(drop, {
-        height: "auto",
-        duration: prefersReducedMotion() ? 0 : 0.5,
-        ease: "power2.inOut",
-        onComplete: () => gsap.set(drop, { height: "auto" }),
-      });
-    },
-    { scope: headerRef, dependencies: [panel] },
-  );
-
   // Sections marked data-hide-header tuck the header away while they pass under it
   useGSAP(
     () => {
@@ -263,15 +238,12 @@ export default function Header() {
     };
   }, [open, closeMenu]);
 
-  // Once it has folded away, it opens on the links again, groups closed
+  // Once it has folded away, it opens with its groups closed again
   useEffect(() => {
     if (open) return;
-    const reset = window.setTimeout(() => {
-      setOpenGroup(null);
-      showPanel("menu");
-    }, CLOSE_DELAY);
+    const reset = window.setTimeout(() => setOpenGroup(null), CLOSE_DELAY);
     return () => window.clearTimeout(reset);
-  }, [open, showPanel]);
+  }, [open]);
 
   // A page change some other way (back / forward) closes it too
   useEffect(() => {
@@ -352,62 +324,55 @@ export default function Header() {
             data-lenis-prevent
             className="invisible relative no-scrollbar h-0 max-h-[calc(100svh_-_var(--spacing-header)_-_var(--spacing-header-gap))] overflow-y-auto opacity-0"
           >
-            <div
-              inert={panel !== "menu"}
-              className={cn(
-                panel !== "menu" && "pointer-events-none absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0",
-              )}
-            >
-              <nav aria-label="Main" className="text-menu">
-                <ul>
-                  {navigation.main.map((item, index) => (
-                    <li key={item.label} className="border-b border-paper/20 first:border-t">
-                      {item.children ? (
-                        <MenuGroup
-                          id={`menu-group-${index}`}
-                          item={item}
-                          open={openGroup === item.label}
-                          onToggle={() => setOpenGroup(openGroup === item.label ? null : item.label)}
-                          pathname={pathname}
-                          onNavigate={closeMenu}
-                        />
-                      ) : (
-                        <NavLink
-                          href={item.href}
-                          delay={CLOSE_DELAY}
-                          onClick={closeMenu}
-                          aria-current={isActivePath(pathname, item.href) ? "page" : undefined}
-                          className="group flex h-11 items-center px-5 transition-colors hover:bg-paper/10"
-                        >
-                          <PixelIcon className={LINK_ICON} />
-                          <MenuLabel>{item.label}</MenuLabel>
-                        </NavLink>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </nav>
+            <nav aria-label="Main" className="text-menu">
+              <ul>
+                {navigation.main.map((item, index) => (
+                  <li key={item.label} className="border-b border-paper/20 first:border-t">
+                    {item.children ? (
+                      <MenuGroup
+                        id={`menu-group-${index}`}
+                        item={item}
+                        open={openGroup === item.label}
+                        onToggle={() => setOpenGroup(openGroup === item.label ? null : item.label)}
+                        pathname={pathname}
+                        onNavigate={closeMenu}
+                      />
+                    ) : (
+                      <NavLink
+                        href={item.href}
+                        delay={CLOSE_DELAY}
+                        onClick={closeMenu}
+                        aria-current={isActivePath(pathname, item.href) ? "page" : undefined}
+                        className="group flex h-11 items-center px-5 transition-colors hover:bg-paper/10"
+                      >
+                        <PixelIcon className={LINK_ICON} />
+                        <MenuLabel>{item.label}</MenuLabel>
+                      </NavLink>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </nav>
 
-              <div className="flex flex-col gap-1.5 px-5 pt-3 pb-5">
-                {pitchDeck && (
-                  <Button href={pitchDeck} size="sm" delay={CLOSE_DELAY} onClick={closeMenu}>
-                    Pitch deck
+            <div className="flex flex-col gap-1.5 px-5 pt-3 pb-5">
+              {pitchDeck && (
+                <Button href={pitchDeck} size="sm" delay={CLOSE_DELAY} onClick={closeMenu}>
+                  Pitch deck
+                </Button>
+              )}
+              <div className="flex gap-1 *:flex-1">
+                {bookCall && (
+                  <Button href={bookCall} size="sm" delay={CLOSE_DELAY} onClick={closeMenu}>
+                    Schedule a call
                   </Button>
                 )}
-                <div className="flex gap-1 *:flex-1">
-                  {bookCall && (
-                    <Button href={bookCall} size="sm" delay={CLOSE_DELAY} onClick={closeMenu}>
-                      Schedule a call
-                    </Button>
-                  )}
-                  <Button size="sm" onClick={() => switchPanel("project")}>
+                {startProject && (
+                  <Button href={startProject} size="sm" delay={CLOSE_DELAY} onClick={closeMenu}>
                     Start a project
                   </Button>
-                </div>
+                )}
               </div>
             </div>
-
-            {panel === "project" && <ProjectForm onCancel={() => switchPanel("menu")} onDone={closeMenu} />}
           </div>
         </div>
       </header>

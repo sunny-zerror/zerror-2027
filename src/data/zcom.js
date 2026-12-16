@@ -82,7 +82,7 @@ export const zcomCards = [
   {
     tag: "Ask Zcom",
     title: ["Ask your store", "anything."],
-    image: "ask",
+    orb: true,
     alt: "Zcom's assistant: a dotted blue sphere with two glowing eyes",
     size: "ask",
     light: true,
@@ -102,7 +102,7 @@ export const zcomCards = [
     tag: "Works with your AI",
     title: ["Run it", "by chat."],
     line: "Add products and launch a sale from Claude or ChatGPT.",
-    image: "chat",
+    claw: true,
     alt: "A claw holding two tiles: Claude's mark and ChatGPT's",
     size: "chat",
     light: true,

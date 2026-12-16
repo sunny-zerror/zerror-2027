@@ -12,25 +12,31 @@ const ARROW = { length: 65, barb: 13 };
 /** Coming on they blink over 0.2 s (--animate-blink-in); again under the pointer, or as the service changes their way, `pulse` of that */
 const BLINK = { pulse: 0.75 };
 
+/** Out beside the shape — on phones, where it's as wide as the screen, in the page's gutters over it */
 const SIDES = [
   {
     direction: -1,
     label: "Previous service",
-    place: "left-[calc(50%-var(--spacing-service-arrow-at)-var(--spacing-service-arrow))]",
+    place: "left-gutter md:left-[calc(50%-var(--spacing-service-arrow-at)-var(--spacing-service-arrow))]",
   },
-  { direction: 1, label: "Next service", place: "left-[calc(50%+var(--spacing-service-arrow-at))]" },
+  {
+    direction: 1,
+    label: "Next service",
+    place: "right-gutter md:right-auto md:left-[calc(50%+var(--spacing-service-arrow-at))]",
+  },
 ];
 
 /**
  * What we do's two arrows, beside the shape, as the clone's links room has them: pointing out from
  * it, as far out and as long as the clone's (globals.css --spacing-service-arrow-at,
- * --spacing-service-arrow), level with its middle (`level`, a share of the section's height). They
+ * --spacing-service-arrow), level with its middle (`level`, a share of the section's height — on phones
+ * `phoneLevel`, where the shape sits higher). They
  * come on with the room's controls (`on`) — each only while there's a service its way (`ways`, by
  * direction) — blinking on as the clone's do, and go off the same way; an arrow blinks again as the
  * pointer comes onto it (`onHover`) or the service changes its way (`blinks`: a count for each
  * direction). Each moves the room on or back (`onChange(1 | −1)`).
  */
-export default function WhatWeDoArrows({ on, ways = {}, level, blinks, onChange, onHover }) {
+export default function WhatWeDoArrows({ on, ways = {}, level, phoneLevel = level, blinks, onChange, onHover }) {
   const lit = Object.fromEntries(SIDES.map(({ direction }) => [direction, on && ways[direction] !== false]));
   // Each arrow shown yet (by direction): nothing to blink off before
   const [shown, setShown] = useState({});
@@ -42,7 +48,10 @@ export default function WhatWeDoArrows({ on, ways = {}, level, blinks, onChange,
   }
 
   return (
-    <div style={{ "--level": `${level * 100}%` }} className="pointer-events-none absolute inset-0">
+    <div
+      style={{ "--level": `${level * 100}%`, "--phone-level": `${phoneLevel * 100}%` }}
+      className="pointer-events-none absolute inset-0"
+    >
       {SIDES.map(({ direction, label, place }) => {
         const blink = blinks[direction] ?? 0;
         const arrowOn = lit[direction];
@@ -55,7 +64,7 @@ export default function WhatWeDoArrows({ on, ways = {}, level, blinks, onChange,
             onClick={() => onChange(direction)}
             onPointerEnter={() => onHover(direction)}
             className={cn(
-              "pointer-events-auto absolute top-(--level) flex w-service-arrow -translate-y-1/2 cursor-pointer items-center py-5 outline-offset-4 focus-visible:outline-2 focus-visible:outline-brand",
+              "pointer-events-auto absolute top-(--phone-level) flex w-service-arrow -translate-y-1/2 cursor-pointer items-center py-5 outline-offset-4 focus-visible:outline-2 focus-visible:outline-brand md:top-(--level)",
               place,
             )}
           >

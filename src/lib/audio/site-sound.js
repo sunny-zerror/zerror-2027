@@ -13,7 +13,7 @@
  * them, or other files in their place — change SOUNDS (each file as .ogg, with an .m4a beside it
  * for browsers that can't decode Ogg Opus).
  *
- * Off until the visitor enters the site — the loading screen's Start the journey button turns it on
+ * Off until the visitor enters the site — the loading screen's Enter the experience button turns it on
  * (Loader; the user, 2026-12-12) — as browsers only let sound start from a click or a key, and
  * nothing is downloaded until then. SoundToggle turns it off and on again; a new visit starts over,
  * off till its own press. It fades out while the tab is hidden.

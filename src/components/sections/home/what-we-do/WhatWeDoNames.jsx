@@ -16,9 +16,11 @@ const CORNERS = [
 /**
  * The row: the current name's column as wide as it is, plus the frame's room either side of it
  * (px-ticker-pad: the user, 2026-12-11 — "add padding in x axis"), centred; the names before and
- * after running out from its edges. The frame's row is laid out the same, so it sits round the name
+ * after running out from its edges. The frame's row is laid out the same, so it sits round the name —
+ * its side columns never widened by a long name beside it (minmax(0, 1fr): that runs out past its
+ * cell), or the middle would slip off the frame (phones: the user, 2026-12-16)
  */
-const ROW = "absolute inset-0 grid grid-cols-[1fr_auto_1fr] items-center gap-x-ticker-gap";
+const ROW = "absolute inset-0 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-ticker-gap";
 
 /** The current name's cell: at least the clone's frame wide, the name and the frame's room either side of it */
 const MIDDLE = "grid min-w-ticker-frame justify-items-center px-ticker-pad";
@@ -57,7 +59,7 @@ export default function WhatWeDoNames({ on, active, services, onHover }) {
     <div
       inert={!on}
       className={cn(
-        "pointer-events-none absolute inset-x-0 bottom-ticker h-ticker-frame-height translate-y-1/2 text-paper transition-opacity duration-150",
+        "pointer-events-none absolute inset-x-0 bottom-ticker h-ticker-frame-height translate-y-1/2 overflow-x-clip text-paper transition-opacity duration-150",
         on ? "opacity-100" : "opacity-0",
       )}
     >
@@ -98,7 +100,7 @@ export default function WhatWeDoNames({ on, active, services, onHover }) {
             className={cn("absolute inset-0", on && "motion-safe:animate-glitch-in")}
           >
             {CORNERS.map((corner) => (
-              <span key={corner} className={cn("absolute size-3.5 border-paper", corner)} />
+              <span key={corner} className={cn("absolute size-2.5 border-paper md:size-3.5", corner)} />
             ))}
           </span>
         </Link>

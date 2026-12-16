@@ -46,10 +46,10 @@ export default function PrivacyPolicy() {
           <Part title="What we collect">
             <List>
               <li>
-                <strong className="font-semibold text-paper">What you tell us.</strong> When you use the Start a project
-                form, the contact form or the careers form, we collect your name, brand or company, email, phone number
-                if you give it, what you need, your rough budget if you share it, and anything you write or attach, such
-                as a resume or portfolio.
+                <strong className="font-semibold text-paper">What you tell us.</strong> When you use the contact page
+                (to start a project or schedule a call) or the careers form, we collect your name, brand or company,
+                email, phone number if you give it, what you need, your rough budget if you share it, and anything you
+                write or attach, such as a resume or portfolio.
               </li>
               <li>
                 <strong className="font-semibold text-paper">How you use the site.</strong> We use Google Analytics 4 to

@@ -1,6 +1,5 @@
 import {
   BufferAttribute,
-  BufferGeometry,
   DataTexture,
   DoubleSide,
   InstancedBufferAttribute,
@@ -12,11 +11,9 @@ import {
   NoColorSpace,
   NormalBlending,
   OrthographicCamera,
-  RedFormat,
   Scene,
   ShaderMaterial,
   Texture,
-  UnsignedByteType,
   Vector2,
   Vector3,
   Vector4,
@@ -34,11 +31,10 @@ import { blinkDelay } from "@/utils/motion";
  * Home's Clients, drawn by WebGL (the user, 2026-12-15: every Home section in three.js — "the images
  * can be as usual, the flicker animation can be as usual"), over the page's one sky (page-sky.js),
  * which shows through it everywhere it draws nothing. The page lays the section out as ever —
- * its label, a grid of cells, the client's name in each and the words behind it (HomeClients.jsx) —
+ * its label, a grid of cells and the client's name in each (HomeClients.jsx) —
  * and this draws it where the page has it, as the page scrolls: the grid's hairlines and a plus on
  * every crossing of them; in each cell its client's logo in particles, blinking on its own beat as
- * the footer's pieces do; behind them a few words glowing out of focus in the brand's blue, each
- * fading from solid to clear along its own way.
+ * the footer's pieces do.
  *
  * Hovered, a cell fills with the brand's blue and its particles give way to the real logo. As the
  * grid comes into view the logos come in one by one, row by row, as the site's staggered reveals do;
@@ -69,9 +65,6 @@ const HOVER = { duration: 0.3, ease: "power1.out" };
  */
 const REVEAL = { rise: 40, duration: 1.1, stagger: 0.08, ease: "expo.out" };
 
-/** The glow words are drawn at `scale` of their size — out of focus, they need few pixels */
-const GLOW = { scale: 0.5 };
-
 /** The logos' atlas: four to a row, each in a slot `pad` px clear of the next, so its mipmaps never bleed */
 const ATLAS = { columns: 4, pad: 8 };
 
@@ -84,7 +77,7 @@ const PIXELS = 2;
  * way in once the crack has passed (the igloo's bricks flying home, the entry's rings coming at the
  * camera): `from` smaller to begin with, growing into place about the screen's middle as the page
  * scrolls a little past the cut (HomeClients ZOOM_SCROLL), easing in (squared) — the whole of it,
- * lines, logos and words
+ * lines and logos
  */
 const ZOOM = { from: 0.2 };
 
@@ -196,29 +189,6 @@ const logoFragmentShader = /* glsl */ `
   }
 `;
 
-const wordVertexShader = /* glsl */ `
-  uniform vec4 uRect;
-  uniform vec2 uViewport;
-  varying vec2 vUv;
-  ${glslRect}
-
-  void main() {
-    vUv = position.xy;
-    gl_Position = onCanvas(uRect, position.xy, uViewport);
-  }
-`;
-
-/** A glow word: the brand's blue, as much as its blurred mask says */
-const wordFragmentShader = /* glsl */ `
-  uniform sampler2D uMask;
-  uniform vec3 uBrand;
-  varying vec2 vUv;
-
-  void main() {
-    gl_FragColor = vec4(uBrand, 1.0) * texture2D(uMask, vUv).r;
-  }
-`;
-
 /** A square of two triangles, 0–1 each way (the shaders place it) */
 function unitQuad(geometry) {
   geometry.setAttribute("position", new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]), 3));
@@ -277,112 +247,7 @@ async function loadAtlas(clients) {
   return { texture, places };
 }
 
-/** Box blurs' radii that, three times over, come close to a gaussian blur of `sigma` px */
-function boxRadii(sigma, passes = 3) {
-  const ideal = Math.sqrt((12 * sigma * sigma) / passes + 1);
-  let lower = Math.floor(ideal);
-  if (lower % 2 === 0) lower -= 1;
-  const upper = lower + 2;
-  const under = Math.round(
-    (12 * sigma * sigma - passes * lower * lower - 4 * passes * lower - 3 * passes) / (-4 * lower - 4),
-  );
-  return Array.from({ length: passes }, (_, i) => ((i < under ? lower : upper) - 1) / 2);
-}
-
-/** One box blur of `radius` across (or down) `source` into `target` — clear past the edges */
-function boxBlur(source, target, width, height, radius, across) {
-  const size = radius * 2 + 1;
-  const lines = across ? height : width;
-  const length = across ? width : height;
-  // From one pixel to the next along a line, and from one line's first to the next's
-  const step = across ? 1 : width;
-  const next = across ? width : 1;
-  for (let line = 0; line < lines; line++) {
-    const first = line * next;
-    let sum = 0;
-    for (let i = 0; i <= radius && i < length; i++) sum += source[first + i * step];
-    for (let i = 0; i < length; i++) {
-      target[first + i * step] = sum / size;
-      const add = i + radius + 1;
-      if (add < length) sum += source[first + add * step];
-      const drop = i - radius;
-      if (drop >= 0) sum -= source[first + drop * step];
-    }
-  }
-}
-
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
-
-/** Where a CSS linear gradient `to <side or corner>` runs over a `width` × `height` box: its 0% and 100% points */
-function gradientLine(side, width, height) {
-  const ways = {
-    r: [1, 0],
-    l: [-1, 0],
-    b: [0, 1],
-    t: [0, -1],
-    // To a corner the line is square to the diagonal between the other two
-    tr: [height, -width],
-    tl: [-height, -width],
-    br: [height, width],
-    bl: [-height, width],
-  };
-  const [x, y] = ways[side] ?? ways.r;
-  const length = Math.hypot(x, y);
-  const [dx, dy] = [x / length, y / length];
-  const half = (Math.abs(width * dx) + Math.abs(height * dy)) / 2;
-  return [width / 2 - dx * half, height / 2 - dy * half, width / 2 + dx * half, height / 2 + dy * half];
-}
-
-/**
- * A glow word's mask, as the page drew it: its text in its own type, solid to clear along its
- * gradient (`data-glow`: r, l, b, t, tr, tl, br, bl — the way it fades to), blurred `blur` px
- * (globals.css blur-glow) — at GLOW.scale, with room round it for the blur — as one channel
- */
-async function glowMask(span, blur) {
-  const style = getComputedStyle(span);
-  const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  await document.fonts.load(font, span.textContent).catch(() => {});
-  const box = span.getBoundingClientRect();
-  const pad = Math.ceil(blur * 3);
-  const { scale } = GLOW;
-  const width = Math.max(1, Math.ceil((box.width + pad * 2) * scale));
-  const height = Math.max(1, Math.ceil((box.height + pad * 2) * scale));
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  context.scale(scale, scale);
-  context.font = font;
-  if ("letterSpacing" in context && style.letterSpacing !== "normal") context.letterSpacing = style.letterSpacing;
-  const [x0, y0, x1, y1] = gradientLine(span.dataset.glow, box.width, box.height);
-  const gradient = context.createLinearGradient(pad + x0, pad + y0, pad + x1, pad + y1);
-  gradient.addColorStop(0, "rgba(255, 255, 255, 1)");
-  gradient.addColorStop(1, "rgba(255, 255, 255, 0)");
-  context.fillStyle = gradient;
-  // On its line as the page sets it: the type's box centred in the line's height
-  const metrics = context.measureText(span.textContent);
-  const ascent = metrics.fontBoundingBoxAscent ?? metrics.actualBoundingBoxAscent;
-  const descent = metrics.fontBoundingBoxDescent ?? metrics.actualBoundingBoxDescent;
-  const line = parseFloat(style.lineHeight) || box.height;
-  context.fillText(span.textContent, pad, pad + (line - ascent - descent) / 2 + ascent);
-
-  const pixels = context.getImageData(0, 0, width, height).data;
-  let mask = new Float32Array(width * height);
-  for (let i = 0; i < mask.length; i++) mask[i] = pixels[i * 4 + 3];
-  let spare = new Float32Array(mask.length);
-  for (const radius of boxRadii(blur * scale)) {
-    const r = Math.max(0, Math.round(radius));
-    boxBlur(mask, spare, width, height, r, true);
-    boxBlur(spare, mask, width, height, r, false);
-  }
-  const data = Uint8Array.from(mask, (value) => Math.min(255, Math.round(value)));
-  mask = spare = null;
-  const texture = new DataTexture(data, width, height, RedFormat, UnsignedByteType);
-  texture.unpackAlignment = 1;
-  texture.minFilter = texture.magFilter = LinearFilter;
-  texture.needsUpdate = true;
-  return { texture, pad };
-}
 
 class ClientsGrid {
   time = 0;
@@ -396,15 +261,11 @@ class ClientsGrid {
   // Its size coming in out of What we do (setCut): 1 once it's in
   zoom = 1;
 
-  constructor(
-    host,
-    { section, cells, words, clients, reveal = false, cut = 0, zoom = 0, cutSlope = SECTION_CUT.slope },
-  ) {
+  constructor(host, { section, cells, clients, reveal = false, cut = 0, zoom = 0, cutSlope = SECTION_CUT.slope }) {
     this.host = host;
     this.cutSlope = cutSlope;
     this.section = section;
     this.cells = cells;
-    this.wordSpans = words;
     this.clients = clients;
     this.revealed = reveal;
     // Settles once it shows (true), or once it's given up or been taken down (false)
@@ -425,7 +286,6 @@ class ClientsGrid {
     this.brand = new Vector3(...(readHex(section, "--color-brand") ?? [0, 0.067, 0.816]));
     this.hovers = clients.map(() => ({ value: 0 }));
     this.reveals = clients.map(() => ({ value: 0 }));
-    this.words = [];
 
     this.createGrid();
     this.createLogos();
@@ -545,7 +405,7 @@ class ClientsGrid {
 
   /**
    * Its shaders, compiled ahead — side by side, off the page's thread where the browser can — every
-   * one of them (a glow word's too, on a stand-in kept unseen): what stalls a frame, done while
+   * one of them: what stalls a frame, done while
    * nothing moves (Home's loading curtain: HomeClients), long before the logos come (load)
    */
   async prepare() {
@@ -553,10 +413,6 @@ class ClientsGrid {
     blank.needsUpdate = true;
     this.blank = blank;
     this.logoMaterial.uniforms.uAtlas.value = blank;
-    this.wordGeometry = unitQuad(new BufferGeometry());
-    this.standIn = new Mesh(this.wordGeometry, this.createWordMaterial(blank));
-    this.standIn.visible = false;
-    this.scene.add(this.standIn);
     await Promise.all([
       this.renderer.compileAsync(this.scene, this.camera),
       this.renderer.compileAsync(this.cutScene, this.camera),
@@ -564,7 +420,7 @@ class ClientsGrid {
   }
 
   /**
-   * The logos and the glow words, made — once the section's near (HomeClients) — then it shows. Its
+   * The logos, made — once the section's near (HomeClients) — then it shows. Its
    * shaders compiled first, if they're not yet
    */
   load() {
@@ -577,7 +433,7 @@ class ClientsGrid {
     return this.loading;
   }
 
-  /** Each step in a frame of its own: the logos up to the GPU, the words made, the first frame drawn */
+  /** Each step in a frame of its own: the logos up to the GPU, the first frame drawn */
   async build() {
     if (this.disposed) return undefined;
     const atlas = await loadAtlas(this.clients);
@@ -595,7 +451,6 @@ class ClientsGrid {
     await document.fonts.ready;
     if (this.disposed) return undefined;
     this.measure();
-    await this.makeWords();
     await nextFrame();
     if (this.disposed) return undefined;
 
@@ -613,66 +468,11 @@ class ClientsGrid {
     return undefined;
   }
 
-  /**
-   * The glow words' masks, made again for the size the page has them now (none for one it hides) —
-   * a frame for each, so none of it stalls the page
-   */
-  async makeWords() {
-    this.wordsMadeFor = this.section.clientWidth;
-    const blurValue = getComputedStyle(document.documentElement).getPropertyValue("--blur-glow");
-    const blur = (parseFloat(blurValue) || 1.25) * (this.layout?.rem ?? 16);
-    const made = [];
-    for (const span of this.wordSpans) {
-      await nextFrame();
-      if (this.disposed) break;
-      made.push(span.getClientRects().length ? await glowMask(span, blur) : null);
-    }
-    this.words.forEach(({ mesh }) => {
-      this.scene.remove(mesh);
-      mesh.material.uniforms.uMask.value.dispose();
-      mesh.material.dispose();
-    });
-    this.words = [];
-    if (this.disposed) return made.forEach((word) => word?.texture.dispose());
-    made.forEach((word, index) => {
-      if (!word) return;
-      const mesh = new Mesh(this.wordGeometry, this.createWordMaterial(word.texture));
-      mesh.frustumCulled = false;
-      mesh.renderOrder = 0;
-      this.scene.add(mesh);
-      this.words.push({ mesh, span: this.wordSpans[index], pad: word.pad });
-    });
-    this.measureWords();
-    return undefined;
-  }
-
-  /** A glow word's look: its `mask` in the brand's blue */
-  createWordMaterial(mask) {
-    return new ShaderMaterial({
-      uniforms: {
-        uMask: { value: mask },
-        uBrand: { value: this.brand },
-        uRect: { value: new Vector4() },
-        uViewport: this.logoMaterial.uniforms.uViewport,
-      },
-      vertexShader: wordVertexShader,
-      fragmentShader: wordFragmentShader,
-      transparent: true,
-      blending: NormalBlending,
-      premultipliedAlpha: true,
-      side: DoubleSide,
-      depthTest: false,
-      depthWrite: false,
-    });
-  }
-
   listen() {
     this.resizeObserver = new ResizeObserver(() => {
       this.resize();
       if (!this.started) return;
       this.measure();
-      // Another width can mean other type (the site's rem is fluid) or other words shown: made again
-      if (this.section.clientWidth !== this.wordsMadeFor) this.makeWords().catch(() => {});
     });
     this.resizeObserver.observe(this.host);
     this.resizeObserver.observe(this.section);
@@ -728,25 +528,9 @@ class ClientsGrid {
       return { left: cell.left + (cell.width - width) / 2, top: cell.top + (cell.height - height) / 2, width, height };
     });
     const plus = LINES.plusSize * rem * this.pixelRatio;
-    this.layout = { rem, plus, grid: { ...first, columns }, logos, words: this.layout?.words ?? [] };
+    this.layout = { rem, plus, grid: { ...first, columns }, logos };
     this.gridMaterial.uniforms.uLayout.value.set(columns, this.clients.length);
     this.gridMaterial.uniforms.uLine.value = Math.max(1, Math.round(this.pixelRatio));
-    this.measureWords();
-  }
-
-  /** The glow words' boxes, from the section's top left, with room round them for their blur */
-  measureWords() {
-    if (!this.layout) return;
-    const section = this.section.getBoundingClientRect();
-    this.layout.words = this.words.map(({ span, pad }) => {
-      const box = span.getBoundingClientRect();
-      return {
-        left: box.left - section.left - pad,
-        top: box.top - section.top - pad,
-        width: box.width + pad * 2,
-        height: box.height + pad * 2,
-      };
-    });
   }
 
   /** The cut coming in out of What we do, `progress` of the way (CUT_SCROLL.arrive) */
@@ -795,7 +579,7 @@ class ClientsGrid {
     const host = this.host.getBoundingClientRect();
     const dx = section.left - host.left;
     const dy = section.top - host.top;
-    const { grid, logos, words } = this.layout;
+    const { grid, logos } = this.layout;
     const pr = this.pixelRatio;
     const { zoom } = this;
     // The screen's middle on the canvas (css px), and a point there or a length after the zoom
@@ -818,10 +602,6 @@ class ClientsGrid {
     });
     this.logoRects.needsUpdate = true;
     this.logoStates.needsUpdate = true;
-    this.words.forEach(({ mesh }, index) => {
-      const box = words[index];
-      if (box) mesh.material.uniforms.uRect.value.set(x(box.left), y(box.top), box.width * zoom, box.height * zoom);
-    });
     // Where the canvas is on the screen, for the crack (screens)
     this.cutTop = host.top / window.innerHeight;
   }
@@ -860,13 +640,7 @@ class ClientsGrid {
     gsap.killTweensOf(this.hovers);
     this.resizeObserver.disconnect();
     this.intersectionObserver.disconnect();
-    this.words.forEach(({ mesh }) => {
-      mesh.material.uniforms.uMask.value.dispose();
-      mesh.material.dispose();
-    });
-    this.standIn?.material.dispose();
     this.blank?.dispose();
-    this.wordGeometry?.dispose();
     this.atlas?.image?.close?.();
     this.atlas?.dispose();
     for (const mesh of [this.grid, this.logos]) {
@@ -884,8 +658,7 @@ class ClientsGrid {
 
 /**
  * Starts drawing Home's Clients in `host` (an element one screen tall, held on screen in the section):
- * `section` the section, `cells` its grid's cells and `words` its glow words' (invisible) spans, as
- * the page lays them out, `clients` (src/data/homeClients.js) in the cells' order; `reveal` whether
+ * `section` the section and `cells` its grid's cells, as the page lays them out, `clients` (src/data/homeClients.js) in the cells' order; `reveal` whether
  * the logos are to be in already, `cut` how far the cut into it has gone (`cutSlope` its crack's
  * slant: ice-cut.js), `zoom` how far its grid has come toward the viewer. It compiles its shaders at
  * once (`prepared` settles when they're done) and brings its logos in when asked (`load()`); its

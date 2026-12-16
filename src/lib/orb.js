@@ -3,7 +3,7 @@
  * ball dotted all over, with two glowing eyes. It turns to look at the pointer — its dots turning
  * with it — blinks now and then, and looks about by itself when there's no pointer to follow.
  *
- *   const orb = createOrb(canvas);
+ *   const orb = createOrb(canvas);   // or createOrb(canvas, { ball: "--color-brand" }): the ball in another colour token
  *   orb.wake();     // opens its eyes and starts looking (a frame loop on GSAP's ticker)
  *   orb.sleep();    // stops the loop — nothing runs while it's off screen
  *   orb.destroy();
@@ -65,12 +65,12 @@ function pill(context, x, y, halfWidth, halfHeight) {
   context.fill();
 }
 
-export function createOrb(canvas) {
+export function createOrb(canvas, { ball = "--color-void" } = {}) {
   const context = canvas.getContext("2d");
   const points = scatter();
   const style = getComputedStyle(canvas);
   const colors = {
-    ball: style.getPropertyValue("--color-void").trim() || "#000",
+    ball: style.getPropertyValue(ball).trim() || "#000",
     dot: style.getPropertyValue("--color-paper").trim() || "#fff",
     glow: style.getPropertyValue("--color-glint").trim() || "#bcf",
   };

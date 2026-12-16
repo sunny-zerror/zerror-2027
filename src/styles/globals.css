@@ -60,6 +60,22 @@
   --color-window-minimise: #febc2e;
   --color-window-zoom: #28c840;
 
+  /* How it usually runs' windows (Websites, websites/run-windows/): a dark app's body, its panels,
+     what's raised on them and their rules → bg-app, bg-app-panel, bg-app-raised, border-app-line; the
+     code editor's syntax → text-code-*; and Lighthouse's scores, good / middling / poor → text-score-* */
+  --color-app: #0e1014;
+  --color-app-panel: #16191f;
+  --color-app-raised: #21252d;
+  --color-app-line: #2a2f39;
+  --color-code-keyword: #c792ea;
+  --color-code-string: #c3e88d;
+  --color-code-tag: #82aaff;
+  --color-code-attr: #ffcb6b;
+  --color-code-comment: #676e95;
+  --color-score-good: #0cce6b;
+  --color-score-average: #ffa400;
+  --color-score-poor: #ff4e42;
+
   /* The Home hero's black (zerror_post.py: 11/10/15), every dark Home, About and Contact section's
      background → bg-void; and its pale blue (glow-200), a decoding label's scramble (DecodeSwap) → text-glint */
   --color-void: #000000;
@@ -125,8 +141,8 @@
   /* A section's centred title block, half a screen tall (See one in action) → min-h-half-screen */
   --spacing-half-screen: 50svh;
   /* Home's What we do, laid out as the IGLOO clone's links room: the shape's larger side on screen
-     (HomeWhatWeDo LANDING: 0.48 of the stage's middle five-sixths — on phones particle-volume.js's
-     LAND.phoneWidth 0.55 — and no more than 0.6 of its height); the arrows beside it, as far out
+     (HomeWhatWeDo LANDING: 0.48 of the stage's middle five-sixths and no more than 0.6 of its
+     height — on phones its own, below); the arrows beside it, as far out
      and as long as the clone's (0.3 and 0.065 of its units, by a shape 0.474 across) → left-(…),
      w-service-arrow; and the names at the foot (its LinkTexts and VisitButton, its mobile layout
      on phones, its laptop one from md): how high their middle sits → bottom-ticker, the frame round
@@ -137,14 +153,17 @@
   /* …and the room it keeps from the statement above it, so the room's ring and forcefield come up
      clear of its words (the user, 2026-12-15: "add spacing between them") → mt-what-we-do-gap */
   --spacing-what-we-do-gap: 25svh;
-  --spacing-service-shape: min(45.8vw, 60svh);
+  /* (on phones the shape is HomeWhatWeDo LANDING.phone's 0.443 of the screen's height, no wider than
+     the screen, so the room fills it top to foot — its arrows then in the gutters, its names smaller,
+     over the floor — the user, 2026-12-16) */
+  --spacing-service-shape: min(100vw, 44.3svh);
   --spacing-service-arrow-at: calc(var(--spacing-service-shape) * 0.633);
   --spacing-service-arrow: calc(var(--spacing-service-shape) * 0.137);
-  --spacing-ticker: 7.5rem;
-  --spacing-ticker-frame: 10.7rem;
-  --spacing-ticker-frame-height: 3.43rem;
-  --spacing-ticker-pad: 1.5rem;
-  --spacing-ticker-gap: 1.5rem;
+  --spacing-ticker: 4.75rem;
+  --spacing-ticker-frame: 8rem;
+  --spacing-ticker-frame-height: 2.5rem;
+  --spacing-ticker-pad: 1rem;
+  --spacing-ticker-gap: 1rem;
   /* The same 3 problems (eCommerce) on phones: the pictures' band, held under the header as the
      problems scroll up under it → h-problems-band */
   --spacing-problems-band: 40svh;
@@ -211,11 +230,23 @@
   --container-demo-phone: 24rem; /* the sample dashboard's phone screen below md → max-w-demo-phone */
   --container-demo-wide: 72rem; /* a dashboard in its window: Zcom's (eCommerce, One place) and, from md up, the sample dashboard's (See one in action); the Join form's pop-up (About) matches them → max-w-demo-wide */
   --blur-poster: 0.125rem; /* …the picture there, just out of focus under its play button → backdrop-blur-poster */
-  --blur-glow: 1.25rem; /* words glowing out of focus behind Home's client grid → blur-glow */
   /* Why brands choose Zcom: the comparison table never narrower than this — on phones it scrolls sideways → min-w-compare */
   --container-compare: 40rem;
   /* How it usually runs (Websites): the week planner never narrower than this — on phones it scrolls sideways → min-w-timeline */
   --container-timeline: 56rem;
+  /* …and the window a step's plus opens (websites/run-windows/RunWindow): the screen less the page
+     gutter all round → w-run-window, h-run-window-height */
+  --container-run-window: calc(100vw - var(--spacing-gutter) * 2);
+  --spacing-run-window-height: calc(100svh - var(--spacing-gutter) * 2);
+  /* …the sample site inside those windows (run-windows/KilnSite), spaced by its own frame as its type
+     is (fonts.css, text-sample-*): its side and block padding → p-sample-pad, and the gaps between
+     its blocks → gap-sample-gap, mt-sample-gap */
+  --spacing-sample-pad: clamp(1rem, 5cqi, 4rem);
+  --spacing-sample-gap: clamp(0.75rem, 2.5cqi, 2rem);
+  /* …and its wireframes on the Figma canvas (run-windows/WireframesApp): a desktop frame's width and
+     a phone's → w-wire-frame, w-wire-phone */
+  --spacing-wire-frame: min(32rem, 76vw);
+  --spacing-wire-phone: min(14rem, 52vw);
   --container-contact: 36rem; /* the contact page's centred question, form and calendar → max-w-contact */
 
   /* The phone in How a month runs: an iPhone's screen (393 × 852 points) → aspect-phone, its
@@ -411,6 +442,9 @@
    * tube, out of step with the others — stagger them with an inline animation-delay
    */
   --animate-loader-flicker: loader-flicker 1.6s steps(1, end) infinite;
+  /* Its door, hovered: the brand's blue glowing evenly round all four sides of it → shadow-brand-glow */
+  --shadow-brand-glow:
+    0 0 1rem 0 var(--color-brand), 0 0 3rem 0.25rem color-mix(in oklab, var(--color-brand) 55%, transparent);
 
   @keyframes loader-flicker {
     0%,
@@ -476,6 +510,85 @@
   @keyframes listen {
     from {
       transform: scaleY(0.25);
+    }
+  }
+
+  /*
+   * The sample site in How it usually runs' windows (run-windows/KilnSite) opening, as its motion is
+   * set out in the Motion window: words rise in, the bag settles from a little larger, the stamp
+   * rolls in — stagger with an inline animation-delay; and that window's playhead crossing its
+   * timeline (the track is a container: 100cqw is its width; its length an inline animation-duration).
+   * Then a teammate's cursor drifting over the wireframes. `translate`, `scale`, `rotate` and
+   * `opacity` only — nothing is laid out again.
+   */
+  --animate-site-rise: site-rise 0.9s var(--ease-out-expo) both;
+  --animate-site-settle: site-settle 1.2s var(--ease-out-expo) both;
+  --animate-site-roll: site-roll 1.4s var(--ease-out-expo) both;
+  --animate-playhead: playhead 2s linear both;
+  --animate-wander: wander 14s ease-in-out infinite;
+
+  @keyframes site-rise {
+    from {
+      opacity: 0;
+      translate: 0 2rem;
+    }
+  }
+
+  @keyframes site-settle {
+    from {
+      opacity: 0;
+      scale: 1.12;
+    }
+  }
+
+  @keyframes site-roll {
+    from {
+      opacity: 0;
+      rotate: -90deg;
+      scale: 0.6;
+    }
+  }
+
+  @keyframes playhead {
+    from {
+      translate: 0 0;
+    }
+    to {
+      translate: 100cqw 0;
+    }
+  }
+
+  @keyframes wander {
+    0%,
+    100% {
+      translate: 0 0;
+    }
+    25% {
+      translate: 14rem 6rem;
+    }
+    50% {
+      translate: 6rem 14rem;
+    }
+    75% {
+      translate: -4rem 8rem;
+    }
+  }
+
+  /* A reaction sent in How it usually runs' kickoff call (run-windows/MeetApp): it pops up and drifts off the top */
+  --animate-float-up: float-up 2.6s var(--ease-out-expo) forwards;
+
+  @keyframes float-up {
+    0% {
+      opacity: 0;
+      transform: translateY(0) scale(0.6);
+    }
+    12% {
+      opacity: 1;
+      transform: translateY(-1.5rem) scale(1.15);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-14rem) scale(1);
     }
   }
 

@@ -44,7 +44,7 @@ export const siteConfig = {
   /** Footer and the logo Google shows in the brand's knowledge panel */
   logo: "/logo.svg",
   /** White version, for dark backgrounds: the header menu */
-  logoLight: "/logo-white.svg",
+  logoLight: "/logo.svg",
   /** The pitch deck as a PDF (a file in public/), offered under the overview at the end of /pitchdeck; empty hides the link */
   pitchDeckPdf: "/pdf/zerror-studios-business-deck.pdf",
   /** 1200×630 social card. "/og" is drawn from this file (src/app/og/route.js); a designed one: public/og.jpg → "/og.jpg" */
@@ -145,10 +145,12 @@ export const siteConfig = {
   },
 
   // ---------- Header menu ---------------------------------------------------------
-  /** The buttons under the menu links ("Start a project" is always there); empty hides a button */
+  /** The buttons under the menu links; empty hides a button */
   menuActions: {
     /** "Pitch deck": a page, or a file in public/ (opens in a new tab) */
     pitchDeck: "/pitchdeck",
+    /** "Start a project": the contact page with its brief picked */
+    startProject: "/contact?type=project",
     /** "Schedule a call" (and Other services' "Book a call"): the contact page with its call picked */
     bookCall: "/contact?type=call",
     /**
