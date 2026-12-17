@@ -68,8 +68,9 @@ const REVEAL = { rise: 40, duration: 1.1, stagger: 0.08, ease: "expo.out" };
 /** The logos' atlas: four to a row, each in a slot `pad` px clear of the next, so its mipmaps never bleed */
 const ATLAS = { columns: 4, pad: 8 };
 
-/** The drawing buffer's pixel ratio, at most */
+/** The drawing buffer's pixel ratio, at most — `phone` under 768px wide (2026-12-17: Home lagged on phones) */
 const PIXELS = 2;
+const PHONE_PIXELS = 1.5;
 
 /**
  * Coming in out of What we do, the grid comes toward the viewer as the IGLOO clone's arriving scenes
@@ -498,7 +499,7 @@ class ClientsGrid {
   resize() {
     const width = Math.max(1, this.host.clientWidth);
     const height = Math.max(1, this.host.clientHeight);
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, PIXELS);
+    this.pixelRatio = Math.min(window.devicePixelRatio || 1, width < 768 ? PHONE_PIXELS : PIXELS);
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(width, height, false);
     const { width: w, height: h } = this.renderer.domElement;

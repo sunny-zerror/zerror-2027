@@ -144,10 +144,10 @@ export default function ContactForm({ lead }) {
   if (status === "sent") {
     return (
       <div role="status" className="flex flex-col items-center gap-4 text-center">
-        <h2 className="h5">
+        <h2 className="text-title">
           <ScrambleReveal lines={["Thank you. It’s with us."]} />
         </h2>
-        <p className="max-w-md text-body text-paper/75">
+        <p className="max-w-md text-body text-mist">
           We read every message ourselves and will be in touch soon. Until then, have a look at our work.
         </p>
         <Button href="/work" className="mt-2">

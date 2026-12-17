@@ -31,11 +31,11 @@ function CaseStudy({ study, number }) {
           >
             {number}
           </span>
-          <h3 className="h4 max-w-2xs secondary-font">
+          <h3 className="text-subtitle max-w-2xs">
             <ScrambleReveal lines={[study.title]} />
           </h3>
         </div>
-        <p className="text-caption text-muted md:max-w-2xs">{study.summary}</p>
+        <p className="text-body text-muted md:max-w-2xs">{study.summary}</p>
       </div>
 
       {/* The cover down in the left corner, the figures in the right */}
@@ -136,11 +136,10 @@ export default function SoftwareAndToolsWork() {
       <div className="flex flex-col gap-stack md:flex-row md:gap-0 md:pr-gutter">
         {/* Intro: the heading up top, the line about it down at the bottom */}
         <div className="flex flex-col gap-grid padding md:sticky md:top-header md:h-case md:w-[30vw] md:shrink-0 md:justify-between md:self-start">
-          <h2 className="h4 w-min secondary-font">
+          <h2 className="text-title md:w-min">
             <ScrambleReveal lines={["Selected", "work"]} />
           </h2>
-          <p className="flex max-w-xs gap-4 text-caption text-muted">
-            <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 bg-brand" />
+          <p className="flex gap-4 text-body text-muted md:max-w-xs">
             Off-the-shelf tools are fine, until your business stops being off-the-shelf.
           </p>
         </div>

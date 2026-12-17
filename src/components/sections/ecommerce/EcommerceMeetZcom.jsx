@@ -282,10 +282,26 @@ function Art({ art, alt }) {
     />
   ));
   return (
-    <div role="img" aria-label={alt} className="[container-type:size] absolute inset-0 overflow-hidden">
+    <div
+      role="img"
+      aria-label={alt}
+      className={cn(
+        "[container-type:size] absolute inset-0 overflow-hidden",
+        // Phones: a stage of its own under the words, edge to edge — never under them
+        "max-md:relative max-md:inset-auto max-md:order-last max-md:-mx-6 max-md:mt-auto max-md:-mb-6 max-md:h-zcom-art max-md:shrink-0",
+      )}
+    >
+      {/* Covering the card from md up. On phones the whole art in its stage, its edges fading into the
+          card — or, a ring of cut-outs (off in the art's corner, its glow running to the art's edges),
+          the art set in the card's own corner, only its top and left edges fading */}
       <div
-        style={{ width: `max(100cqw, ${ratio * 100}cqh)`, aspectRatio: `${art.width} / ${art.height}` }}
-        className="absolute top-1/2 left-1/2 -translate-1/2"
+        style={{ "--ratio": ratio, aspectRatio: `${art.width} / ${art.height}` }}
+        className={cn(
+          "absolute top-1/2 left-1/2 w-[max(100cqw,calc(var(--ratio)*100cqh))] -translate-1/2 max-md:w-[min(100cqw,calc(var(--ratio)*100cqh))]",
+          art.ring
+            ? "max-md:top-auto max-md:right-0 max-md:bottom-0 max-md:left-auto max-md:translate-0 max-md:mask-t-from-50% max-md:mask-l-from-50%"
+            : "max-md:mask-radial-from-80% max-md:mask-radial-to-100% max-md:mask-radial-closest-side",
+        )}
       >
         <Image src={`${SRC}/${art.back}.jpg`} alt="" fill sizes={sizes(art.width)} className="object-cover" />
         {art.ring ? (
@@ -318,8 +334,10 @@ function Card({ card }) {
   return (
     <li
       className={cn(
-        "group relative flex w-4/5 shrink-0 snap-start flex-col overflow-hidden rounded-3xl p-6 md:p-8",
+        "group relative flex w-zcom-card shrink-0 snap-center flex-col overflow-hidden rounded-3xl p-6 md:p-8",
         "min-h-112 md:min-h-0",
+        // Phones: room between the words and the art's stage, which sits at the card's foot
+        card.art && "max-md:gap-6",
         light ? "bg-linear-to-br from-surface to-glint/60 text-ink" : "bg-void text-paper",
         FRAMES[card.size],
       )}
@@ -329,7 +347,7 @@ function Card({ card }) {
       ) : card.orb ? (
         <EcommerceMeetZcomOrb className={cn("absolute right-0 bottom-0 w-1/2", MOVE, HOVER.ask)} />
       ) : card.claw ? (
-        <EcommerceMeetZcomClaw alt={card.alt} className="top-0 right-0 w-3/5" />
+        <EcommerceMeetZcomClaw alt={card.alt} className="top-0 right-0 w-1/3 md:w-3/5" />
       ) : (
         <Image
           src={`${SRC}/${card.image}.jpg`}
@@ -346,7 +364,13 @@ function Card({ card }) {
           )}
         />
       )}
-      <div className={cn("relative flex flex-col gap-4", !light && "max-w-xs", card.size === "chat" && "max-w-44")}>
+      <div
+        className={cn(
+          "relative flex flex-col gap-4",
+          !light && "max-w-xs",
+          card.size === "chat" && "max-w-3/5 md:max-w-44",
+        )}
+      >
         <p
           className={cn(
             "flex w-fit items-center gap-2 rounded-full px-2.5 py-1 text-label",
@@ -356,12 +380,10 @@ function Card({ card }) {
           <span aria-hidden="true" className="size-1.5 rounded-full bg-signal" />
           {card.tag}
         </p>
-        <h3 className="h4 leading-tight">
+        <h3 className="text-subtitle">
           <ScrambleReveal lines={card.title} />
         </h3>
-        {card.line && (
-          <p className={cn("max-w-2xs text-caption", light ? "text-ink/65" : "text-paper/70")}>{card.line}</p>
-        )}
+        {card.line && <p className={cn("max-w-2xs text-body", light ? "text-muted" : "text-mist")}>{card.line}</p>}
         {card.tags && (
           <ul className="flex flex-wrap gap-1.5">
             {card.tags.map((tag, index) => (
@@ -475,13 +497,13 @@ export default function EcommerceMeetZcom() {
     <section ref={sectionRef} className="relative bg-paper text-ink md:motion-safe:h-zcom-track">
       <div
         ref={stageRef}
-        className="relative overflow-hidden py-section md:motion-safe:sticky md:motion-safe:top-0 md:motion-safe:h-svh md:motion-safe:py-0"
+        className="relative overflow-hidden py-section md:motion-safe:sticky md:motion-safe:top-0 md:motion-safe:h-screen md:motion-safe:py-0"
       >
         <div className="container md:motion-safe:absolute md:motion-safe:top-24 md:motion-safe:left-0">
-          <h2 className="h5 secondary-font">
+          <h2 className="text-title">
             <ScrambleReveal lines={["Meet Zcom."]} />
           </h2>
-          <p className="mt-3 max-w-sm text-body text-muted">
+          <p className="mt-3 text-body text-muted md:max-w-sm">
             Every platform gives you the basics. Zcom adds a team and intelligence to help you grow.
           </p>
         </div>
@@ -525,7 +547,7 @@ export default function EcommerceMeetZcom() {
           <ul
             ref={listRef}
             className={cn(
-              "no-scrollbar flex snap-x snap-mandatory gap-grid overflow-x-auto px-gutter pt-stack",
+              "no-scrollbar flex snap-x snap-mandatory gap-grid overflow-x-auto px-zcom-inset pt-stack md:px-gutter",
               "md:motion-reduce:flex-wrap md:motion-reduce:overflow-visible",
               "md:motion-safe:pr-zcom-tail md:motion-safe:h-full md:motion-safe:w-max md:motion-safe:snap-none md:motion-safe:items-center md:motion-safe:gap-24 md:motion-safe:overflow-visible md:motion-safe:pt-0 md:motion-safe:pl-zcom-lead",
             )}

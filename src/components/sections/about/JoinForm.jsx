@@ -142,10 +142,10 @@ export default function JoinForm() {
             <span aria-hidden="true" className="center size-14 rounded-xl bg-surface text-brand">
               <PixelIcon className="size-6" />
             </span>
-            <h2 id="join-title-dialog" className="h4">
+            <h2 id="join-title-dialog" className="text-title">
               Application sent.
             </h2>
-            <p className="max-w-sm text-body text-muted">
+            <p className="text-body text-muted md:max-w-sm">
               Thanks{firstName ? `, ${firstName}` : ""}. We read every application. If there is a fit, we write back
               with next steps.
             </p>
@@ -156,9 +156,8 @@ export default function JoinForm() {
         ) : (
           <div className="grid gap-8 md:grid-cols-3 md:gap-10">
             <div className="flex flex-col justify-between gap-6">
-              <h2 id="join-title-dialog" className="h3 leading-tight">
-                Become a
-                <br />
+              <h2 id="join-title-dialog" className="text-title">
+                Become a <br className="max-md:hidden" />
                 Zerrorian
               </h2>
               <p className="text-caption text-muted max-md:hidden">

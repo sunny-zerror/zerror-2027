@@ -75,7 +75,7 @@ export default function AboutTeam() {
       <div aria-hidden="true" className="h-[20vh]" />
       <div className="relative container flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
         <Eyebrow data-reveal="fade">The team</Eyebrow>
-        <h2 id="team-title" className="h3 max-w-md md:text-right">
+        <h2 id="team-title" className="text-title max-w-md md:text-right">
           <ScrambleReveal lines={["The people behind the brands."]} />
         </h2>
       </div>

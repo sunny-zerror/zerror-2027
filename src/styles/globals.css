@@ -120,26 +120,28 @@
   /* A client logo's height in What clients say (the band its mark sits in) → h-logo */
   --spacing-logo: 2.5rem;
   /* One step of a list read by scrolling, one item at a time (Six things) → h-step, py-step */
-  --spacing-step: 40svh;
+  --spacing-step: 40vh;
+  /* …tighter on phones where the list is short lines (Five disciplines) → h-step-tight */
+  --spacing-step-tight: 24vh;
   /* The vacant space between two sections on Home and About, where the ice cut plays — the older one
      scrolling off above it, its foot frosted away, the next coming up below it (src/lib/ice-cut.js,
      components/ui/IceCut.jsx) → h-cut-gap, mt-cut-gap */
-  --spacing-cut-gap: 50svh;
+  --spacing-cut-gap: 50vh;
   /* The Home hero and Why Zerror, one pinned scroll: the screen plus the story's, moving evenly all the
-     way — no hold (the user, 2026-12-14: "don't make it too much scroll"; 300svh of story, 200svh on
+     way — no hold (the user, 2026-12-14: "don't make it too much scroll"; 300vh of story, 200vh on
      phones) → h-hero-story; how wide a half's key points' column is beside
      it (HeroIdeas, brick-world.js APART) → w-idea-column; the sphere's size on screen at the end of it, its halves'
      buttons → size-sphere; its centre, the screen's middle (brick-world.js LOCKED) → top-sphere-top;
      and where a half's card sits beside it → left-sphere-side, right-sphere-side. Then Why Zerror's
      statement, its own short section under it (HomeStatement) → h-home-statement */
-  --spacing-hero-story: 300svh;
+  --spacing-hero-story: 300vh;
   --spacing-idea-column: 9rem;
-  --spacing-sphere: min(52svh, 64vw);
+  --spacing-sphere: min(52vh, 64vw);
   --spacing-sphere-top: 50%;
-  --spacing-sphere-side: calc(50% + min(26svh, 32vw) + 1rem);
-  --spacing-home-statement: 50svh;
+  --spacing-sphere-side: calc(50% + min(26vh, 32vw) + 1rem);
+  --spacing-home-statement: 50vh;
   /* A section's centred title block, half a screen tall (See one in action) → min-h-half-screen */
-  --spacing-half-screen: 50svh;
+  --spacing-half-screen: 50vh;
   /* Home's What we do, laid out as the IGLOO clone's links room: the shape's larger side on screen
      (HomeWhatWeDo LANDING: 0.48 of the stage's middle five-sixths and no more than 0.6 of its
      height — on phones its own, below); the arrows beside it, as far out
@@ -149,14 +151,14 @@
      the current one — at least min-w-ticker-frame, h-ticker-frame-height, the room it leaves either
      side of the name → px-ticker-pad, and the gap to the names beside it → gap-x-ticker-gap (the user, 2026-12-11). The room held on screen while the scroll goes
      through the services — a screen of it for each of src/data/homeServices.js's four → h-what-we-do */
-  --spacing-what-we-do: 400svh;
+  --spacing-what-we-do: 400vh;
   /* …and the room it keeps from the statement above it, so the room's ring and forcefield come up
      clear of its words (the user, 2026-12-15: "add spacing between them") → mt-what-we-do-gap */
-  --spacing-what-we-do-gap: 25svh;
+  --spacing-what-we-do-gap: 25vh;
   /* (on phones the shape is HomeWhatWeDo LANDING.phone's 0.443 of the screen's height, no wider than
      the screen, so the room fills it top to foot — its arrows then in the gutters, its names smaller,
      over the floor — the user, 2026-12-16) */
-  --spacing-service-shape: min(100vw, 44.3svh);
+  --spacing-service-shape: min(100vw, 44.3vh);
   --spacing-service-arrow-at: calc(var(--spacing-service-shape) * 0.633);
   --spacing-service-arrow: calc(var(--spacing-service-shape) * 0.137);
   --spacing-ticker: 4.75rem;
@@ -166,18 +168,23 @@
   --spacing-ticker-gap: 1rem;
   /* The same 3 problems (eCommerce) on phones: the pictures' band, held under the header as the
      problems scroll up under it → h-problems-band */
-  --spacing-problems-band: 40svh;
+  --spacing-problems-band: 40vh;
   /* Meet Zcom (eCommerce, from md up): the screen held while the cards ride past → h-zcom-track; the
      room before the first card, clear of the heading → pl-zcom-lead; and after the last, where the
      cart comes to rest → pr-zcom-tail */
-  --spacing-zcom-track: 360svh;
+  --spacing-zcom-track: 360vh;
+  /* …and on phones, where they're a row to swipe: a card's width → w-zcom-card, the room either side
+     so each one stops in the middle → px-zcom-inset, and its picture's stage under its words → h-zcom-art */
+  --spacing-zcom-card: 85vw;
+  --spacing-zcom-inset: 7.5vw;
+  --spacing-zcom-art: 15rem;
   --spacing-zcom-lead: 45vw;
   /* About's walk through the planet world, one pinned scroll — about a screen of it for each move
      between stops, about three at the lake while the scroll lights its four values in turn, the last
      stop held at its end, its words going up with it as the camera climbs into the stars → h-walk */
-  --spacing-walk: 890svh;
+  --spacing-walk: 890vh;
   /* How a month runs on phones: the phone's card, held under the header as the steps scroll up under it → h-phone-card */
-  --spacing-phone-card: 45svh;
+  --spacing-phone-card: 45vh;
   /* Selected work (WebsitesWork): a card's width → w-work-card; and the room kept under the cards
      for the front project's name, place and figures, set in it out of the flow → h-work-info —
      enough for a two-line name over the place and figures (phones), or beside them */
@@ -187,9 +194,9 @@
      the header, each a little lower than the one before so the top edges of those behind it show →
      case-peek; a card this tall → h-case; and this much scroll between one card landing and the next
      rising → gap-case-hold */
-  --spacing-case: calc(100svh - var(--spacing-header) * 2);
+  --spacing-case: calc(100vh - var(--spacing-header) * 2);
   --spacing-case-peek: 0.75rem;
-  --spacing-case-hold: 30svh;
+  --spacing-case-hold: 30vh;
   /* The Work page (/work): a card's width on the grid (its covers are 3:4) and the room between
      cards (src/lib/webgl/work-grid.js reads both); and in the list, the cover beside the pointer → w-work-peek */
   --spacing-work-tile: 11.05rem;
@@ -205,9 +212,9 @@
      the cards fly apart into a grid this wide → w-deck-grid. On phones the
      deck is a story: one card filling the screen under the header and the progress bars' strip →
      h-deck-bars, top-deck-top — and over the sound toggle → bottom-deck-foot — in rem there */
-  --spacing-deck-card: min(max(70vw, min(80vw, 912px)), 124svh);
-  --spacing-deck-grid: min(64vw, 110svh);
-  --spacing-deck-tail: 10svh;
+  --spacing-deck-card: min(max(70vw, min(80vw, 912px)), 124vh);
+  --spacing-deck-grid: min(64vw, 110vh);
+  --spacing-deck-tail: 10vh;
   --spacing-deck-pad: 1.25rem;
   --spacing-deck-gap: 1rem;
   --spacing-deck-row: 0.75rem;
@@ -230,11 +237,7 @@
   --container-demo-phone: 24rem; /* the sample dashboard's phone screen below md → max-w-demo-phone */
   --container-demo-wide: 72rem; /* a dashboard in its window: Zcom's (eCommerce, One place) and, from md up, the sample dashboard's (See one in action); the Join form's pop-up (About) matches them → max-w-demo-wide */
   --blur-poster: 0.125rem; /* …the picture there, just out of focus under its play button → backdrop-blur-poster */
-  /* Why brands choose Zcom: the comparison table never narrower than this — on phones it scrolls sideways → min-w-compare */
-  --container-compare: 40rem;
-  /* How it usually runs (Websites): the week planner never narrower than this — on phones it scrolls sideways → min-w-timeline */
-  --container-timeline: 56rem;
-  /* …and the window a step's plus opens (websites/run-windows/RunWindow): the screen less the page
+  /* How it usually runs (Websites): the window a step's plus opens (websites/run-windows/RunWindow): the screen less the page
      gutter all round → w-run-window, h-run-window-height */
   --container-run-window: calc(100vw - var(--spacing-gutter) * 2);
   --spacing-run-window-height: calc(100svh - var(--spacing-gutter) * 2);
@@ -271,15 +274,15 @@
     --spacing-stack: 3.5rem;
     --spacing-grid: 1.25rem;
     --spacing-logo: 3.5rem;
-    --spacing-step: 33svh;
-    --spacing-hero-story: 400svh;
-    --spacing-service-shape: min(40vw, 60svh);
+    --spacing-step: 33vh;
+    --spacing-hero-story: 400vh;
+    --spacing-service-shape: min(40vw, 60vh);
     --spacing-ticker: 4.0625rem;
     --spacing-ticker-frame: 11.25rem;
     --spacing-ticker-frame-height: 3.6rem;
     --spacing-ticker-pad: 2.25rem;
     --spacing-ticker-gap: 2.5rem;
-    --spacing-walk: 1100svh;
+    --spacing-walk: 1100vh;
     --spacing-work-card: 21rem;
     --spacing-work-info: 5rem;
     --spacing-work-tile: 12.35rem;
@@ -306,7 +309,7 @@
   }
 
   body {
-    min-height: 100svh;
+    min-height: 100vh;
     /* No sideways scroll — and unlike `hidden`, clip doesn't break position: sticky */
     overflow-x: clip;
     background-color: var(--color-paper);

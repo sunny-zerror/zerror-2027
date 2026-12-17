@@ -295,8 +295,10 @@ const HERO_CRYSTAL_GLOW = 0.65;
  */
 const WARMUP = 2;
 
-/** Pixel ratio: capped, and lowered (to `min`) while frames run slower than `fps` */
-const RESOLUTION = { max: 1.75, maxSmall: 1.5, min: 1, fps: 42, step: 0.25 };
+/** Pixel ratio: capped, and lowered (to `min`) while frames run slower than `fps` — phones from `maxSmall`
+ * (1.25 since 2026-12-17: from 1.5 they mostly stepped down mid-scroll, each step a visible jump)
+ */
+const RESOLUTION = { max: 1.75, maxSmall: 1.25, min: 1, fps: 42, step: 0.25 };
 
 /** Reduced motion: the story as three stills — the gate, the two halves, the sphere */
 const STILLS = [

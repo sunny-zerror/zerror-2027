@@ -189,7 +189,7 @@ export default function Footer() {
       data-shape="none"
       className="bg-void text-paper on-one-screen:hidden on-footerless:hidden"
     >
-      <div className="hidden h-svh grid-cols-9 grid-rows-3 padding py-3 md:grid">
+      <div className="hidden h-screen grid-cols-9 grid-rows-3 padding py-3 md:grid">
         {CELLS.map((cell, index) => (
           <Cell key={index} cell={cell} n={index} hover />
         ))}

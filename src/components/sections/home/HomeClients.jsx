@@ -141,7 +141,7 @@ export default function HomeClients() {
     >
       {/* The canvas, one screen tall, held on screen while the section scrolls past */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-        <div ref={hostRef} className="sticky top-0 h-svh w-full" />
+        <div ref={hostRef} className="sticky top-0 h-screen w-full" />
       </div>
 
       <div className="container">

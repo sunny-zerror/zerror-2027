@@ -171,8 +171,10 @@ const FOG = [45, 210];
 /** The dust, as dark as the lake scripts' (the hero's land is lit for its own moon, about three times lighter) */
 const DUST = [0.018, 0.019, 0.024];
 
-/** Pixel ratio: capped, and lowered (to `min`) while frames run slower than `fps` */
-const RESOLUTION = { max: 1.75, maxSmall: 1.5, min: 1, fps: 42, step: 0.25 };
+/** Pixel ratio: capped, and lowered (to `min`) while frames run slower than `fps` — phones from `maxSmall`
+ * (1.25 since 2026-12-17: from 1.5 they mostly stepped down mid-scroll, each step a visible jump)
+ */
+const RESOLUTION = { max: 1.75, maxSmall: 1.25, min: 1, fps: 42, step: 0.25 };
 
 const smooth = (a, b, x) => MathUtils.smoothstep(x, a, b);
 /** Eased in and out: a climb or a descent starting and settling gently */

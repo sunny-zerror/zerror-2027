@@ -328,7 +328,7 @@ export default function AboutWalk() {
       className="relative h-walk text-paper"
     >
       {/* The words, held on the screen while the walk plays, over the page's world (AboutStage) */}
-      <div className="sticky top-0 h-svh overflow-hidden">
+      <div className="sticky top-0 h-screen overflow-hidden">
         {/* The designer's frames where WebGL can't run, the words */}
         <div className="pointer-events-none absolute inset-0">
           {failed &&
@@ -397,7 +397,7 @@ export default function AboutWalk() {
                                 <h3 data-value-title className="text-h2 leading-none md:text-h1">
                                   <ScrambleText lines={[title]} />
                                 </h3>
-                                <p data-value-line className="max-w-sm text-body-lg text-paper/75 md:max-w-xl">
+                                <p data-value-line className="max-w-sm text-body-lg text-mist md:max-w-xl">
                                   <ScrambleText lines={[line]} />
                                 </p>
                               </li>
@@ -410,7 +410,7 @@ export default function AboutWalk() {
                           <p
                             data-line
                             className={cn(
-                              "max-w-sm text-body-lg text-paper/75",
+                              "max-w-sm text-body-lg text-mist",
                               place === "middle-right" ? "md:max-w-md" : "md:max-w-xl",
                             )}
                           >

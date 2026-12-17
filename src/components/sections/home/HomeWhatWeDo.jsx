@@ -342,7 +342,8 @@ export default function HomeWhatWeDo() {
       className="relative mt-what-we-do-gap h-what-we-do touch-pan-y text-paper"
     >
       {/* The page's backdrop — its one sky: fixed behind everything, taking no room (black till WebGL draws) */}
-      <div className="pointer-events-none fixed inset-0 -z-10 bg-void">
+      {/* 100vh, not inset-0: a phone's address bar coming and going never resizes the canvas (that redrew it — a flicker) */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-screen bg-void">
         <ParticleVolume
           shape={homeServices[0].shape}
           morph={service.shape}
@@ -360,7 +361,7 @@ export default function HomeWhatWeDo() {
       </p>
 
       {/* The room, held on screen through the services: its words and the object's landing */}
-      <div className="pointer-events-none sticky top-0 h-svh">
+      <div className="pointer-events-none sticky top-0 h-screen">
         <div ref={landRef} aria-hidden="true" className="absolute inset-y-0 left-1/2 w-5/6 -translate-x-1/2" />
 
         <Eyebrow as="h2" id="what-we-do-title" className="absolute top-page left-gutter md:top-12">

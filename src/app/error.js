@@ -9,7 +9,7 @@ export default function Error({ error, reset }) {
   }, [error]);
 
   return (
-    <section className="section flex min-h-svh items-center pt-page">
+    <section className="section flex min-h-screen items-center pt-page">
       <div className="container">
         <p className="text-eyebrow text-muted">Error</p>
         <h1 className="mt-6" data-heading-effect>

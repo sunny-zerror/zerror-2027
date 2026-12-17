@@ -120,10 +120,18 @@ const DETAIL = { particles: 300000, minWidth: 768, volume: 128 };
  * its own. `particles` on a canvas DETAIL.minWidth wide or more, `phone` under it.
  */
 const TIERS = [
-  { particles: DETAIL.particles, phone: IGLOO.particles, volume: DETAIL.volume, pixelRatio: 2, smaa: SMAAPreset.HIGH },
-  { particles: 150000, phone: 100000, volume: 96, pixelRatio: 1.5, smaa: SMAAPreset.MEDIUM },
-  { particles: 80000, phone: 60000, volume: 64, pixelRatio: 1, smaa: SMAAPreset.LOW },
+  { particles: DETAIL.particles, phone: 90000, volume: DETAIL.volume, pixelRatio: 2, smaa: SMAAPreset.HIGH },
+  { particles: 150000, phone: 70000, volume: 96, pixelRatio: 1.5, smaa: SMAAPreset.MEDIUM },
+  { particles: 80000, phone: 50000, volume: 64, pixelRatio: 1, smaa: SMAAPreset.LOW },
 ];
+
+/**
+ * Phones (a canvas under DETAIL.minWidth) — the user, 2026-12-17: Home's What we do and the
+ * expertise heroes lagged there. Their particle counts above are well under the footer's 150k (each
+ * bead larger, uSize, so the shape is as bright), and no more than `pixelRatio` pixels to a CSS px
+ * whatever the tier: a 3× screen drew 4× the pixels, bloom and SMAA on each
+ */
+const PHONE = { pixelRatio: 1.5 };
 
 /**
  * The first shape's volume while its full one bakes off the page's thread (refineVolume): `draft`³,
@@ -1678,7 +1686,9 @@ class ParticleVolume {
     const lift = Math.max(0, this.host.getBoundingClientRect().top - this.section.getBoundingClientRect().top);
     const canvasHeight = height + lift;
     // As many pixels as the tier allows — fewer where the frames came too slowly (ADAPT)
-    const sharpest = Math.min(window.devicePixelRatio || 1, this.detail.pixelRatio);
+    const tierPixels =
+      width < DETAIL.minWidth ? Math.min(this.detail.pixelRatio, PHONE.pixelRatio) : this.detail.pixelRatio;
+    const sharpest = Math.min(window.devicePixelRatio || 1, tierPixels);
     const pixelRatio = Math.max(Math.min(ADAPT.floor, sharpest), sharpest * ADAPT.steps[pace.step]);
     this.renderer.setPixelRatio(pixelRatio);
     // Sizes the canvas (CSS too: a canvas doesn't stretch between left / right like a box would)
@@ -2232,6 +2242,7 @@ class ParticleVolume {
     // of the simulation relights it for its new turn. Landing, it moves with the page's scroll too
     let drawn = "";
     const redrawMoved = () => {
+      if (this.view.off) return;
       this.preparePlatform();
       // Another shape: settled straight onto it
       if (this.updateShape()) {
@@ -2266,6 +2277,11 @@ class ParticleVolume {
     // frames — the page's background shows), else that first frame does it all on the spot, a stall
     // of half a second (the loading screen frozen, or the page, opened from the menu)
     if (!this.simulationReady) return;
+    // Switched off by the page (ParticleStage, phones past the hero): nothing simulated or drawn at all
+    if (this.view.off) {
+      if (this.view.sound) siteSound.setLevel("particles", 0);
+      return;
+    }
     // Off screen, or covered (the page sets view.hidden, or says so through cover.js), nothing is
     // simulated or drawn — which cover.js passes on (Home's sky going on alone isn't drawing to stall)
     const covered = backdropCovered();

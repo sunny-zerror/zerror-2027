@@ -1,6 +1,6 @@
 /**
  * Text set up for the IGLOO clone's reveal (src/lib/text-scramble.js, `createScramble` on this
- * element): its lines, each a block, each character hidden till the reveal reaches it — the
+ * element): its lines, each a block from md up (on phones they run on and wrap), each character hidden till the reveal reaches it — the
  * character, and over it the atlas glyph it flicks through meanwhile; `accent`, the last time it
  * appears, in the accent italics (or `accentClassName`). A line is a string, or a list of parts:
  * strings, and anything else (a picture) shown as it is — hidden, or faded, till the reveal reaches
@@ -29,7 +29,9 @@ export default function ScrambleText({ lines, accent, accentClassName = "accent-
   return (
     <span data-scramble={last} className={className}>
       {rows.map((parts, row) => (
-        <span key={row} className="block">
+        // A line of its own from md up; on phones the lines run on and wrap to the screen's width
+        <span key={row} className="md:block">
+          {row > 0 && <span className="md:hidden"> </span>}
           <span className="sr-only">{words[row]}</span>
           <span aria-hidden="true">
             {parts.map((part, index) => {

@@ -347,7 +347,7 @@ export default function HeroStage() {
       data-sky-climb
       className="group/hero relative h-hero-story text-paper data-dragging:cursor-grabbing"
     >
-      <div ref={stageRef} className="sticky top-0 h-svh overflow-hidden">
+      <div ref={stageRef} className="sticky top-0 h-screen overflow-hidden">
         {/* The world, or the hero's render where WebGL can't run. No background of its own: the
             world is see-through wherever its land and gate aren't, and the page's one sky (What we
             do's engine, fixed behind Home: src/lib/page-sky.js) shows there — over the planet, and

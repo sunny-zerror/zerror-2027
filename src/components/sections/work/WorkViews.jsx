@@ -50,7 +50,7 @@ export default function WorkViews() {
     <section
       aria-labelledby="work-title"
       data-one-screen={grid || undefined}
-      className={cn("relative bg-black text-paper", grid ? "h-svh overflow-hidden" : "pt-page pb-section")}
+      className={cn("relative bg-black text-paper", grid ? "h-screen overflow-hidden" : "pt-page pb-section")}
     >
       {/* On phones the eyebrow and the switch sit over the grid's top row: a shade keeps them readable */}
       {grid && (

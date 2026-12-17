@@ -14,9 +14,9 @@ import { siteConfig } from "@/config/site";
  */
 export default function ContactBrief() {
   return (
-    <section data-no-footer className="relative isolate min-h-svh overflow-clip bg-void text-paper">
+    <section data-no-footer className="relative isolate min-h-screen overflow-clip bg-void text-paper">
       <div aria-hidden="true" className="absolute inset-0 -z-10">
-        <div className="sticky top-0 h-svh">
+        <div className="sticky top-0 h-screen">
           <NightWorld preload />
           {/* The middle darkened a touch, so the panel's lines read over the land — not as far out as the crystals */}
           <div className="absolute inset-0 bg-radial-[closest-side] from-void/60 via-void/30 to-transparent" />
@@ -25,7 +25,7 @@ export default function ContactBrief() {
 
       <h1 className="sr-only">Contact {siteConfig.name}</h1>
 
-      <div className="container flex min-h-svh flex-col items-center justify-center py-header">
+      <div className="container flex min-h-screen flex-col items-center justify-center py-header">
         <div className="my-stack flex w-full max-w-contact flex-col" data-reveal="fade">
           <ContactPaths />
         </div>

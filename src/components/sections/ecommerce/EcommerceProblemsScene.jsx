@@ -205,7 +205,7 @@ export default function EcommerceProblemsScene({ children }) {
       <div
         ref={bandRef}
         aria-hidden="true"
-        className="sticky top-header z-10 -mx-gutter mt-stack h-problems-band self-start bg-night px-gutter py-grid after:absolute after:inset-x-0 after:top-full after:h-stack after:bg-linear-to-b after:from-night after:to-transparent max-md:order-2 md:top-0 md:col-start-1 md:row-start-1 md:mx-0 md:mt-0 md:h-svh md:bg-transparent md:px-0 md:pt-header md:pb-grid md:after:hidden"
+        className="sticky top-header z-10 -mx-gutter mt-stack h-problems-band self-start bg-night px-gutter py-grid after:absolute after:inset-x-0 after:top-full after:h-stack after:bg-linear-to-b after:from-night after:to-transparent max-md:order-2 md:top-0 md:col-start-1 md:row-start-1 md:mx-0 md:mt-0 md:h-screen md:bg-transparent md:px-0 md:pt-header md:pb-grid md:after:hidden"
       >
         {/* The pictures' canvas, as large as fits — each picture over the others, the shown one in view */}
         <div className="[container-type:size] center size-full">
@@ -233,7 +233,7 @@ export default function EcommerceProblemsScene({ children }) {
        * till all three stand there together.
        */}
       <div className="max-md:contents md:col-start-2 md:row-start-1">
-        <div className="max-md:contents md:sticky md:top-0 md:flex md:h-svh md:flex-col md:justify-center md:pt-header">
+        <div className="max-md:contents md:sticky md:top-0 md:flex md:h-screen md:flex-col md:justify-center md:pt-header">
           <div className="pt-stack max-md:order-1 md:pt-0">{children}</div>
           <ol ref={listRef} className="pb-step max-md:order-3 md:mt-stack md:pb-0">
             {storeProblems.map((problem, index) => {
@@ -262,7 +262,7 @@ export default function EcommerceProblemsScene({ children }) {
                     </span>
                     <h3
                       className={cn(
-                        "h4 mt-3 transition-colors duration-500",
+                        "text-subtitle mt-3 transition-colors duration-500",
                         open ? "text-paper" : held ? "text-paper/25 md:text-paper" : "text-paper/25",
                       )}
                     >
@@ -270,7 +270,7 @@ export default function EcommerceProblemsScene({ children }) {
                     </h3>
                     <p
                       className={cn(
-                        "mt-2 max-w-md text-body-lg transition-colors duration-500",
+                        "mt-2 max-w-md text-body transition-colors duration-500",
                         open ? "text-mist" : held ? "text-paper/25 md:text-mist" : "text-paper/25",
                       )}
                     >

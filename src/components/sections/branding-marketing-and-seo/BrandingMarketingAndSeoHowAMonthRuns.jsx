@@ -42,7 +42,7 @@ export default function BrandingMarketingAndSeoHowAMonthRuns() {
         {/* The phone: held under the header on phones, the steps scrolling up under it; in the middle of the screen from md up */}
         <div
           ref={bandRef}
-          className="sticky top-header z-10 self-start bg-paper py-grid md:top-0 md:col-span-3 md:flex md:h-svh md:items-center md:bg-transparent md:pt-header md:pb-grid"
+          className="sticky top-header z-10 self-start bg-paper py-grid md:top-0 md:col-span-3 md:flex md:h-screen md:items-center md:bg-transparent md:pt-header md:pb-grid"
         >
           <MonthPhone
             tab={monthSteps[active].tab}
@@ -67,12 +67,12 @@ export default function BrandingMarketingAndSeoHowAMonthRuns() {
                   >
                     {String(index + 1).padStart(2, "0")}
                   </span>
-                  <h3 className={cn("h4 mt-3 transition-colors duration-500", open ? "text-ink" : "text-ink/25")}>
+                  <h3 className={cn("text-subtitle mt-3 transition-colors duration-500", open ? "text-ink" : "text-ink/25")}>
                     <ScrambleReveal lines={[step.title]} />
                   </h3>
                   <p
                     className={cn(
-                      "mt-2 max-w-md text-caption transition-colors duration-500",
+                      "mt-2 max-w-md text-body transition-colors duration-500",
                       open ? "text-muted" : "text-ink/25",
                     )}
                   >

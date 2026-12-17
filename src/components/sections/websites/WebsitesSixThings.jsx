@@ -29,7 +29,7 @@ export default function WebsitesSixThings() {
 
       <div className="container grid md:grid-cols-2">
         {/* The dial: held under the header on phones, in the middle of the screen from md up */}
-        <div className="sticky top-header z-10 flex justify-center self-start bg-paper py-grid md:top-0 md:h-svh md:items-center md:bg-transparent md:py-0">
+        <div className="sticky top-header z-10 flex justify-center self-start bg-paper py-grid md:top-0 md:h-screen md:items-center md:bg-transparent md:py-0">
           <PixelDial
             icon={sixThings[active].icon}
             step={active}
@@ -47,7 +47,7 @@ export default function WebsitesSixThings() {
               <li key={thing.title} className="grid h-step content-center gap-2 md:gap-3">
                 <h3
                   className={cn(
-                    "h4 leading-tight uppercase transition-colors duration-500",
+                    "text-subtitle transition-colors duration-500",
                     open ? "text-ink" : "text-ink/30",
                   )}
                 >
@@ -55,7 +55,7 @@ export default function WebsitesSixThings() {
                 </h3>
                 <p
                   className={cn(
-                    "max-w-2xs text-caption text-muted transition-opacity duration-500",
+                    "max-w-2xs text-body text-muted transition-opacity duration-500",
                     !open && "md:opacity-0",
                   )}
                 >

@@ -30,7 +30,7 @@ export default function BrandingMarketingAndSeoDisciplines() {
 
       <div className="container grid md:grid-cols-2">
         {/* The dial: held under the header on phones, in the middle of the screen from md up */}
-        <div className="sticky top-header z-10 flex justify-center self-start pt-grid pb-stack md:top-0 md:h-svh md:items-center md:py-0">
+        <div className="sticky top-header z-10 flex justify-center self-start pt-grid pb-stack md:top-0 md:h-screen md:items-center md:py-0">
           {/* Phones: night behind the dial, fading out below it, so the list slides away under it rather than through it */}
           <span
             aria-hidden="true"
@@ -51,10 +51,10 @@ export default function BrandingMarketingAndSeoDisciplines() {
           {disciplines.map((discipline, index) => {
             const open = index === active;
             return (
-              <li key={discipline.title} className="grid h-step content-center gap-2 md:gap-3">
+              <li key={discipline.title} className="grid h-step-tight content-center md:h-step gap-2 md:gap-3">
                 <h3
                   className={cn(
-                    "h4 leading-tight uppercase transition-colors duration-500",
+                    "text-subtitle transition-colors duration-500",
                     open ? "text-paper" : "text-paper/40",
                   )}
                 >
@@ -62,7 +62,7 @@ export default function BrandingMarketingAndSeoDisciplines() {
                 </h3>
                 <p
                   className={cn(
-                    "max-w-2xs text-caption text-paper/70 transition-opacity duration-500",
+                    "text-body md:max-w-md text-mist transition-opacity duration-500",
                     !open && "md:opacity-0",
                   )}
                 >

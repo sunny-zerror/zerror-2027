@@ -36,10 +36,10 @@ export default function ProjectMoreWorkCard({ project }) {
       </div>
       <div className="flex items-start justify-between gap-4 px-2 pt-5 pb-2">
         <div>
-          <h3 className="h6">
+          <h3 className="text-subtitle">
             <DecodeSwap text={project.title} replay={replay} speed={30} />
           </h3>
-          <p className="mt-1.5 text-caption text-mist transition-colors duration-300 group-hover:text-paper group-focus-visible:text-paper">
+          <p className="mt-1.5 text-body text-mist transition-colors duration-300 group-hover:text-paper group-focus-visible:text-paper">
             <DecodeSwap text={project.industry} replay={replay} speed={30} />
           </p>
         </div>

@@ -76,7 +76,7 @@ function FeaturePart({ side = "left", eyebrow, title, intro, features, ...props 
                 onClick={show}
                 aria-current={current || undefined}
                 aria-describedby={`${id}-${index}`}
-                className="relative grid w-full grid-cols-[auto_1fr] gap-x-6 px-gutter py-5 text-left text-caption lg:grid-cols-2 lg:gap-x-0 lg:px-0 lg:py-0"
+                className="relative grid w-full grid-cols-[auto_1fr] gap-x-6 px-gutter py-5 text-left text-body lg:grid-cols-2 lg:gap-x-0 lg:px-0 lg:py-0"
               >
                 <span
                   className={cn(
@@ -112,7 +112,7 @@ function FeaturePart({ side = "left", eyebrow, title, intro, features, ...props 
               id={`${id}-${index}`}
               aria-hidden="true"
               className={cn(
-                "col-start-1 row-start-1 max-w-2xs text-caption transition-opacity duration-500",
+                "col-start-1 row-start-1 max-w-2xs text-body text-mist transition-opacity duration-500",
                 index === active ? "opacity-100" : "opacity-0",
               )}
             >
@@ -139,7 +139,7 @@ function FeaturePart({ side = "left", eyebrow, title, intro, features, ...props 
 
   // Bands that grow from nothing, 1 : 2, but never below what they hold; a full rule closes the part
   return (
-    <div className="flex flex-col py-section lg:min-h-svh lg:border-b lg:border-paper/10 lg:py-0" {...props}>
+    <div className="flex flex-col py-section lg:min-h-screen lg:border-b lg:border-paper/10 lg:py-0" {...props}>
       {/* The eyebrow, heading and intro, all in the content half */}
       <div className="grid lg:grow lg:basis-0 lg:grid-cols-2 lg:pt-header">
         <div className={cn("flex flex-col gap-grid px-gutter pb-stack", content)}>
@@ -149,10 +149,10 @@ function FeaturePart({ side = "left", eyebrow, title, intro, features, ...props 
               {eyebrow}
             </p>
           )}
-          <h2 className="h4 secondary-font">
+          <h2 className="text-title">
             <ScrambleReveal lines={title} />
           </h2>
-          {intro && <p className="max-w-sm text-body text-mist">{intro}</p>}
+          {intro && <p className="text-body text-mist md:max-w-sm">{intro}</p>}
         </div>
       </div>
 

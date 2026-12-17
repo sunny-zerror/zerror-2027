@@ -52,45 +52,47 @@ export default function EcommerceWhyZcom() {
   return (
     <section data-shape="none" className="relative py-section text-paper">
       <div className="container flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-grid">
-        <h2 className="h5 secondary-font">
+        <h2 className="text-title">
           <ScrambleReveal lines={["Why brands", "choose Zcom."]} accent="choose Zcom." accentClassName="not-italic" />
         </h2>
-        <p className="max-w-3xs text-caption text-mist md:text-right">
-          Others sell you a platform. <br />
+        <p className="text-body text-mist md:max-w-xs md:text-right">
+          Others sell you a platform. <br className="max-md:hidden" />
           Zcom comes with the team.
         </p>
       </div>
 
       <div className="container mt-stack">
-        <div className="no-scrollbar overflow-x-auto rounded-xl border border-paper/15">
+        {/* The whole table on the screen at any width, no sideways scroll (the user, 2026-12-17): on
+            phones the platforms' names run up their narrow columns */}
+        <div className="overflow-hidden rounded-xl border border-paper/15">
           {/* isolate: Zcom's blue sits under the cells' content, never behind the page */}
-          <table ref={tableRef} className="isolate w-full min-w-compare table-fixed border-collapse text-caption">
+          <table ref={tableRef} className="isolate w-full table-fixed border-collapse text-caption">
             <caption className="sr-only">Zcom compared with Shopify, WooCommerce and Squarespace</caption>
             <colgroup>
-              <col className="w-2/5" />
+              <col className="w-[44%] md:w-2/5" />
               {platforms.map((platform) => (
                 <col key={platform} />
               ))}
             </colgroup>
             <thead>
               <tr className="border-b border-paper/15">
-                <th
-                  scope="col"
-                  className="px-4 py-5 text-left font-normal max-md:sticky max-md:left-0 max-md:bg-night md:px-6"
-                >
+                <th scope="col" className="px-3 py-5 text-left align-bottom font-normal md:px-6 md:align-middle">
                   Features
                 </th>
                 {platforms.map((platform, index) => (
                   <th
                     key={platform}
                     scope="col"
-                    className={cn("relative px-2 py-5 text-center font-normal", index === 0 && "h6 primary-font")}
+                    className={cn(
+                      "relative px-1 py-4 text-center font-normal md:px-2 md:py-5",
+                      index === 0 && "h6 primary-font",
+                    )}
                   >
                     {/* Zcom's column, picked out: solid blue at the top, a wash of it down the rows */}
                     {index === 0 && (
                       <span aria-hidden="true" data-zcom-band className="absolute inset-0 -z-10 origin-top bg-brand" />
                     )}
-                    {platform}
+                    <span className="inline-block max-md:rotate-180 max-md:[writing-mode:vertical-rl]">{platform}</span>
                   </th>
                 ))}
               </tr>
@@ -98,14 +100,11 @@ export default function EcommerceWhyZcom() {
             <tbody>
               {platformComparison.map(({ feature, has }) => (
                 <tr key={feature} className="border-b border-paper/10 last:border-b-0">
-                  <th
-                    scope="row"
-                    className="px-4 py-3.5 text-left font-normal max-md:sticky max-md:left-0 max-md:bg-night md:px-6"
-                  >
+                  <th scope="row" className="px-3 py-3.5 text-left font-normal md:px-6">
                     {feature}
                   </th>
                   {has.map((yes, index) => (
-                    <td key={platforms[index]} className="relative px-2 py-3.5 text-center">
+                    <td key={platforms[index]} className="relative px-1 py-3.5 text-center md:px-2">
                       {index === 0 && (
                         <span
                           aria-hidden="true"

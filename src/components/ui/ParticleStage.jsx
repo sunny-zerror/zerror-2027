@@ -35,9 +35,19 @@ const PLACES = {
  * forcefield and ring of light (`room`), seen face level (`tilt` 0) through the clone's lens (`fov`
  * 30°), the floor under the shape's middle as the clone has it — and, as the hero cuts away to its
  * reel, the camera pulling away with the cut as the clone's does out of its links room (`pull`,
- * view.pull: the user, 2026-12-14)
+ * view.pull: the user, 2026-12-14). On phones (`phone`) the shape spans `phoneWidth` of the screen's
+ * width, the room scaled with it — 20% more than the default 0.55 (the user, 2026-12-17: "more
+ * bigger") — and stands `at` a little lower, so its ring of light clears the hero's intro line
  */
-const ROOM_LANDING = { fov: 30, tilt: 0, podium: 1, platform: "floor", room: true, pull: true };
+const ROOM_LANDING = {
+  fov: 30,
+  tilt: 0,
+  podium: 1,
+  platform: "floor",
+  room: true,
+  pull: true,
+  phone: { phoneWidth: 0.66, at: 0.53 },
+};
 
 /**
  * The stage a section stands on, for one that directs the shape itself while it's on screen:
@@ -68,6 +78,14 @@ const EXIT = 0.65;
 
 /** A side place's way off the screen: further out on its own side */
 const offScreen = (place) => ({ ...place, left: place.left + (place.left + place.width / 2 < 0.5 ? -EXIT : EXIT) });
+
+/**
+ * Phones: once the hero has scrolled off the screen (its foot at the screen's top), the stage is
+ * switched off — nothing simulated or drawn, the canvas hidden over the night's CSS haze — till the
+ * hero comes back (the user, 2026-12-17: on phones the particles aren't wanted behind the sections
+ * after the hero, and drawing them there lagged)
+ */
+const PHONE_OFF = { start: "bottom top", end: "max" };
 
 /** Seconds the gear takes to catch up with the scroll — what makes its glide soft */
 const CATCH_UP = 1.2;
@@ -118,6 +136,7 @@ const apart = (above, below) => below.getBoundingClientRect().top - above.getBou
  */
 export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, children }) {
   const stageRef = useRef(null);
+  const canvasRef = useRef(null);
   // The hero going on to its reel (ExpertiseHero) as Home's What we do to Clients (the user,
   // 2026-12-16): the room fading and blurring into the night above the hero's foot (`edges`, `footAt`
   // — 2 when it's not on the screen: no fade) as the camera pulls away, evenly, no further than
@@ -261,6 +280,14 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
           // once halfway), and its platform does the rest. Landed, it leaves with the platform: the
           // footer sends it away only once it's halfway up, by when the two have gone
           if (conditions.phone) {
+            const off = ScrollTrigger.create({
+              trigger: landSection ?? sections[0],
+              ...PHONE_OFF,
+              onToggle: ({ isActive }) => {
+                view.off = isActive;
+                canvasRef.current?.classList.toggle("invisible", isActive);
+              },
+            });
             const base = { presence: 1 };
             sections
               .filter((section, index) => kind(section) === "none" && !afterSplit(index))
@@ -296,6 +323,9 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
             gsap.ticker.add(landing);
             return () => {
               gsap.ticker.remove(landing);
+              off.kill();
+              view.off = false;
+              canvasRef.current?.classList.remove("invisible");
               reset();
             };
           }
@@ -384,8 +414,11 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
   return (
     <div ref={stageRef} data-stage className="relative overflow-clip">
       {/* Fixed behind the whole page, taking no room: every section runs over it */}
-      <div className="pointer-events-none fixed inset-0 -z-10 bg-night-haze">
-        <ParticleVolume shape={shape} view={view} surfaceRef={stageRef} className="absolute inset-0" />
+      {/* 100vh, not inset-0: a phone's address bar coming and going never resizes the canvas (that redrew it — a flicker) */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-screen bg-night-haze">
+        <div ref={canvasRef} className="absolute inset-0">
+          <ParticleVolume shape={shape} view={view} surfaceRef={stageRef} className="absolute inset-0" />
+        </div>
       </div>
       <StageContext value={stage}>{children}</StageContext>
     </div>

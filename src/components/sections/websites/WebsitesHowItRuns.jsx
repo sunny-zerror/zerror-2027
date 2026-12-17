@@ -5,8 +5,9 @@ import RunEvent from "./RunEvent";
 /**
  * How it usually runs: a week planner — the phases across the top in the brand blue, the days down
  * the side, and in its cell each thing that happens (RunEvent: its words decode in again on hover);
- * the rest of the cells dashed and empty. The label top left, the line top right. On phones it
- * scrolls sideways, the days held at the left. A step with a plus opens in the app it happens in,
+ * the rest of the cells dashed and empty. The label top left, the line top right. Below lg it turns
+ * into an agenda instead (no sideways scroll): each phase a blue bar with its steps beneath as rows —
+ * the day in a small tab, the step beside it — and the empty days left out. A step with a plus opens in the app it happens in,
  * as a window over the page (run-windows/). See-through on the page's backdrop alone.
  */
 export default function WebsitesHowItRuns() {
@@ -18,13 +19,34 @@ export default function WebsitesHowItRuns() {
         <Eyebrow as="h2" data-reveal="fade">
           How it usually runs
         </Eyebrow>
-        <p className="max-w-3xs text-caption text-mist md:text-right">
+        <p className="text-body text-mist md:max-w-xs md:text-right">
           Most sites go live in four to six weeks. A guide, not a contract.
         </p>
       </div>
 
-      <div className="container mt-stack no-scrollbar overflow-x-auto md:mt-section">
-        <table className="w-full min-w-timeline table-fixed border-separate border-spacing-2">
+      <ol className="container mt-stack flex flex-col gap-6 lg:hidden" data-reveal="stagger">
+        {runPhases.map((phase, index) => (
+          <li key={phase.what} className="flex flex-col gap-2">
+            <h3 className="rounded-sm bg-brand px-3 py-2.5 text-label leading-snug">
+              {phase.when} · {phase.what}
+            </h3>
+            <ul className="flex flex-col gap-2">
+              {runDays
+                .map((day) => at(index, day))
+                .filter(Boolean)
+                .map((event) => (
+                  <li key={event.day} className="flex gap-2">
+                    <span className="center w-14 shrink-0 rounded-sm border border-brand text-label">{event.day}</span>
+                    <RunEvent as="div" event={event} className="flex-1" />
+                  </li>
+                ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+
+      <div className="container mt-section hidden lg:block">
+        <table className="w-full table-fixed border-separate border-spacing-2">
           <caption className="sr-only">From the first call to go-live and after, week by week</caption>
           <colgroup>
             <col className="w-24" />
@@ -48,7 +70,7 @@ export default function WebsitesHowItRuns() {
           <tbody data-reveal="stagger">
             {runDays.map((day) => (
               <tr key={day}>
-                <th scope="row" className="sticky left-0 h-24 rounded-sm bg-brand text-center text-label">
+                <th scope="row" className="h-24 rounded-sm bg-brand text-center text-label">
                   {day}
                 </th>
                 {runPhases.map((phase, index) => {

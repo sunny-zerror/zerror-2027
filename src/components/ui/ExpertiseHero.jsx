@@ -24,6 +24,12 @@ const SOUND = { reach: 0.5 };
  */
 const ZOOM_OUT = { to: 0.7, by: 0.3 };
 
+/**
+ * Phones don't zoom out (the user, 2026-12-17: it went too far out there) — the room stays as it
+ * stands, fading into the night at the hero's foot, as with reduced motion
+ */
+const PHONE = "(max-width: 47.99rem)";
+
 const clamp = (value) => Math.min(1, Math.max(0, value));
 
 /**
@@ -37,8 +43,8 @@ const clamp = (value) => Math.min(1, Math.max(0, value));
  * It goes on to the reel as Home's What we do does to Clients (the user, 2026-12-16, in place of the
  * IGLOO crack of 2026-12-15): scrolling as the page does, the camera zooming out evenly with the
  * scroll (ZOOM_OUT) and the room fading and blurring into the night above the hero's foot
- * (view.footAt), the reel coming up after a little space (Reel `mt-reel-gap`). With reduced motion
- * there's no zoom, only the fade.
+ * (view.footAt), the reel coming up after a little space (Reel `mt-reel-gap`). With reduced motion,
+ * and on phones, there's no zoom, only the fade.
  */
 export default function ExpertiseHero({ name, title: [first, second], intro }) {
   const sectionRef = useRef(null);
@@ -49,13 +55,14 @@ export default function ExpertiseHero({ name, title: [first, second], intro }) {
       const apply = () => {
         const foot = sectionRef.current.getBoundingClientRect().bottom / window.innerHeight;
         const leave = 1 - foot;
-        const zoom = prefersReducedMotion() ? 1 : clamp(leave / ZOOM_OUT.by);
+        const still = prefersReducedMotion() || window.matchMedia(PHONE).matches;
+        const zoom = still ? 1 : clamp(leave / ZOOM_OUT.by);
         // The particles' sound, swelling as the pointer moves over them, easing out as the hero goes
         const near = clamp((foot - (1 - SOUND.reach)) / SOUND.reach);
         stage?.set({
           // Its foot on the screen while it's there — once it's gone, no fade, for the shapes further down
           footAt: foot > 0.01 ? foot + (1 - zoom) * EDGES.foot : 2,
-          pull: prefersReducedMotion() || foot <= 0.01 ? 0 : zoom,
+          pull: still || foot <= 0.01 ? 0 : zoom,
           pullTo: ZOOM_OUT.to,
           soundStrength: near * near * (3 - 2 * near),
         });
@@ -75,14 +82,14 @@ export default function ExpertiseHero({ name, title: [first, second], intro }) {
   );
 
   return (
-    <section ref={sectionRef} data-shape="land" className="relative h-svh text-paper">
+    <section ref={sectionRef} data-shape="land" className="relative h-screen text-paper">
       <div data-land-target className="absolute inset-0 flex flex-col">
         <div className="container flex flex-col gap-4 pt-page md:flex-row md:items-start md:justify-between md:gap-grid md:pt-section">
-          <h1 className="h5 secondary-font">
+          <h1 className="text-title">
             <span className="sr-only">{name}: </span>
             <ScrambleReveal lines={[first, second]} />
           </h1>
-          <p className="max-w-3xs text-caption text-mist md:text-right">
+          <p className="text-body text-mist md:max-w-xs md:text-right">
             <ScrambleReveal lines={[intro]} />
           </p>
         </div>

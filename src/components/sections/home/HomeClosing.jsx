@@ -279,7 +279,7 @@ export default function HomeClosing() {
       <section
         ref={sectionRef}
         aria-labelledby="closing-title"
-        className="relative isolate flex min-h-svh items-center overflow-hidden text-paper"
+        className="relative isolate flex min-h-screen items-center overflow-hidden text-paper"
       >
         <NightWorld rise sky className="-z-10" />
         <div ref={wordsRef} className="container flex flex-col items-center gap-stack py-section text-center">

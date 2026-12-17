@@ -186,7 +186,7 @@ export default function AboutStage({ children }) {
       <div ref={rootRef} data-world={state ?? undefined} className="group/about relative bg-void text-paper">
         {/* The world, held on the screen from the walk's first screen to the call's last */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="sticky top-0 h-svh w-full">
+          <div className="sticky top-0 h-screen w-full">
             <div ref={hostRef} className="absolute inset-0" />
             {/* Its first frame, till it's drawn live (START) */}
             {cover !== "gone" && state !== "none" && (

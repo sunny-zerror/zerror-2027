@@ -227,7 +227,7 @@ export default function ContactCall({ lead }) {
           <h2 className="h6 mt-5">
             <ScrambleReveal lines={["You’re booked."]} />
           </h2>
-          <p className="mx-auto mt-2 max-w-md text-caption text-paper/75">
+          <p className="mx-auto mt-2 max-w-md text-body text-mist">
             {dayLabel(day)} · {when} · {KIND}. The invite with the call link is on its way to your email.
           </p>
           <p className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-caption">

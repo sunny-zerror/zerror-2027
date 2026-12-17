@@ -241,24 +241,22 @@ export default function Testimonials({ first }) {
           </div>
 
           {/* Who said it, under a rule, and the way to the others */}
-          <div className="col-span-2 flex gap-4 border-t border-ink/30 pt-5 md:col-span-1 md:col-start-2 md:row-start-3 md:mt-grid md:gap-6 md:pt-6">
+          <div className="relative col-span-2 flex gap-4 border-t border-ink/30 pt-5 md:col-span-1 md:col-start-2 md:row-start-3 md:mt-grid md:gap-6 md:pt-6">
             <span
               data-swap
               aria-hidden="true"
-              className="center size-16 shrink-0 rounded-full border border-ink/30 text-body md:size-22 md:text-body-lg"
+              className="center size-12 shrink-0 rounded-full border border-ink/30 text-caption md:size-16 md:text-body"
             >
               {initials(current.name)}
             </span>
-            <div data-swap className="flex min-w-0 flex-col justify-between py-1">
-              <p className="text-label">{current.name}</p>
-              <p className="mt-2 text-caption text-ink/75">
-                {current.role}
-                <br />
-                at {current.company}
-              </p>
+            {/* The name, and just under it the role alone (the user, 2026-12-17: no "at company" — the logo says it) */}
+            <div data-swap className="flex min-w-0 flex-col justify-center">
+              <p className="text-body tracking-wide uppercase">{current.name}</p>
+              <p className="mt-0.5 text-caption text-muted">{current.role}</p>
             </div>
-            {/* Buttons don't inherit text-transform: each takes uppercase itself */}
-            <div className="ml-auto flex items-center gap-2 self-start pt-1 text-label">
+            {/* Buttons don't inherit text-transform: each takes uppercase itself. On phones level with
+                the name, off the designation's line, so that has the row's width */}
+            <div className="ml-auto flex items-center gap-2 self-center text-label max-md:absolute max-md:top-5 max-md:right-0">
               <button type="button" onClick={() => go(-1)} className={STEP_BUTTON}>
                 Prev<span className="sr-only"> testimonial</span>
               </button>
@@ -279,7 +277,7 @@ export default function Testimonials({ first }) {
           </div>
 
           {/* The logo, level with who said it */}
-          <div className="flex items-center justify-end md:col-start-1 md:row-start-3 md:h-22 md:justify-start md:self-end">
+          <div className="flex items-center justify-end md:col-start-1 md:row-start-3 md:h-16 md:justify-start md:self-end">
             <div data-swap>
               <ClientLogo testimonial={current} />
             </div>

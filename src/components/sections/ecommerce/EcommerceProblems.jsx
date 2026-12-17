@@ -11,7 +11,7 @@ export default function EcommerceProblems() {
   return (
     <section data-shape="none" className="relative text-paper">
       <EcommerceProblemsScene>
-        <h2 className="h3 secondary-font">
+        <h2 className="text-title">
           <ScrambleReveal lines={["Every store has", "the same 3 problems."]} />
         </h2>
       </EcommerceProblemsScene>

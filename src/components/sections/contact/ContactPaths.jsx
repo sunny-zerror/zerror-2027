@@ -102,7 +102,7 @@ function Paths({ path }) {
       ) : (
         // The question: two cards, in the middle of the screen
         <>
-          <h2 className="h4 text-center">
+          <h2 className="text-title text-center">
             <ScrambleReveal lines={[QUESTION]} />
           </h2>
           <ul className="mt-8 grid gap-3">
@@ -115,8 +115,8 @@ function Paths({ path }) {
                   className="group flex w-full items-center gap-5 rounded-xl border border-paper/15 p-5 text-left transition-colors duration-300 hover:border-paper/50 hover:bg-paper/5 md:p-6"
                 >
                   <span className="grow">
-                    <span className="h6 block">{item.label}</span>
-                    <span className="mt-2 block text-caption text-paper/70">{item.description}</span>
+                    <span className="block text-subtitle">{item.label}</span>
+                    <span className="mt-2 block text-body text-mist">{item.description}</span>
                   </span>
                   <RiArrowRightLine
                     aria-hidden="true"

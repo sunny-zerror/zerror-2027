@@ -98,12 +98,14 @@
 
   /*
    * 768px and up: fluid. 1rem is 16px on the 1440px desktop design and grows and shrinks with
-   * the screen, so a layout built in rem keeps its proportions; capped at 18px on wide screens.
+   * the screen, so a layout built in rem keeps its proportions; capped at 18px on wide screens,
+   * and never under the phones' 14px — below ~1260px the fluid size would shrink tablet text to
+   * 6–10px (the user, 2026-12-17: tablets must read as well as phones).
    * For a fixed desktop size instead: font-size: 16px;
    */
   @media (width >= 48rem) {
     html {
-      font-size: min(calc(100vw * 16 / 1440), 18px);
+      font-size: clamp(14px, calc(100vw * 16 / 1440), 18px);
     }
   }
 }
@@ -265,7 +267,6 @@
     --text-display: 6rem;
   }
 }
-
 /*
  * The pitch deck's slides (/pitchdeck). From md up a slide's type is sized by its card (cqw: a
  * hundredth of the card's width), so a slide is set the same at any size — never under a readable
@@ -316,9 +317,39 @@
   line-height: 1.5;
 }
 
+/*
+ * The site's type roles (the user, 2026-12-17: every section's heading and description the same
+ * size and colour, on every screen). Headings solid (text-paper / text-ink), never faded; their
+ * descriptions text-body in text-mist on dark, text-muted on light.
+ *   text-title     a section's title — and an expertise page's h1, which reads as one
+ *   text-subtitle  a card's or a list item's title
+ * Rinter stays for the big statements (text-statement, the Home/About/404 display lines).
+ */
+@utility text-title {
+  font-family: var(--font-secondary);
+  font-size: 1.75rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  @media (width >= 48rem) {
+    font-size: 2.25rem;
+  }
+}
+
+@utility text-subtitle {
+  font-family: var(--font-secondary);
+  font-size: 1.25rem;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  @media (width >= 48rem) {
+    font-size: 1.5rem;
+  }
+}
+
 /* Small uppercase label above a heading */
 @utility text-eyebrow {
-  font-size: 0.75rem;
+  font-size: max(0.75rem, 11.5px);
   line-height: 1.4;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -326,7 +357,7 @@
 
 /* Small uppercase caption under a figure, e.g. the stats in Selected work */
 @utility text-label {
-  font-size: 0.75rem;
+  font-size: max(0.75rem, 11.5px);
   line-height: 1.4;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -335,7 +366,7 @@
 /* A big centred statement (type scale: Statement, Rinter 64 / 102%, −2%) — Home's Why Zerror lines */
 @utility text-statement {
   font-family: var(--font-primary);
-  font-size: 2rem;
+  font-size: 1.625rem; /* phones: five or six words a line, not two */
   line-height: 1.08;
   letter-spacing: -0.02em;
 

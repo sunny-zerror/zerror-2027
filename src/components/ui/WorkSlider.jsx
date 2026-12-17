@@ -54,7 +54,7 @@ export default function WorkSlider({ title, work }) {
     <section
       id="work"
       data-shape="none"
-      className="relative flex flex-col overflow-hidden py-section text-paper md:h-svh md:py-header"
+      className="relative flex flex-col overflow-hidden py-section text-paper md:h-screen md:py-header"
     >
       {/* The cards, drawn over the whole section: their glow and their reflections reach past the track */}
       <div ref={stageRef} aria-hidden="true" className="pointer-events-none absolute inset-0" />
@@ -103,7 +103,7 @@ export default function WorkSlider({ title, work }) {
       {/* The front project: its name, where it sits in the set, and its figures — set in the room kept for them */}
       <div className="relative container h-work-info shrink-0">
         <div className="absolute inset-x-gutter bottom-0 grid gap-stack md:grid-cols-3 md:items-end">
-          <h3 className="h4 secondary-font md:max-w-xs">
+          <h3 className="text-subtitle md:max-w-xs">
             <DecodeSwap text={current.title} />
           </h3>
 

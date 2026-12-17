@@ -12,4 +12,8 @@ import { useGSAP } from "@gsap/react";
 
 gsap.registerPlugin(CustomEase, ScrollTrigger, SplitText, useGSAP);
 
+// A phone's address bar showing or hiding as the page scrolls isn't a resize: re-measuring every
+// pinned section then stalled the scroll and jolted what's on screen
+ScrollTrigger.config({ ignoreMobileResize: true });
+
 export { gsap, CustomEase, ScrollTrigger, SplitText, useGSAP };

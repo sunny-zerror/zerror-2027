@@ -371,7 +371,7 @@ export default function PitchdeckDeck({ children }) {
       ref={rootRef}
       data-dark-page
       data-no-footer
-      className="relative h-svh touch-pan-y overflow-hidden bg-ink text-paper md:h-auto md:touch-auto md:overflow-visible"
+      className="relative h-screen touch-pan-y overflow-hidden bg-ink text-paper md:h-auto md:touch-auto md:overflow-visible"
     >
       {children}
 
@@ -435,7 +435,7 @@ export default function PitchdeckDeck({ children }) {
           fly to, which then takes the pointer for it, and the way out underneath */}
       <div
         data-deck-board
-        className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-svh items-center justify-center pb-32 md:flex"
+        className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-screen items-center justify-center pb-32 md:flex"
       >
         <ol className="grid w-deck-grid grid-cols-4">
           {deckSlides.map((slide, index) => (

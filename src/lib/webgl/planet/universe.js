@@ -35,7 +35,14 @@ const FAR = 500;
 const WHEEL = { azimuth: -12, elevation: 58, period: 900 };
 
 /** Stars: how many, their size in px (faint → bright), and the brightest share, drawn larger with spikes */
-const STARS = { count: 5600, smallCount: 3000, size: [1.5, 4.6], spikeSize: 22, spikes: 0.016 };
+const STARS = { count: 5600, size: [1.5, 4.6], spikeSize: 22, spikes: 0.016, twinkle: 1 };
+
+/**
+ * Phones (`small`): a sparser sky of only fine stars — no large spiked ones — twinkling gently (the
+ * user, 2026-12-17: "reduce the universe stars for mobile… some mini stars… less count"; at full
+ * strength thousands of tiny points twinkling and wheeling across a phone read as a flicker)
+ */
+const SMALL_STARS = { count: 1100, size: [1.1, 2.4], spikes: 0, twinkle: 0.3 };
 
 /** The Milky Way: a band through these two directions, its width (sine of the latitude) and strength */
 const MILKY_WAY = {
@@ -44,8 +51,15 @@ const MILKY_WAY = {
   strength: 0.075,
 };
 
-/** Shooting stars: at most `max` at once, one every `every` s, each `duration` s and `length` rad long */
-const SHOOTING = { max: 3, every: [2.2, 6], duration: [0.5, 1.05], length: [0.1, 0.22], width: 2.6 };
+/** Shooting stars: at most `max` at once, one every `every` s (`everySmall` on phones), each `duration` s and `length` rad long */
+const SHOOTING = {
+  max: 3,
+  every: [2.2, 6],
+  everySmall: [6, 14],
+  duration: [0.5, 1.05],
+  length: [0.1, 0.22],
+  width: 2.6,
+};
 
 const range = (random, [a, b]) => a + (b - a) * random();
 const degToRad = (d) => (d * Math.PI) / 180;
@@ -66,7 +80,12 @@ function gaussian(random) {
  * The stars, as points on the far sphere: denser along the Milky Way, most faint, a few bright and
  * coloured — `spikes` of them (a share) the brightest, with spikes of light; `brightness` scales the rest
  */
-function createStars(random, count, plane, { spikes: spikeShare = STARS.spikes, brightness: gain = 1 } = {}) {
+function createStars(
+  random,
+  count,
+  plane,
+  { spikes: spikeShare = STARS.spikes, brightness: gain = 1, size = STARS.size, twinkle = STARS.twinkle } = {},
+) {
   const positions = new Float32Array(count * 3);
   const looks = new Float32Array(count * 4); // brightness, twinkle speed, phase, spikes
   const colors = new Float32Array(count * 3);
@@ -91,7 +110,8 @@ function createStars(random, count, plane, { spikes: spikeShare = STARS.spikes, 
       uTime: { value: 0 },
       uPixel: { value: 1 },
       uOpacity: { value: 0 },
-      uSize: { value: new Vector2(...STARS.size) },
+      uSize: { value: new Vector2(...size) },
+      uTwinkle: { value: twinkle },
       uSpikeSize: { value: STARS.spikeSize },
     },
     transparent: true,
@@ -103,6 +123,7 @@ function createStars(random, count, plane, { spikes: spikeShare = STARS.spikes, 
       uniform float uPixel;
       uniform vec2 uSize;
       uniform float uSpikeSize;
+      uniform float uTwinkle;
       attribute vec4 aLook;
       attribute vec3 aColor;
       varying vec3 vColor;
@@ -110,7 +131,7 @@ function createStars(random, count, plane, { spikes: spikeShare = STARS.spikes, 
       void main() {
         float b = aLook.x;
         // Scintillation: two beats out of step, the faint stars twinkling the most
-        float twinkle = 0.5 + 0.5 * sin(uTime * aLook.y + aLook.z) * sin(uTime * aLook.y * 0.63 + aLook.z * 2.7);
+        float twinkle = 0.5 + 0.5 * uTwinkle * sin(uTime * aLook.y + aLook.z) * sin(uTime * aLook.y * 0.63 + aLook.z * 2.7);
         float light = b * mix(0.45 + 0.55 * twinkle, 0.8 + 0.2 * twinkle, b);
         // Even the faintest a pinprick, so the black is full of stars
         vColor = aColor * (0.07 + 1.15 * light);
@@ -342,8 +363,8 @@ export function createUniverse({ small = false, milkyWay: band = true, starfield
   const milkyWay = createMilkyWay(plane, core);
   milkyWay.renderOrder = 0;
   milkyWay.visible = band;
-  const count = Math.round((small ? STARS.smallCount : STARS.count) * (starfield.count ?? 1));
-  const stars = createStars(random, count, plane, starfield);
+  const count = Math.round((small ? SMALL_STARS.count : STARS.count) * (starfield.count ?? 1));
+  const stars = createStars(random, count, plane, small ? { ...starfield, ...SMALL_STARS } : starfield);
   stars.renderOrder = 1;
   stars.frustumCulled = false;
   wheel.add(milkyWay, stars);
@@ -356,7 +377,8 @@ export function createUniverse({ small = false, milkyWay: band = true, starfield
 
   // What's in flight: each shooting star's path and timing
   const shooting = Array.from({ length: SHOOTING.max }, () => ({ live: false }));
-  let nextShooting = range(random, SHOOTING.every);
+  const every = small ? SHOOTING.everySmall : SHOOTING.every;
+  let nextShooting = range(random, every);
   const head = new Vector3();
   const tail = new Vector3();
   const pole = direction(degToRad(WHEEL.azimuth), degToRad(WHEEL.elevation));
@@ -405,7 +427,7 @@ export function createUniverse({ small = false, milkyWay: band = true, starfield
     if (time >= nextShooting) {
       const free = shooting.find((star) => !star.live);
       if (free) launch(free, time);
-      nextShooting = time + range(random, SHOOTING.every);
+      nextShooting = time + range(random, every);
     }
     shooting.forEach((star, k) => {
       const t = star.live ? (time - star.start) / star.duration : 1;

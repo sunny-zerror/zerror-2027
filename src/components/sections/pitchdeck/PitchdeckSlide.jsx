@@ -25,7 +25,7 @@ export default function PitchdeckSlide({ id, tone = "paper", pad = true, classNa
     <section
       data-deck-slide
       aria-labelledby={`${id}-title`}
-      className="pointer-events-none invisible absolute inset-x-gutter top-deck-top bottom-deck-foot first:visible md:visible md:sticky md:inset-auto md:top-0 md:flex md:h-svh md:items-center md:justify-center"
+      className="pointer-events-none invisible absolute inset-x-gutter top-deck-top bottom-deck-foot first:visible md:visible md:sticky md:inset-auto md:top-0 md:flex md:h-screen md:items-center md:justify-center"
     >
       <div
         data-deck-card

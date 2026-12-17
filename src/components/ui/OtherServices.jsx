@@ -74,10 +74,10 @@ function ServiceCard({ service, live }) {
         {/* Positioned, so it's drawn over the picture's flood rather than under it */}
         <div className="relative flex items-start justify-between gap-4 px-2 pt-5 pb-2">
           <div>
-            <h3 className="h6">
+            <h3 className="text-subtitle">
               <DecodeSwap text={service.title} replay={replay} speed={30} />
             </h3>
-            <p className="mt-1.5 text-caption text-mist transition-colors duration-300 group-hover:text-paper group-focus-visible:text-paper">
+            <p className="mt-1.5 text-body text-mist transition-colors duration-300 group-hover:text-paper group-focus-visible:text-paper">
               <DecodeSwap text={service.text} replay={replay} speed={30} />
             </p>
           </div>
@@ -100,7 +100,7 @@ function ServiceCard({ service, live }) {
  * on a page with a particle backdrop (ParticleStage) the section is see-through and the hero's own
  * shape splits into the cards' as it scrolls in (data-shape="split"), each card's picture a target
  * (data-split-target); the backdrop goes black around the pictures under it, so the section is
- * black all the same (the user, 2026-12-14). Without one, or with reduced motion, each card draws
+ * black all the same (the user, 2026-12-14); on phones, with no split, it's black itself (bg-void). Without one, or with reduced motion, each card draws
  * its own (ParticleVolume):
  * its particles gather onto it the first time the card is on screen, and the pointer stirs them.
  * Each is its own WebGL canvas then, so they only start once the section is a screen away, one
@@ -141,7 +141,8 @@ export default function OtherServices({ current }) {
   }, [count]);
 
   return (
-    <section data-shape="split" className="py-section text-paper md:pt-stack">
+    // Phones: no split and the backdrop is off past the hero, so the section brings its own black
+    <section data-shape="split" className="bg-void py-section text-paper md:bg-transparent md:pt-stack">
       <div className="container">
         <div className="flex items-start justify-between gap-grid">
           <h2 className="flex items-center gap-3 secondary-font text-caption text-mist" data-reveal="fade">

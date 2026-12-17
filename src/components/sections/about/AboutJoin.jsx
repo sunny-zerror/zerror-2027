@@ -15,7 +15,7 @@ export default function AboutJoin() {
     <section
       data-about-call
       aria-labelledby="join-title"
-      className="relative isolate flex min-h-svh items-center overflow-hidden text-paper"
+      className="relative isolate flex min-h-screen items-center overflow-hidden text-paper"
     >
       <div
         aria-hidden="true"

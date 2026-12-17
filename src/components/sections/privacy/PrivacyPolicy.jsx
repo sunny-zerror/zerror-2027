@@ -6,7 +6,7 @@ const LINK = "underline underline-offset-4 decoration-1 hover:text-paper";
 function Part({ title, children }) {
   return (
     <section className="flex flex-col gap-4 border-t border-paper/10 pt-6">
-      <h2 className="h5">{title}</h2>
+      <h2 className="text-subtitle text-paper">{title}</h2>
       {children}
     </section>
   );
@@ -36,7 +36,7 @@ export default function PrivacyPolicy() {
           <p className="text-caption text-mist">Last updated: 19 October 2026</p>
         </header>
 
-        <div className="flex flex-col gap-10 text-body text-paper/80">
+        <div className="flex flex-col gap-10 text-body text-mist">
           <p>
             This policy explains what personal information Zerror Studios collects through zerrorstudios.com, why, and
             what you can ask us to do with it. Zerror Studios is a partnership firm in India. It is written with

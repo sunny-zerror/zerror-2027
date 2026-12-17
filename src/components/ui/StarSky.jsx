@@ -57,7 +57,7 @@ export default function StarSky({ cut = false, className }) {
 
   return (
     <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0", className)}>
-      <div ref={hostRef} className="sticky top-0 h-svh w-full" />
+      <div ref={hostRef} className="sticky top-0 h-screen w-full" />
     </div>
   );
 }
