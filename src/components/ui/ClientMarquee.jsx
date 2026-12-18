@@ -16,24 +16,38 @@ const BASE_SPEED = 25;
  */
 const SCROLL = { boost: 200, rest: 50, catchUp: 0.08, calm: 0.25 };
 
+/**
+ * A logo's width in the row: its width on the design (rem: src/data/clients.js, where every logo is
+ * balanced against the rest) times this — on phones, and from md
+ */
+const SIZE = { phone: 0.6, md: 0.9 };
+
+/** A logo's widths in the row, as the custom properties its classes read */
+const sizeOf = ({ width }) => ({
+  "--logo-phone": `${(width / 16) * SIZE.phone}rem`,
+  "--logo-md": `${(width / 16) * SIZE.md}rem`,
+});
+
 function ClientLogos({ hidden = false }) {
   return (
+    // Half the gap either side, so where one copy meets the next the gap's the same
     <ul
       aria-hidden={hidden || undefined}
-      className="flex h-24 shrink-0 items-center gap-10 px-5 md:h-32 md:gap-20 md:px-10"
+      className="flex h-24 shrink-0 items-center gap-16 px-8 md:h-32 md:gap-32 md:px-16"
     >
       {clients.map((client) => (
-        // The logos are square with the mark in a band across the middle — the row's height crops the empty top
-        // and bottom. All loaded up front (a few KB each): one that waited to come on screen would ride in blank
-        <li key={client.name} className="relative aspect-square w-48 shrink-0 md:w-70">
+        // The real logos (white), trimmed to the mark and centred in the row. All loaded up front (a
+        // few KB each): one that waited to come on screen would ride in blank
+        <li key={client.key} style={sizeOf(client)} className="w-(--logo-phone) shrink-0 md:w-(--logo-md)">
           <Image
             src={client.logo}
             alt={hidden ? "" : client.name}
-            fill
+            width={client.width * 2}
+            height={client.height * 2}
             unoptimized
-            sizes="17.5rem"
             loading="eager"
             decoding="async"
+            className="h-auto w-full"
           />
         </li>
       ))}

@@ -1,23 +1,19 @@
-"use client";
-
 import {
-  RiApps2Line,
   RiArrowDownSLine,
-  RiBracesLine,
-  RiCheckLine,
+  RiArrowRightSLine,
+  RiBugLine,
+  RiCloseLine,
   RiFileCopy2Line,
   RiGitBranchLine,
-  RiJavascriptLine,
-  RiReactjsLine,
+  RiPuzzle2Line,
   RiSearchLine,
-  RiUserLine,
 } from "@remixicon/react";
-import { useEffect, useState } from "react";
 import { runWindows } from "@/data/runWindows";
 import { cn } from "@/utils/cn";
-import { KilnSite, LogLine } from "./parts";
+import { FileMark } from "./parts";
+import { ShopHome } from "./Shop";
 
-const { project, branch, preview, liveShare, tree, files, terminal, shared } = runWindows.code;
+const { summary, project, branch, changes, preview, tree, tabs, crumbs, cursor, lines, terminal } = runWindows.code;
 
 /** A code line's colours, by the kind marked in the data (‹kind|text›) */
 const KINDS = {
@@ -26,10 +22,12 @@ const KINDS = {
   t: "text-code-tag",
   a: "text-code-attr",
   f: "text-code-tag",
-  c: "text-code-comment italic",
 };
 
-/** Each file's lines as runs of [kind, text] — kind "" for plain */
+/** The minimap's colours: the same, as fills */
+const MAP_KINDS = { k: "bg-code-keyword", s: "bg-code-string", t: "bg-code-tag", a: "bg-code-attr", f: "bg-code-tag" };
+
+/** A line as runs of [kind, text] — kind "" for plain */
 const parse = (line) => {
   const runs = [];
   let at = 0;
@@ -42,266 +40,169 @@ const parse = (line) => {
   return runs;
 };
 
-const CODE = Object.fromEntries(
-  Object.entries(files).map(([id, file]) => [id, { ...file, runs: file.lines.map(parse) }]),
-);
-
-/** How many characters the typed file has, newlines included */
-const LENGTH = CODE.hero.runs.reduce(
-  (sum, runs) => sum + runs.reduce((count, [, text]) => count + text.length, 0) + 1,
-  0,
-);
-
-/** Typing: this many characters every TICK ms, then a pause and the save */
-const STEP = 3;
-const TICK = 28;
-
-const icon = (name) =>
-  name.endsWith(".jsx") ? RiReactjsLine : name.endsWith(".json") ? RiBracesLine : RiJavascriptLine;
-
-/** The lines typed so far — `shown` characters of them (all when Infinity) — and the one the caret's on */
-function typeOut(runs, shown) {
-  let left = shown;
-  const reached = [];
-  for (const line of runs) {
-    if (left <= 0) break;
-    const parts = [];
-    for (const [kind, text] of line) {
-      if (left <= 0) break;
-      const piece = text.slice(0, left);
-      left -= piece.length;
-      parts.push([kind, piece]);
-    }
-    left -= 1; // the newline
-    reached.push(parts);
-  }
-  return { reached, caretLine: reached.length - 1 };
-}
-
-/** The code, typed up to `shown` characters (all of it when shown is Infinity), the caret at its end */
-function Code({ runs, shown = Infinity }) {
-  const { reached, caretLine } = typeOut(runs, shown);
-
-  return (
-    <div className="flex min-w-max font-mono text-ui leading-relaxed">
-      <div aria-hidden="true" className="w-12 shrink-0 pr-4 text-right text-paper/25 select-none">
-        {reached.map((_, index) => (
-          <div key={index} className={cn(index === caretLine && "text-paper/60")}>
-            {index + 1}
-          </div>
-        ))}
-      </div>
-      <pre className="pr-6 text-paper/85">
-        {reached.map((parts, index) => (
-          <div key={index} className={cn(index === caretLine && "bg-paper/4")}>
-            {parts.length
-              ? parts.map(([kind, piece], at) => (
-                  <span key={at} className={KINDS[kind]}>
-                    {piece}
-                  </span>
-                ))
-              : " "}
-            {index === caretLine && shown !== Infinity && (
-              <span
-                aria-hidden="true"
-                className="ml-px inline-block h-4 w-0.5 translate-y-0.5 animate-caret bg-glint"
-              />
-            )}
-          </div>
-        ))}
-      </pre>
-    </div>
-  );
-}
+const CODE = lines.map(parse);
 
 /**
- * Tue, weeks 3–5 — the same team builds it, in VS Code: Hero.jsx types itself in, is saved, the
- * terminal compiles and the preview beside it (from lg up) reloads — the live link Kiln follows
- * along on. The files open from the explorer or the tabs.
+ * Tue, weeks 3–5 — the same team builds it, in VS Code: the project's files (the changed ones
+ * marked), the hero's code with its minimap, the dev server in the terminal, and beside it (below it
+ * on phones) the hero on a phone as the preview shows it.
  */
 export default function CodeApp() {
-  const [open, setOpen] = useState("hero");
-  const [typed, setTyped] = useState(0);
-  const [saved, setSaved] = useState(false);
-  const [toast, setToast] = useState(false);
-  const done = typed >= LENGTH;
-
-  // Type the hero in, then save it
-  useEffect(() => {
-    if (done) {
-      const save = setTimeout(() => {
-        setSaved(true);
-        setToast(true);
-      }, 500);
-      return () => clearTimeout(save);
-    }
-    const id = setTimeout(() => setTyped((count) => Math.min(LENGTH, count + STEP)), TICK);
-    return () => clearTimeout(id);
-  }, [typed, done]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(false), 4000);
-    return () => clearTimeout(id);
-  }, [toast]);
-
-  const file = CODE[open];
-  const tabs = ["hero", "page", "products"];
-
-  // Where the caret is, for the status bar
-  const before =
-    open === "hero" && !done
-      ? CODE.hero.runs
-          .map((runs) => runs.map(([, text]) => text).join(""))
-          .join("\n")
-          .slice(0, typed)
-      : "";
-  const lineAt = before ? before.split("\n").length : file.runs.length;
-  const colAt = before ? before.length - before.lastIndexOf("\n") : 1;
-
   return (
     <div className="flex h-full flex-col bg-app text-paper">
-      <div className="flex min-h-0 flex-1">
-        <nav
-          aria-label="Activity"
-          className="hidden w-12 shrink-0 flex-col items-center gap-5 border-r border-app-line bg-app-panel pt-4 text-paper/40 md:flex"
-        >
+      <p className="sr-only">{summary}</p>
+      <div aria-hidden="true" className="flex min-h-0 flex-1">
+        <div className="flex w-12 shrink-0 flex-col items-center gap-5 border-r border-app-line bg-app-panel pt-4 text-paper/50 max-md:hidden">
           <RiFileCopy2Line className="size-5 text-paper" />
           <RiSearchLine className="size-5" />
-          <RiGitBranchLine className="size-5" />
-          <RiApps2Line className="size-5" />
-        </nav>
-
-        <aside className="hidden w-56 shrink-0 flex-col border-r border-app-line bg-app-panel md:flex">
-          <p className="px-4 py-3 text-label text-paper/60">Explorer</p>
-          <p className="flex items-center gap-1 px-2 text-ui-sm font-medium uppercase">
+          <span className="relative">
+            <RiGitBranchLine className="size-5" />
+            <span className="absolute -right-2 -bottom-1.5 center size-4 rounded-full bg-brand text-ui-sm text-paper">
+              {changes}
+            </span>
+          </span>
+          <RiBugLine className="size-5" />
+          <RiPuzzle2Line className="size-5" />
+        </div>
+        <div className="w-56 shrink-0 border-r border-app-line bg-app-panel py-2 text-ui-sm max-lg:hidden">
+          <p className="px-4 py-2 text-paper/50 uppercase">Explorer</p>
+          <p className="flex items-center gap-1 px-2 py-1 font-semibold">
             <RiArrowDownSLine className="size-4" />
             {project}
           </p>
-          <ul className="mt-1 flex flex-col text-ui">
-            {tree.map((item) => {
-              const Icon = item.folder ? RiArrowDownSLine : icon(item.name);
-              return (
-                <li key={item.name}>
-                  <button
-                    type="button"
-                    disabled={!item.file}
-                    onClick={() => setOpen(item.file)}
-                    className={cn(
-                      "flex h-7 w-full items-center gap-1.5 pr-3 text-left transition-colors",
-                      item.depth ? "pl-9" : "pl-5",
-                      item.file && open === item.file ? "bg-app-raised text-paper" : "text-paper/70",
-                      item.file && "hover:bg-app-raised/60",
-                      !item.file && "cursor-default",
-                    )}
-                  >
-                    <Icon
-                      className={cn(
-                        "size-4 shrink-0",
-                        !item.folder && (item.name.endsWith(".jsx") ? "text-code-tag" : "text-code-attr"),
-                      )}
-                    />
-                    <span className="truncate">{item.name}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </aside>
+          {tree.map((item) => (
+            <p
+              key={item.name}
+              style={{ paddingLeft: `${1.5 + item.depth}rem` }}
+              className={cn(
+                "flex items-center gap-1.5 py-1 pr-3",
+                item.open && "bg-app-raised",
+                item.changed && "text-code-attr",
+              )}
+            >
+              {item.folder ? (
+                item.closed ? (
+                  <RiArrowRightSLine className="size-3.5 shrink-0" />
+                ) : (
+                  <RiArrowDownSLine className="size-3.5 shrink-0" />
+                )
+              ) : (
+                <FileMark name={item.name} />
+              )}
+              <span className="flex-1 truncate">{item.name}</span>
+              {item.changed && "M"}
+            </p>
+          ))}
+        </div>
 
-        <div className="relative flex min-w-0 flex-1 flex-col">
-          <div
-            role="tablist"
-            aria-label="Open files"
-            className="no-scrollbar flex shrink-0 overflow-x-auto border-b border-app-line bg-app-panel"
-          >
-            {tabs.map((id) => {
-              const Icon = icon(CODE[id].name);
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={open === id}
-                  onClick={() => setOpen(id)}
+        <div className="flex min-w-0 flex-1 flex-col md:flex-row">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="flex h-9 shrink-0 border-b border-app-line bg-app-panel text-ui-sm">
+              {tabs.map((name, index) => (
+                <span
+                  key={name}
                   className={cn(
-                    "flex h-10 shrink-0 items-center gap-2 border-t-2 border-r border-r-app-line px-4 text-ui transition-colors",
-                    open === id
-                      ? "border-t-brand bg-app text-paper"
-                      : "border-t-transparent text-paper/55 hover:text-paper",
+                    "flex items-center gap-1.5 border-r border-app-line px-3 md:px-4",
+                    index === 0 ? "border-t border-t-brand bg-app" : "text-paper/50 max-md:hidden",
                   )}
                 >
-                  <Icon className={cn("size-4", CODE[id].name.endsWith(".jsx") ? "text-code-tag" : "text-code-attr")} />
-                  {CODE[id].name}
-                  {id === "hero" && !saved && <span aria-label="unsaved" className="size-2 rounded-full bg-paper/70" />}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="no-scrollbar min-h-0 flex-1 overflow-auto overscroll-contain py-4">
-            <Code key={open} runs={file.runs} shown={open === "hero" && !done ? typed : Infinity} />
-          </div>
-
-          <div className="h-32 shrink-0 border-t border-app-line bg-app md:h-40">
-            <p className="flex h-9 items-center gap-6 border-b border-app-line px-4 text-label text-paper/50">
-              <span className="border-b border-paper pb-1 text-paper">Terminal</span>
-              <span>Problems</span>
-            </p>
-            <div className="overflow-y-auto px-4 py-2 font-mono text-ui-sm leading-relaxed text-paper/75">
-              {terminal.start.map((line) => (
-                <p key={line}>
-                  <LogLine line={line} done="text-code-string" />
-                </p>
+                  <FileMark name={name} />
+                  {name}
+                  {index === 0 && <RiCloseLine className="size-3.5 text-paper/50" />}
+                </span>
               ))}
-              {saved && (
-                <p className="animate-fade">
-                  <LogLine line={terminal.saved} done="text-code-string" />
-                </p>
-              )}
+            </div>
+            <p className="flex h-6 shrink-0 items-center gap-1 px-4 text-ui-sm text-paper/50">
+              {crumbs.map((crumb, index) => (
+                <span key={crumb} className="flex items-center gap-1">
+                  {index > 0 && <RiArrowRightSLine className="size-3" />}
+                  {crumb}
+                </span>
+              ))}
+            </p>
+            <div className="flex min-h-0 flex-1 overflow-hidden">
+              <div className="min-w-0 flex-1 font-mono text-ui-sm leading-6">
+                {CODE.map((runs, index) => (
+                  <div key={index} className={cn("flex", index + 1 === cursor && "bg-app-raised")}>
+                    <span
+                      className={cn(
+                        "w-10 shrink-0 pr-4 text-right select-none",
+                        index + 1 === cursor ? "text-paper" : "text-paper/30",
+                      )}
+                    >
+                      {index + 1}
+                    </span>
+                    <code className="min-w-0 whitespace-pre max-md:whitespace-pre-wrap">
+                      {runs.map(([kind, text], at) => (
+                        <span key={at} className={KINDS[kind]}>
+                          {text}
+                        </span>
+                      ))}
+                      {index + 1 === cursor && (
+                        <span className="ml-px inline-block h-4 w-px animate-pulse bg-paper align-middle motion-reduce:animate-none" />
+                      )}
+                    </code>
+                  </div>
+                ))}
+              </div>
+              <div className="flex w-16 shrink-0 flex-col gap-0.5 border-l border-app-line pt-3 pl-2 max-xl:hidden">
+                {CODE.map((runs, index) => (
+                  <span key={index} className="flex h-0.5 gap-px">
+                    {runs.map(([kind, text], at) => (
+                      <span
+                        key={at}
+                        style={{ width: `${text.length * 0.5}px` }}
+                        className={cn("h-full rounded-full opacity-60", MAP_KINDS[kind] ?? "bg-paper/40")}
+                      />
+                    ))}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="h-36 shrink-0 border-t border-app-line px-4 py-2 font-mono text-ui-sm max-md:hidden">
+              <p className="flex gap-5 text-paper/50">
+                <span>PROBLEMS</span>
+                <span>OUTPUT</span>
+                <span className="border-b border-paper text-paper">TERMINAL</span>
+              </p>
+              <div className="mt-2 flex flex-col gap-1">
+                {terminal.map((line) => (
+                  <p key={line.text} className={line.good ? "text-score-good" : "text-paper/70"}>
+                    {line.text}
+                  </p>
+                ))}
+              </div>
             </div>
           </div>
 
-          {toast && (
-            <p
-              role="status"
-              className="absolute right-4 bottom-36 flex max-w-xs animate-pop items-start gap-2 rounded-lg border border-app-line bg-app-raised p-3 text-ui shadow-2xl md:bottom-44"
-            >
-              <RiCheckLine className="mt-0.5 size-4 shrink-0 text-code-string" />
-              {shared}
+          <div className="flex shrink-0 flex-col items-center gap-3 border-app-line bg-app-panel p-4 max-md:h-2/5 max-md:border-t md:w-2/5 md:border-l md:p-6 lg:w-1/3">
+            <p className="flex items-center gap-2 self-stretch font-mono text-ui-sm text-paper/50">
+              <span className="size-2 rounded-full bg-score-good" />
+              Preview · {preview}
             </p>
-          )}
-        </div>
-
-        <div className="hidden w-2/5 shrink-0 flex-col border-l border-app-line bg-app-panel lg:flex">
-          <p className="flex h-10 shrink-0 items-center gap-2 border-b border-app-line px-4 text-ui text-paper/60">
-            <span className="size-2 rounded-full bg-score-good" />
-            {preview}
-          </p>
-          <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <KilnSite key={saved ? "saved" : "draft"} className={cn(saved && "animate-fade")} />
+            <div className="relative min-h-0 w-full max-w-60 flex-1 overflow-hidden rounded-3xl border-4 border-app-line bg-paper max-md:max-w-36">
+              <p className="relative flex h-7 items-center justify-between bg-paper px-5 text-ui-sm font-semibold text-ink max-md:hidden">
+                9:41
+                <span className="absolute top-1.5 left-1/2 h-4 w-16 -translate-x-1/2 rounded-full bg-ink" />
+                <span className="h-2.5 w-5 rounded-xs border border-ink p-px">
+                  <span className="block h-full w-3/4 rounded-xs bg-ink" />
+                </span>
+              </p>
+              <ShopHome phone sizes="(min-width: 48rem) 15rem, 9rem" />
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="flex h-7 shrink-0 items-center justify-between gap-4 bg-brand px-3 text-ui-sm text-paper">
-        <p className="flex items-center gap-4">
+      <div aria-hidden="true" className="flex h-6 shrink-0 items-center justify-between bg-brand px-3 text-ui-sm">
+        <span className="flex items-center gap-3">
           <span className="flex items-center gap-1">
             <RiGitBranchLine className="size-3.5" />
-            {branch}
+            {branch}*
           </span>
-          <span className="flex items-center gap-1 max-md:hidden">
-            <RiUserLine className="size-3.5" />
-            Live Share: {liveShare}
-          </span>
-        </p>
-        <p className="flex items-center gap-4">
-          <span>
-            Ln {lineAt}, Col {colAt}
-          </span>
-          <span className="max-md:hidden">Spaces: 2</span>
-          <span className="max-md:hidden">JavaScript JSX</span>
-        </p>
+          <span className="max-md:hidden">0 errors · 0 warnings</span>
+        </span>
+        <span className="max-md:hidden">Ln {cursor}, Col 52 · Spaces: 2 · UTF-8 · JavaScript JSX · Prettier</span>
       </div>
     </div>
   );

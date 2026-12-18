@@ -32,7 +32,6 @@ import {
   SRGBColorSpace,
   Vector2,
   Vector3,
-  Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
@@ -41,8 +40,6 @@ import { CustomEase, gsap } from "@/lib/gsap";
 import { ICE_CUT, SECTION_CUT } from "@/lib/ice-cut";
 import { loadBrickPlatform } from "@/lib/webgl/brick-platform";
 import { backdropCovered, setBackdropDrawing, warmUp } from "@/lib/webgl/cover";
-import { loadIglooFloor, preloadIglooFloor } from "@/lib/webgl/igloo-floor";
-import { loadIglooRoom, preloadIglooRoom } from "@/lib/webgl/igloo-room";
 import { Fluid } from "@/lib/webgl/fluid";
 import { createIceCut, glslIceCut } from "@/lib/webgl/ice-cut";
 import { glslBitangentNoise, glslFit, glslLinearStep, glslRotateY, glslTiming } from "@/lib/webgl/glsl";
@@ -52,43 +49,37 @@ import { createFullscreenTriangle, createPassMaterial, Pass, passVertexShader } 
 import { createUniverse } from "@/lib/webgl/planet/universe";
 import { shapes } from "@/lib/webgl/shapes";
 import { skyView } from "@/lib/webgl/sky-view";
+import { loadStageFloor, preloadStageFloor } from "@/lib/webgl/stage-floor";
+import { loadStageRoom } from "@/lib/webgl/stage-room";
 import { bakeVoxelVolume, createVoxelVolume, TONES, warmBaker } from "@/lib/webgl/voxels";
 import { whenEntered } from "@/utils/entry";
 
 /*
- * The Igloo footer's volumetric particles (LinkVolumes in the IGLOO clone), line for line, with
- * three differences: the shape is a voxel gear, baked to the same kind of 3D distance field
- * (voxels.js); it doesn't spin — face on, or turned as far as the page asks, leaning a little to
- * face the mouse (TILT) — where the footer's kept turning around Y; and nothing fences the
- * particles in — the footer kept them in a cylinder — so a push can send them anywhere on screen.
- * The camera holds still, and the room around it is a night-blue gradient that drifts on its own
- * instead of the igloo's light room. A page can ask for the footer's own ways back (Home's What we
- * do): its turn (view.spin), its change of link (view.switch "igloo") — ENTRY — its particles'
- * sound (view.sound, ROOM_SOUND) and, landed on its floor, the rest of its links room with the
- * particles kept inside its forcefield (LAND.room).
+ * A voxel shape (shapes.js) in volumetric particles, settling onto the surface of its 3D distance
+ * field (voxels.js) — face on, or turned as far as the page asks, leaning a little to face the mouse
+ * (TILT) — and nothing fences them in, so a push can send them anywhere on screen. (Its simulation
+ * started as a port of the IGLOO clone's footer particles: "the footer" below is that model.) The
+ * camera holds still, and the room around it is a night-blue gradient that drifts on its own. A
+ * page can ask for more (Home's What we do): a turn (view.spin), a change of shape with a burst
+ * through the particles (view.switch "burst") — ENTRY — the particles' sound (view.sound,
+ * ROOM_SOUND) and, landed on its stage, the air over it, the particles kept off its floor (LAND.room).
  *
  * 150k particles live in float textures and move on the GPU every frame: drawn back to where they
  * started and onto the surface of the shape, stirred by curl noise and by a fluid simulation the
  * pointer drives (fluid.js). They're drawn as lit beads in linear colour, then given the footer's
  * bloom and SMAA (pmndrs postprocessing) and encoded to sRGB.
  *
- * A page backdrop's shape can also split (updateSplit): the page names elements to split into
- * (view.targets — Other services' cards) and how far it's gone (view.split), and each particle
- * flies to one of them, settling onto that one's shape, deeper in the scene so it looks the size
- * of the element — then stays with it as the page scrolls.
- *
- * Or land (updateLanding): the page names an element (view.landTarget — the eCommerce page's
+ * A page's shape can also land (updateLanding): the page names an element (view.landTarget — the eCommerce page's
  * foundation) and how far the shape has come towards it (view.land). It shrinks to its landing size
- * and waits in the middle of the screen while a platform — the Igloo's ice bricks
- * (brick-platform.js), or its footer's floor (igloo-floor.js) — comes up with the element, then
- * rides it away; the platform is drawn in the same scene, so the particles stand on it and its
+ * and waits in the middle of the screen while a platform — a brick podium (brick-platform.js), or
+ * What we do's stage (stage-floor.js) — comes up with the element, then rides it away; the platform is drawn in the same scene, so the particles stand on it and its
  * glow blooms with them.
  *
  * As Home's backdrop (view.backdrop "stars", the user 2026-12-15) its background is the page's one
  * sky instead of the night gradient — the hero's stars (planet/universe.js), seen as page-sky.js says
  * — drawn every frame it's on screen, behind every section, whether the particles are out or not.
  */
-const IGLOO = {
+const FIELD = {
   particles: 150000,
   /** Particles start anywhere in a cube this wide, and are drawn back to those spots */
   cubeSize: 0.65,
@@ -99,7 +90,7 @@ const IGLOO = {
   pointSize: 10,
   /** The footer's light — still the landing platform's (brick-platform.js); the particles are lit by LIGHT */
   light: [-0.75, 1, -0.1],
-  /** The links room's field of view */
+  /** The lens's field of view (°) */
   fov: 30,
   bloom: { levels: 6, luminanceThreshold: 0, luminanceSmoothing: 0.025, intensity: 1, radius: 0.85 },
 };
@@ -168,7 +159,7 @@ function deviceTier(gl) {
 const FRAME = { heightShare: 0.66, widthShare: 0.92 };
 
 /** The drawing's larger side, in model units: it fills volumeFill of the volume, which spans cubeSize / volumeScale */
-const SHAPE_SIZE = (IGLOO.cubeSize / IGLOO.volumeScale) * IGLOO.volumeFill;
+const SHAPE_SIZE = (FIELD.cubeSize / FIELD.volumeScale) * FIELD.volumeFill;
 
 /**
  * A landing (view.land, view.landTarget — ParticleStage's data-shape="land"): as `land` goes to 1
@@ -180,11 +171,10 @@ const SHAPE_SIZE = (IGLOO.cubeSize / IGLOO.volumeScale) * IGLOO.volumeFill;
  * and all, leans `tilt` radians to show its top, as if seen from a little above. Its lean up and
  * down towards the mouse (TILT.x) keeps only `steady` of itself: any more and the floor would show
  * its underside. The platform stands `float` (in the shape's size) below the foot — 0: the shape
- * stands on it — and is `podium` times its usual size; it's the Igloo's bricks, or with `platform`
- * "floor" its footer's floor — and with `room` the rest of the footer's links room on that floor
- * (igloo-room.js: its forcefield round the shape, its ring of light over it), the particles kept
- * inside the forcefield as the footer kept them, and the floor where the footer had it: under the
- * shape's middle (WALLS.floor) rather than its foot, every shape centred. With `ride` the shape doesn't wait in the middle
+ * stands on it — and is `podium` times its usual size; it's a brick podium (brick-platform.js), or with
+ * `platform` "floor" What we do's stage (stage-floor.js) — and with `room` the air over it
+ * (stage-room.js), the particles kept off its floor (WALLS) and the floor under the shape's middle
+ * (WALLS.floor) rather than its foot, every shape centred. With `ride` the shape doesn't wait in the middle
  * for its platform: landed all along, it comes and goes with the target the whole way. With `wide`
  * (a field of view, °), the lens opens on to it as view.wide goes from 0 to 1 — the camera closing in
  * as it does, so the shape keeps its size and the room round it stretches out as through a wide
@@ -196,9 +186,8 @@ const SHAPE_SIZE = (IGLOO.cubeSize / IGLOO.volumeScale) * IGLOO.volumeFill;
  * room shrinking away and sliding up the screen (every expertise hero as it cuts away to its reel:
  * the user, 2026-12-14, "my platform gets wide angle view or scale down") — tilting `pullTilt` times
  * the clone's (0: backing straight off, the room shrinking where it is). A page can
- * change any of these for its own landing (view.landing — Home's What we do floats its shape in the
- * Igloo's links room, through the clone's own lens, and rides its section across the page's fixed
- * backdrop), and change them again for phones (view.landing.phone, on a canvas under DETAIL.minWidth).
+ * change any of these for its own landing (view.landing — Home's What we do floats its shape over
+ * the stage through a 30° lens, and rides its section across the page's fixed backdrop), and change them again for phones (view.landing.phone, on a canvas under DETAIL.minWidth).
  */
 const LAND = {
   width: 0.3,
@@ -254,11 +243,11 @@ function pullAway(progress, to) {
 }
 
 /**
- * The footer's links room (LAND.room): it kept every particle inside its forcefield — `radius` round
- * the shape's upright axis, between `bottom` and `top` — over its floor, whose top was `floor` under
- * the shape's middle (its shapes centred in their volumes, whatever their height), in model units
+ * A stage (LAND.room — Home's What we do, every expertise hero): its floor's top `floor` under the
+ * shape's middle (every shape centred in its volume, whatever its height), and no particle pushed
+ * lower than `bottom`, just over it — in model units
  */
-const WALLS = { radius: 0.275, bottom: -0.34, top: 0.35, floor: -0.345 };
+const WALLS = { bottom: -0.34, floor: -0.345 };
 
 /** A landing's shiver (shiver()): a share of a click's */
 const LANDING_SHIVER = 0.6;
@@ -281,11 +270,10 @@ const SWITCH = { noise: 1.4, duration: 0.9 };
 const FLIP = { half: 0.55, noise: 0.8 };
 
 /**
- * The footer's own ways, for a page that asks for them (Home's What we do, laid out as the clone's
- * links room). The shape turns on its own about its upright axis (view.spin), `spin` radians a
+ * The footer's own ways, for a page that asks for them (Home's What we do). The shape turns on its own about its upright axis (view.spin), `spin` radians a
  * millisecond — a turn every 8.4 s — as the footer's did (LinkVolumes: uRotation −= Time.delta ×
  * 0.00075): the volume the particles settle on turns, and they flow round with it. And its change of
- * link (view.switch "igloo" — LinksController.changeLink): the volume changes under the particles
+ * shape (view.switch "burst"): the volume changes under the particles
  * as a burst of `noise` stirs them — the footer's own strength, not MOTION's share — calming over
  * `duration` s, and the turn starts again at `reset`: face on. (The footer started each of its logos
  * at 1.5π, its volumes' own front; ours face the camera unturned.)
@@ -381,9 +369,9 @@ const MOTION = 0.5;
  *
  * `landing`: landed from the start (an expertise hero), the shape comes first and its room after it
  * (the user, 2026-12-12) — the particles at once (`delay`) and quicker (`fadeIn`); `room` s on, the
- * shape there, its floor opens from its middle out over `floor` s, its pieces stirring as on a
- * landing; and `gap` s into that the forcefield and the ring of light come up round the shape over
- * `walls` s (bringRoom). A floor still loading then comes in the same way once it's there.
+ * shape there, its stage opens from its middle out over `floor` s, its terraces stirring as on a
+ * landing; and `gap` s into that its lights come on from the middle out and the air over it comes
+ * up, over `walls` s (bringRoom). A stage still being made then comes in the same way once it's there.
  */
 const INTRO = {
   fadeIn: 2,
@@ -406,27 +394,9 @@ const SETTLE_FRAMES = 200;
 /** The particles are also drawn on this layer, alone, as the bloom's source */
 const BLOOM_LAYER = 1;
 
-/**
- * The split (setSplit's targets, the page's view.split): the shape can part into up to `groups`
- * others, each in an element on the page — Other services' cards. Each particle leaves over its own
- * `window` of the split, eased, so they go in a stream rather than all at once, and swings out up
- * to `swing` (model units) mid-way, so the stream spreads like a swarm.
- */
-const SPLIT = { groups: 4, window: 0.4, swing: 0.12 };
-
-/**
- * Which group a particle joins when the shape splits, how far along its way there it is (0–1, from
- * uSplit) and so how far it's carried towards its group's centre — the same in the simulation and
- * the drawing, so a group follows its element exactly, with the scroll. Particles keep their own
- * positions around the shape's centre; this is added on top.
- */
-const glslSplit = /* glsl */ `
-  uniform float uSplit;
-  uniform int uSplitCount;
-  uniform vec3 uSplitCenters[${SPLIT.groups}];
-
-  // A steady pseudo-random 0–1 for a texel and a salt
-  float splitHash(ivec2 texel, uint salt) {
+/** A steady pseudo-random 0–1 for a texel and a salt: each bead's own grain (TONE) */
+const glslBeadHash = /* glsl */ `
+  float beadHash(ivec2 texel, uint salt) {
     uint h = uint(texel.x) * 0x9E3779B1u ^ uint(texel.y) * 0x85EBCA77u ^ salt * 0xC2B2AE3Du;
     h ^= h >> 15u;
     h *= 0x2C1B3C6Du;
@@ -434,17 +404,6 @@ const glslSplit = /* glsl */ `
     h *= 0x297A2D39u;
     h ^= h >> 15u;
     return float(h) / 4294967296.0;
-  }
-
-  vec3 splitOffset(ivec2 texel, out int group, out float along) {
-    group = 0;
-    along = 0.0;
-    if (uSplitCount == 0) return vec3(0.0);
-    group = min(int(splitHash(texel, 1u) * float(uSplitCount)), uSplitCount - 1);
-    float leaves = splitHash(texel, 2u) * (1.0 - ${SPLIT.window.toFixed(2)});
-    along = smoothstep(0.0, 1.0, clamp((uSplit - leaves) / ${SPLIT.window.toFixed(2)}, 0.0, 1.0));
-    vec3 swing = vec3(splitHash(texel, 3u), splitHash(texel, 4u), splitHash(texel, 5u)) * 2.0 - 1.0;
-    return uSplitCenters[group] * along + swing * ${SPLIT.swing.toFixed(2)} * sin(3.14159265 * along);
   }
 `;
 
@@ -488,7 +447,7 @@ const COLOR_TOKENS = {
   uColorInitial: "--color-particle-glow",
 };
 
-/** The footer's simulation pass, verbatim but for the turn, the cylinder and the light (TONE) (lerpFPS, curl noise from the Igloo engine's chunks) */
+/** The simulation pass (the footer's, but for the turn, the walls and the light: TONE) — lerpFPS, bitangent curl noise */
 const simulationShader = /* glsl */ `
   #define outPos pc_fragColor
   uniform sampler2D tTexture1;
@@ -518,19 +477,12 @@ const simulationShader = /* glsl */ `
   uniform sampler3D tVolume;
   uniform float uVolumeScale;
 
-  // The shapes it can split into (SPLIT)
-  uniform sampler3D tSplit0;
-  uniform sampler3D tSplit1;
-  uniform sampler3D tSplit2;
-  uniform sampler3D tSplit3;
-
   uniform float time;
   uniform float dtRatio;
 
   ${glslTiming}
   ${glslBitangentNoise}
   ${glslRotateY}
-  ${glslSplit}
 
   // The footer read this from an attribute its full-screen quad never had: WebGL's default value
   const vec4 vRand = vec4(0.0, 0.0, 0.0, 1.0);
@@ -548,24 +500,12 @@ const simulationShader = /* glsl */ `
 
     vec4 volData = texture(tVolume, samplePos);
 
-    // Splitting: carried towards its group, the shape it settles on turning into its group's on the way
-    int group;
-    float along;
-    vec3 carried = currentPos.xyz + splitOffset(uv, group, along);
-    if (along > 0.0) {
-      vec4 groupData = group == 0 ? textureLod(tSplit0, samplePos, 0.0)
-        : group == 1 ? textureLod(tSplit1, samplePos, 0.0)
-        : group == 2 ? textureLod(tSplit2, samplePos, 0.0)
-        : textureLod(tSplit3, samplePos, 0.0);
-      volData = mix(volData, groupData, along);
-    }
-
     vec3 grad = normalize(volData.rgb * 2.0 - 1.0) * rotMatrix;
     float dist = (volData.a * 2.0 - 1.0) * 2.0;
 
     // fluid sim interaction — read where the particle is drawn
     float pushForce = 0.0005;
-    vec4 wPos = uModelMatrix * vec4(carried, 1.0);
+    vec4 wPos = uModelMatrix * vec4(currentPos.xyz, 1.0);
     vec4 vPos = uViewMatrix * wPos;
     vec4 posProjected = uProjMatrix * vPos;
     vec2 uvScreen = (posProjected.xy / posProjected.w + 1.0) * 0.5;
@@ -598,14 +538,10 @@ const simulationShader = /* glsl */ `
     // friction
     currentVel.xyz *= frictionFPS(0.9, dtRatio);
 
-    // add vel to position — no walls, unless the page shows the footer's forcefield (uContain, WALLS):
-    // otherwise a push may carry it anywhere on screen, and the pulls above bring it back
+    // add vel to position — no walls: a push may carry it anywhere on screen, and the pulls above
+    // bring it back; standing over a stage (uContain, WALLS), never down through its floor
     currentPos.xyz += currentVel.xyz * dtRatio;
-    if (uContain > 0.5) {
-      currentPos.y = clamp(currentPos.y, ${WALLS.bottom.toFixed(3)}, ${WALLS.top.toFixed(3)});
-      float reach = length(currentPos.xz);
-      if (reach > ${WALLS.radius.toFixed(3)}) currentPos.xz *= ${WALLS.radius.toFixed(3)} / reach;
-    }
+    if (uContain > 0.5) currentPos.y = max(currentPos.y, ${WALLS.bottom.toFixed(3)});
 
     // wrapped diffuse light (GPU Gems 1, ch. 16) plus a little bounce
     vec3 lightPos = toShape * normalize(uLightPos);
@@ -629,10 +565,7 @@ const simulationShader = /* glsl */ `
   }
 `;
 
-/**
- * The footer's particle material, verbatim but for the split, which carries each particle on to its
- * group, and the colour (TONE), each bead in the stone of the part it's on
- */
+/** The footer's particle material, verbatim but for the colour (TONE): each bead in the stone of the part it's on */
 const particleVertexShader = /* glsl */ `
   uniform vec2 resolution;
   uniform sampler2D tTexture1;
@@ -640,13 +573,8 @@ const particleVertexShader = /* glsl */ `
   uniform float uSize;
   uniform float uTexSize;
 
-  // The parts' stones (voxel-field.js), the shape's and the groups' it splits into, read where the
-  // simulation reads their fields
+  // The parts' stones (voxel-field.js), read where the simulation reads the field
   uniform sampler3D tTone;
-  uniform sampler3D tToneSplit0;
-  uniform sampler3D tToneSplit1;
-  uniform sampler3D tToneSplit2;
-  uniform sampler3D tToneSplit3;
   uniform float uRotation;
   uniform float uCubeSize;
   uniform float uVolumeScale;
@@ -660,34 +588,24 @@ const particleVertexShader = /* glsl */ `
   varying float vTone;
 
   ${glslRotateY}
-  ${glslSplit}
+  ${glslBeadHash}
 
   void main() {
     vec4 posData = texture2D(tTexture1, texuv);
     vec4 velData = texture2D(tTexture2, texuv);
 
-    int group;
-    float along;
-    vec3 pos = posData.xyz + splitOffset(ivec2(texuv * uTexSize), group, along);
-    vec4 vPos = modelViewMatrix * vec4(pos, 1.0);
+    vec4 vPos = modelViewMatrix * vec4(posData.xyz, 1.0);
     float size = uSize;
 
     vShadow = posData.w;
     vVel = velData.w;
     vY = posData.y;
     // The bead's own grain, steady for its life: how far it falls from its part's light (TONE)
-    vGrain = splitHash(ivec2(texuv * uTexSize), 7u);
+    vGrain = beadHash(ivec2(texuv * uTexSize), 7u);
 
-    // The stone of the part it's on — or, as the shape splits, its group's
+    // The stone of the part it's on
     vec3 samplePos = rotateY(uRotation) * (posData.xyz / uCubeSize) * uVolumeScale + 0.5;
     vTone = textureLod(tTone, samplePos, 0.0).r;
-    if (along > 0.0) {
-      float groupTone = group == 0 ? textureLod(tToneSplit0, samplePos, 0.0).r
-        : group == 1 ? textureLod(tToneSplit1, samplePos, 0.0).r
-        : group == 2 ? textureLod(tToneSplit2, samplePos, 0.0).r
-        : textureLod(tToneSplit3, samplePos, 0.0).r;
-      vTone = mix(vTone, groupTone, along);
-    }
 
     gl_Position = projectionMatrix * vPos;
     gl_PointSize = size / length(vPos.xyz) * (resolution.y / 1300.0);
@@ -791,28 +709,12 @@ const backgroundFragmentShader = /* glsl */ `
   uniform float uTime;
   uniform float uAspect;
 
-  // The split's elements (Other services' cards' pictures): x0, y0, x1, y1 in pixels from the
-  // canvas's bottom left, and their corners' radius
-  uniform vec4 uSplitRects[${SPLIT.groups}];
-  uniform int uSplitRectCount;
-  uniform float uSplitRadius;
-  uniform vec2 uCanvasSize;
-
-  // Outside them, how far the night has gone to --color-void (view.blackout: Other services is black)
-  uniform vec3 uVoidLab;
-  uniform float uBlackout;
-
   // Home: the page's sky, drawn for the frame (drawStars)
   uniform sampler2D tStars;
 
   varying vec2 vUv;
 
   ${glslNightGradient}
-
-  float roundedBox(vec2 p, vec2 halfSize, float radius) {
-    vec2 q = abs(p) - halfSize + radius;
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
-  }
 
   #ifdef STARS
   void main() {
@@ -822,23 +724,7 @@ const backgroundFragmentShader = /* glsl */ `
   void main() {
     // The drifting night (night-gradient.js), the same field the Home hero's sphere sits in
     float amount = nightAmount(vUv, uAspect, uTime);
-    vec3 lab = mix(mix(uNightLab, uGlowLab, amount), uVoidLab, uBlackout);
-
-    // Each split element keeps the haze it had on a canvas of its own (bg-night-haze): night,
-    // deepening a little down its lower half, and a glow rising from its bottom edge
-    vec2 px = vUv * uCanvasSize;
-    for (int i = 0; i < ${SPLIT.groups}; i++) {
-      if (i >= uSplitRectCount) break;
-      vec4 rect = uSplitRects[i];
-      vec2 halfSize = (rect.zw - rect.xy) * 0.5;
-      vec2 centre = rect.xy + halfSize;
-      float inside = 1.0 - smoothstep(-0.75, 0.75, roundedBox(px - centre, halfSize, uSplitRadius));
-      float down = clamp((rect.w - px.y) / (2.0 * halfSize.y), 0.0, 1.0);
-      float base = 0.2 * clamp((down - 0.4) / 0.6, 0.0, 1.0);
-      vec2 glow = (px - vec2(centre.x, rect.y + 0.08 * halfSize.y)) / (halfSize * vec2(1.5, 0.9));
-      float haze = mix(base, 1.0, 0.75 * clamp(1.0 - length(glow), 0.0, 1.0));
-      lab = mix(lab, mix(uNightLab, uGlowLab, haze), inside);
-    }
+    vec3 lab = mix(uNightLab, uGlowLab, amount);
 
     gl_FragColor = vec4(max(oklabToLinear(lab), 0.0), 1.0);
   }
@@ -890,8 +776,6 @@ class ParticleVolume {
   /** The mouse on the page (client px), null while it's off it; the shape's lean towards it (radians about x and y) */
   mouse = null;
   lean = new Vector2();
-  /** Undoes the shape's turn and lean, to place the split's groups */
-  unturn = new Quaternion();
   /**
    * Turning round into the next shape (FLIP): how far (radians about its upright axis), whether it's under
    * way; the shape's turn and lean without it — what its platform keeps to
@@ -964,13 +848,13 @@ class ParticleVolume {
     const particles = host.clientWidth >= DETAIL.minWidth ? this.detail.particles : this.detail.phone;
     const size = Math.max(Math.ceil(Math.sqrt(particles) / 4) * 4, 4);
     this.scene = new Scene();
-    this.camera = new PerspectiveCamera(IGLOO.fov, 1, 0.1, 100);
+    this.camera = new PerspectiveCamera(FIELD.fov, 1, 0.1, 100);
     this.pass = new Pass();
     this.fluid = new Fluid(this.renderer, this.pass);
 
     // Simulation: positions (xyz + shade) and velocities (xyz + smoothed speed), from anywhere in the cube
     const positions = new Float32Array(size * size * 4);
-    const half = IGLOO.cubeSize * 0.5;
+    const half = FIELD.cubeSize * 0.5;
     for (let i = 0; i < particles; i++) {
       positions[i * 4] = MathUtils.lerp(-half, half, Math.random());
       positions[i * 4 + 1] = MathUtils.lerp(-half, half, Math.random());
@@ -1005,7 +889,7 @@ class ParticleVolume {
     const atOnce = Boolean(this.view.formed) || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.volume = createVoxelVolume(source, {
       resolution: atOnce ? this.detail.volume : DRAFT_VOLUME,
-      fill: IGLOO.volumeFill,
+      fill: FIELD.volumeFill,
     });
     // Where it stands, should it land
     this.foot = footOf(shapes[shape] ?? shapes.gear);
@@ -1016,22 +900,11 @@ class ParticleVolume {
     if (!atOnce) this.draft = this.volume;
     this.shapeTimer = window.setTimeout(() => this.makeShapeVolumes(), 3500);
 
-    // The split (updateSplit): shared by the simulation and the drawing, which both carry each
-    // particle on to its group. The volumes the groups settle on are made a few seconds in, after
-    // the entrance, when the page has named its targets (view.targets)
-    this.splitUniforms = {
-      uSplit: { value: 0 },
-      uSplitCount: { value: 0 },
-      uSplitCenters: { value: Array.from({ length: SPLIT.groups }, () => new Vector3()) },
-    };
-    this.splitVolumes = new Map();
-    this.splitTimer = window.setTimeout(() => this.makeSplitVolumes(), 3000);
-
     // Where a particle is in the shape's volume: the simulation reads the field there, the drawing
     // the parts' stones (TONE)
     this.volumeUniforms = {
-      uCubeSize: { value: IGLOO.cubeSize },
-      uVolumeScale: { value: IGLOO.volumeScale },
+      uCubeSize: { value: FIELD.cubeSize },
+      uVolumeScale: { value: FIELD.volumeScale },
       uRotation: { value: 0 },
     };
 
@@ -1046,12 +919,6 @@ class ParticleVolume {
         uProjMatrix: { value: new Matrix4() },
         ...this.volumeUniforms,
         tVolume: { value: this.volume.field },
-        // The groups' volumes once made — till then any volume, unread
-        tSplit0: { value: this.volume.field },
-        tSplit1: { value: this.volume.field },
-        tSplit2: { value: this.volume.field },
-        tSplit3: { value: this.volume.field },
-        ...this.splitUniforms,
         uLightPos: { value: new Vector3(...LIGHT) },
         uInteractForce: { value: 0 },
         uShimmer: { value: SHIMMER },
@@ -1084,11 +951,6 @@ class ParticleVolume {
         tTexture2: { value: null },
         ...this.volumeUniforms,
         tTone: { value: this.volume.tone },
-        // The groups' stones once made — till then any, unread
-        tToneSplit0: { value: this.volume.tone },
-        tToneSplit1: { value: this.volume.tone },
-        tToneSplit2: { value: this.volume.tone },
-        tToneSplit3: { value: this.volume.tone },
         // Linear values from the CSS tokens' sRGB hex (read below), as THREE.Color holds them
         uColorInitial: { value: new Color(1, 1, 1) },
         uColorDark: { value: new Color(1, 1, 1) },
@@ -1098,9 +960,8 @@ class ParticleVolume {
         uColorFast: { value: new Color(1, 1, 1) },
         // More particles, smaller beads: as much light in all, finer-grained (updateView keeps
         // them that size on screen when a landing lengthens the lens)
-        uSize: { value: IGLOO.pointSize * Math.sqrt(IGLOO.particles / particles) },
+        uSize: { value: FIELD.pointSize * Math.sqrt(FIELD.particles / particles) },
         uTexSize: { value: size },
-        ...this.splitUniforms,
         uLightPos: { value: new Vector3(...LIGHT) },
         uVisible: { value: 0 },
         uAlpha: { value: 0 },
@@ -1182,10 +1043,10 @@ class ParticleVolume {
     this.composer.addPass(
       new EffectPass(
         this.camera,
-        new ParticleBloom(this.bloomSource, { blendFunction: BlendFunction.SCREEN, mipmapBlur: true, ...IGLOO.bloom }),
+        new ParticleBloom(this.bloomSource, { blendFunction: BlendFunction.SCREEN, mipmapBlur: true, ...FIELD.bloom }),
       ),
     );
-    // Home's What we do (a view with a `cut`): the IGLOO clone's ice cuts (src/lib/ice-cut.js), its
+    // Home's What we do (a view with a `cut`): the ice cuts (src/lib/ice-cut.js), its
     // side of each — coming in out of the hero (view.cut), the frame below the crack, jolted and
     // smeared as the clone's second scene, and the night alone above it, the hero over it there;
     // leaving for Clients (view.cutOut), the frame above the crack as the clone's first scene, the
@@ -1258,12 +1119,12 @@ class ParticleVolume {
 
   /**
    * The first shape's full volume, baked off the page's thread (bakeVoxelVolume), takes over from
-   * its draft — wherever that still is: the shape's own textures, and the split's till its groups'
-   * are made. A switch to another shape meanwhile keeps what it set.
+   * its draft — wherever that still is in the shape's textures. A switch to another shape meanwhile
+   * keeps what it set.
    */
   refineVolume(source) {
     const { draft, shapeName } = this;
-    bakeVoxelVolume(source, { resolution: this.detail.volume, fill: IGLOO.volumeFill }).then(async (volume) => {
+    bakeVoxelVolume(source, { resolution: this.detail.volume, fill: FIELD.volumeFill }).then(async (volume) => {
       if (this.disposed) return volume.dispose();
       // Up to the GPU a few slices a frame first, not all at once by the frame that first draws with it
       await this.uploadVolume(volume);
@@ -1595,7 +1456,6 @@ class ParticleVolume {
   createBackground() {
     const night = readHex(this.host, "--color-night") ?? [0, 0, 0];
     const glow = readHex(this.host, "--color-night-glow") ?? night;
-    const black = readHex(this.host, "--color-void") ?? [0, 0, 0];
     const mesh = new Mesh(
       createFullscreenTriangle(),
       new ShaderMaterial({
@@ -1604,12 +1464,6 @@ class ParticleVolume {
           uGlowLab: { value: toOklab(glow) },
           uTime: { value: 0 },
           uAspect: { value: 1 },
-          uSplitRects: { value: Array.from({ length: SPLIT.groups }, () => new Vector4()) },
-          uSplitRectCount: { value: 0 },
-          uSplitRadius: { value: 0 },
-          uCanvasSize: { value: new Vector2(1, 1) },
-          uVoidLab: { value: toOklab(black) },
-          uBlackout: { value: 0 },
           tStars: { value: this.backgroundTarget.texture },
         },
         defines: this.sky ? { STARS: "" } : {},
@@ -1710,7 +1564,6 @@ class ParticleVolume {
     // The footer's point size reads the height its field of view spans
     this.material.uniforms.resolution.value.set(width * pixelRatio, fullHeight * pixelRatio);
     this.background.material.uniforms.uAspect.value = this.aspect;
-    this.background.material.uniforms.uCanvasSize.value.set(width, canvasHeight);
 
     if (this.still) {
       this.updateCamera();
@@ -1736,8 +1589,8 @@ class ParticleVolume {
     this.points.visible = presence > 0;
     this.material.uniforms.uPresence.value = MathUtils.clamp(presence, 0, 1);
 
-    // How far into a landing (LAND, with the page's changes), if the page has one under way — in
-    // the clone's links room (LAND.room), the particles are kept inside its forcefield
+    // How far into a landing (LAND, with the page's changes), if the page has one under way — over
+    // a stage (LAND.room), the particles are kept off its floor (WALLS)
     const target = land > 0 ? this.view.landTarget?.getBoundingClientRect() : null;
     const landing = target ? Math.min(land, 1) : 0;
     const fit = this.landFit;
@@ -1762,10 +1615,10 @@ class ParticleVolume {
     }
     // The lens — opening on to `wide` as view.wide goes to 1 — and the beads kept the size they'd be
     // through the footer's (a bead's size falls with distance)
-    const lens = MathUtils.lerp(IGLOO.fov, fit.fov, landing);
+    const lens = MathUtils.lerp(FIELD.fov, fit.fov, landing);
     const widen = fit.wide ? MathUtils.clamp(this.view.wide ?? 0, 0, 1) : 0;
     const fov = MathUtils.lerp(lens, fit.wide ?? lens, widen);
-    const zoom = Math.tan(MathUtils.degToRad(IGLOO.fov / 2)) / Math.tan(MathUtils.degToRad(fov / 2));
+    const zoom = Math.tan(MathUtils.degToRad(FIELD.fov / 2)) / Math.tan(MathUtils.degToRad(fov / 2));
     this.camera.fov = fov;
     this.material.uniforms.uSize.value = this.pointSize * zoom;
     // Receding, the camera doesn't close in for the wider lens — it pulls back instead
@@ -1807,8 +1660,8 @@ class ParticleVolume {
     const { fullHeight, canvasHeight } = this.box;
     const fit = this.landFit;
     // The foot, turned and leaning with the shape, and how far below the centre it shows (at its
-    // depth) — a spinning shape's on its upright axis, which it turns about; in the clone's links
-    // room, the room's floor under the shape's middle, as the clone has it (WALLS.floor)
+    // depth) — a spinning shape's on its upright axis, which it turns about; over a stage, the
+    // stage's top under the shape's middle (WALLS.floor)
     const foot = this.footWorld.copy(this.foot);
     if (this.view.spin) foot.x = 0;
     if (fit.room) foot.set(0, WALLS.floor, 0);
@@ -1830,7 +1683,7 @@ class ParticleVolume {
     this.platformPosition.copy(foot).y -= below + gap;
 
     // Its podium's top on screen: drawn from just below the canvas to well above it (its floor reaches
-    // down). A wide floor's far rim (its reach, igloo-floor.js) shows well above its top through a
+    // down). A wide floor's far rim (its reach, stage-floor.js) shows well above its top through a
     // near lens: drawn as soon as that's on screen, or it would pop in under a room already there
     const top = rest + footDown + gap * this.pixelsPerUnit * perspective;
     const rim = this.rimWorld
@@ -1844,7 +1697,12 @@ class ParticleVolume {
     // over a see-through one (an expertise hero's reel)
     const shown = presence > 0 && target.bottom > 0 && top > -0.6 * fullHeight;
     platform.mesh.visible = shown && this.entrance.floor > 0 && Math.min(top, rimTop) < canvasHeight + 2;
-    platform.update(this.time, presence * this.entrance.floor);
+    // (its lights come on with the room, where there's one)
+    platform.update(
+      this.time,
+      presence * this.entrance.floor,
+      presence * (room ? this.entrance.room : this.entrance.floor),
+    );
     platform.mesh.matrix.compose(
       this.platformPosition,
       this.baseQuaternion,
@@ -1876,8 +1734,8 @@ class ParticleVolume {
   }
 
   /**
-   * The platform (the landing's: brick-platform.js, or igloo-floor.js — and with LAND.room the rest
-   * of the clone's links room on it, igloo-room.js), loaded once the page has a landing — at once if
+   * The platform (the landing's: brick-platform.js, or stage-floor.js — and with LAND.room the air
+   * over it, stage-room.js), made once the page has a landing — at once if
    * it's already under way, else when the browser has a moment after the entrance
    */
   preparePlatform() {
@@ -1889,9 +1747,9 @@ class ParticleVolume {
       const fit = this.landFit;
       const loading =
         fit.platform === "floor"
-          ? loadIglooFloor({ anisotropy })
-          : loadBrickPlatform({ size: SHAPE_SIZE, light: IGLOO.light, anisotropy });
-      const roomLoading = fit.room ? loadIglooRoom({ anisotropy }) : Promise.resolve(null);
+          ? loadStageFloor()
+          : loadBrickPlatform({ size: SHAPE_SIZE, light: FIELD.light, anisotropy });
+      const roomLoading = fit.room ? loadStageRoom() : Promise.resolve(null);
       return Promise.all([loading, roomLoading]).then(([platform, room]) => {
         if (this.disposed) {
           platform?.dispose();
@@ -1911,8 +1769,8 @@ class ParticleVolume {
         this.scene.add(platform.mesh);
         if (room) {
           this.room = room;
-          // Its light blooms, as everything in the clone's room did
-          room.meshes.forEach((mesh) => mesh.layers.enable(BLOOM_LAYER));
+          // What of it is light blooms (its air doesn't)
+          (room.glowing ?? room.meshes).forEach((mesh) => mesh.layers.enable(BLOOM_LAYER));
           room.group.visible = false;
           this.scene.add(room.group);
         }
@@ -1933,73 +1791,6 @@ class ParticleVolume {
   }
 
   /**
-   * The split, every frame: the page's view.targets ([{ shape, scale, element }] — Other services'
-   * cards) and view.split, how far the shape has parted into them (0–1). Each target's group is
-   * set where its element is on screen, as far back as makes it the size it would be on a canvas
-   * of the element's own (FRAME, times the target's scale) — so its beads, and the pointer's stir,
-   * look as they would there too — and the background gives the element the haze it had. The
-   * shape only splits once every target's volume is made.
-   */
-  updateSplit() {
-    const targets = (this.view.targets ?? []).slice(0, SPLIT.groups);
-    const { uSplit, uSplitCount, uSplitCenters } = this.splitUniforms;
-    const background = this.background.material.uniforms;
-    background.uBlackout.value = MathUtils.clamp(this.view.blackout ?? 0, 0, 1);
-    if (!targets.length || !this.box) {
-      uSplitCount.value = 0;
-      background.uSplitRectCount.value = 0;
-      return;
-    }
-
-    const canvas = this.renderer.domElement.getBoundingClientRect();
-    const { width, fullHeight } = this.box;
-    // The shape's centre on screen, and its size there
-    const originX = canvas.left + width / 2 + this.offset;
-    const originY = canvas.top + fullHeight / 2 + this.rise;
-    const shapePixels = SHAPE_SIZE * this.pixelsPerUnit;
-    // Offsets go in the shape's own frame, which may be turned and leaning: each group stays at its
-    // element and leans there, about its own centre
-    this.unturn.copy(this.points.quaternion).invert();
-    let near = false;
-
-    targets.forEach((target, index) => {
-      const rect = target.element.getBoundingClientRect();
-      near ||= rect.top < window.innerHeight * 2.5;
-      const size = Math.min(FRAME.heightShare * rect.height * (target.scale ?? 1), FRAME.widthShare * rect.width);
-      // How many times farther away than the shape the group sits, and its pixels per model unit there
-      const depth = shapePixels / Math.max(size, 1);
-      const unit = this.pixelsPerUnit / depth;
-      // Screen right is the model's −x, screen down its −y; the camera looks along +z
-      const x = -(rect.left + rect.width / 2 - originX) / unit;
-      const y = -(rect.top + rect.height / 2 - originY) / unit;
-      const z = this.distance * (depth - 1);
-      uSplitCenters.value[index].set(x, y, z).applyQuaternion(this.unturn);
-      background.uSplitRects.value[index].set(
-        rect.left - canvas.left,
-        canvas.bottom - rect.bottom,
-        rect.right - canvas.left,
-        canvas.bottom - rect.top,
-      );
-    });
-    background.uSplitRectCount.value = targets.length;
-    this.splitRadius ??= parseFloat(getComputedStyle(targets[0].element).borderTopLeftRadius) || 0;
-    background.uSplitRadius.value = this.splitRadius;
-
-    // Coming up already: make the volumes now rather than wait
-    if (near) this.makeSplitVolumes();
-    const ready = targets.every((target) => this.splitVolumes.has(target.shape));
-    if (ready) {
-      targets.forEach((target, index) => {
-        const volume = this.splitVolumes.get(target.shape);
-        this.simulation.uniforms[`tSplit${index}`].value = volume.field;
-        this.material.uniforms[`tToneSplit${index}`].value = volume.tone;
-      });
-    }
-    uSplitCount.value = ready ? targets.length : 0;
-    uSplit.value = ready ? MathUtils.clamp(this.view.split ?? 0, 0, 1) : 0;
-  }
-
-  /**
    * Turns into another shape (ParticleVolume's morph) — the page having gone `direction` (1 on, −1
    * back; else by its order) — updateShape() takes it up on the next frame
    */
@@ -2017,7 +1808,7 @@ class ParticleVolume {
     const name = (this.view.shapes ?? []).find((candidate) => shapes[candidate] && !this.shapeVolumes.has(candidate));
     if (!name) return;
     this.bakingShape = true;
-    bakeVoxelVolume(shapes[name], { resolution: this.detail.volume, fill: IGLOO.volumeFill })
+    bakeVoxelVolume(shapes[name], { resolution: this.detail.volume, fill: FIELD.volumeFill })
       // Up to the GPU a few slices a frame, so the switch to it doesn't upload it all at once
       .then(async (volume) => {
         await this.uploadVolume(volume);
@@ -2036,14 +1827,14 @@ class ParticleVolume {
   /**
    * Another shape, when the page asks (view.shape): the simulation pulls the particles onto its
    * volume while a burst of noise scatters them (SWITCH) — or the footer's own change of link
-   * (view.switch "igloo": ENTRY) — or the shape turns round into it (view.switch "flip": FLIP) — or,
+   * (view.switch "burst": ENTRY) — or the shape turns round into it (view.switch "flip": FLIP) — or,
    * with reduced motion, they're settled straight onto it. Asked again while it's turning round, it
    * becomes the latest shape asked for. Returns whether it changed.
    */
   updateShape() {
     const name = this.view.shape;
     if (!name || name === this.shapeName || !shapes[name] || this.flipping) return false;
-    if (this.view.switch === "igloo") {
+    if (this.view.switch === "burst") {
       this.becomeShape(name, 0);
       this.burst(ENTRY.noise, ENTRY.duration, 1);
       if (!this.still) this.simulation.uniforms.uRotation.value = ENTRY.reset;
@@ -2070,17 +1861,17 @@ class ParticleVolume {
   /**
    * Becomes `name`, its particles given a burst of `noise` to gather by (none: the caller gives
    * its own). It stands where the first shape stood: the shape moves so its foot meets the first
-   * one's — a spinning shape only up or down, on the axis it turns about; in the clone's links room
-   * not at all, every shape centred as the clone's were — so a landing platform (placed under that
-   * foot) stays put as the shapes change; and that stirs, as the Igloo's floor did when its link
-   * changed, on or back: the way the page says it went (view.direction — past the last shape and
+   * one's — a spinning shape only up or down, on the axis it turns about; over a stage not at all,
+   * every shape centred — so a landing platform (placed under that
+   * foot) stays put as the shapes change; and that stirs, its terraces spinning on, on or
+   * back: the way the page says it went (view.direction — past the last shape and
    * round to the first is still on), or by the page's order.
    */
   becomeShape(name, noise) {
     if (!shapes[name] || name === this.shapeName) return;
     let volume = this.shapeVolumes.get(name);
     if (!volume) {
-      volume = createVoxelVolume(shapes[name], { resolution: this.detail.volume, fill: IGLOO.volumeFill });
+      volume = createVoxelVolume(shapes[name], { resolution: this.detail.volume, fill: FIELD.volumeFill });
       this.shapeVolumes.set(name, volume);
     }
     // The page's order: the first shape, then its others
@@ -2128,27 +1919,6 @@ class ParticleVolume {
         onComplete: () => (uBurstMotion.value = MOTION),
       },
     );
-  }
-
-  /** Makes the targets' volumes, one after another, off the page's thread (bakeVoxelVolume) */
-  makeSplitVolumes() {
-    if (this.disposed || this.bakingSplit) return;
-    const shape = (this.view.targets ?? []).map((target) => target.shape).find((name) => !this.splitVolumes.has(name));
-    if (!shape) return;
-    this.bakingSplit = true;
-    bakeVoxelVolume(shapes[shape] ?? shapes.gear, { resolution: this.detail.volume, fill: IGLOO.volumeFill })
-      // Up to the GPU a few slices a frame before the split draws with it
-      .then(async (volume) => {
-        await this.uploadVolume(volume);
-        return volume;
-      })
-      .then((volume) => {
-        this.bakingSplit = false;
-        if (this.disposed || this.splitVolumes.has(shape)) return volume.dispose();
-        this.splitVolumes.set(shape, volume);
-        this.makeSplitVolumes();
-        return undefined;
-      });
   }
 
   /**
@@ -2212,8 +1982,8 @@ class ParticleVolume {
   }
 
   /**
-   * The landing's floor and room come in, the shape there (INTRO.landing): the floor opens from its
-   * middle out, its pieces stirring as on a landing, then the forcefield and the ring come up round the shape
+   * The landing's stage and room come in, the shape there (INTRO.landing): the stage opens from its
+   * middle out, its terraces stirring as on a landing, then its lights come on and the air over it comes up
    */
   bringRoom() {
     const { floor, gap, walls } = INTRO.landing;
@@ -2253,7 +2023,7 @@ class ParticleVolume {
       const landAt = land > 0 && landTarget ? Math.round(landTarget.getBoundingClientRect().top) : 0;
       // (Home's sky: whenever it changes — the hero's still turning it, the page holding it back)
       const sky = this.sky ? skyVersion() : 0;
-      const place = `${left} ${width} ${scale} ${turn} ${presence} ${land} ${landAt} ${Boolean(this.platform)} ${this.shapeName} ${this.view.cut} ${this.view.cutOut} ${this.view.pull} ${this.view.headAt} ${this.view.footAt} ${sky}`;
+      const place = `${left} ${width} ${scale} ${turn} ${presence} ${land} ${drop} ${landAt} ${Boolean(this.platform)} ${this.shapeName} ${this.view.cut} ${this.view.cutOut} ${this.view.pull} ${this.view.headAt} ${this.view.footAt} ${sky}`;
       if (place === drawn) return;
       drawn = place;
       this.updateCamera();
@@ -2298,7 +2068,7 @@ class ParticleVolume {
       if (this.visible && !covered && (this.sky || (this.view.hidden && !this.nightOnly))) this.renderNight();
       return;
     }
-    // In 60fps frames, capped (as the Igloo engine's) so a long pause doesn't fling the particles
+    // In 60fps frames, capped so a long pause doesn't fling the particles
     const ratio = Math.min(deltaTime / (1000 / 60), 5);
     this.time += deltaTime / 1000;
     this.preparePlatform();
@@ -2310,7 +2080,6 @@ class ParticleVolume {
     }
     this.updateLean(deltaTime / 1000);
     this.updateCamera();
-    this.updateSplit();
     this.updateShimmer(deltaTime / 1000);
     this.updateRoomSound();
     // Just come down onto the platform (it was coming up a moment ago)
@@ -2557,13 +2326,11 @@ class ParticleVolume {
     this.disposed = true;
     setBackdropDrawing(this, false);
     if (this.view.sound) siteSound.setLevel("particles", 0);
-    window.clearTimeout(this.splitTimer);
     window.clearTimeout(this.platformTimer);
     window.clearTimeout(this.shapeTimer);
     this.cancelPlatformIdle?.();
     this.platform?.dispose();
     this.room?.dispose();
-    this.splitVolumes.forEach((volume) => volume.dispose());
     this.shapeVolumes.forEach((volume) => volume !== this.volume && volume.dispose());
     if (this.draft !== this.volume) this.draft?.dispose();
     this.motion.revert();
@@ -2605,8 +2372,7 @@ class ParticleVolume {
  * the room's files fetched and the baking worker started, so the page's stage has them the moment it's built
  */
 export function warmParticleVolume() {
-  preloadIglooFloor();
-  preloadIglooRoom();
+  preloadStageFloor();
   warmBaker();
 }
 

@@ -1,22 +1,30 @@
 /*
- * The site's sound — the IGLOO clone's own (igloo.inc's audio, in public/audio/igloo/: its music,
- * its wind, the igloo's hum and its UI cues), played as the clone's SiteAudio and AudioController
- * play them: the music under every page at 0.2; on Home's hero the wind at 0.4 while the planet is
- * there, the igloo's hum at 0.5 while the pointer pushes the gate's bricks, and the short blip at
- * 0.3 as each idea comes up beside the halves — and its manifesto's cue at 0.3 as the hero's words
- * scramble in, the short blip as they go; in What we do the clone's links room — its
- * particles' sound, low while the room's in view and swelling as the pointer moves over them or the
- * service changes, and its cues at 0.3: its long blip as the service changes, its logo tick on an
- * arrow; everything fading in and out over the clone's 0.35 s.
+ * The site's sound — its own original audio (public/audio/site/, composed and rendered for Zerror
+ * Studios, no third-party recordings), played at the levels the IGLOO clone's SiteAudio and
+ * AudioController used: the music under every page at 0.2; on Home's hero the wind at 0.4 while the
+ * planet is there, the gate's hum at 0.5 while the pointer pushes its bricks, and the short tick at
+ * 0.3 as each idea comes up beside the halves — and the scramble's chatter at 0.3 as the hero's words
+ * scramble in, the short tick as they go; in What we do's links room the particles' shimmer, low
+ * while the room's in view and swelling as the pointer moves over them or the service changes, and
+ * its cues at 0.3: the long glide as the service changes, the two-note blip on an arrow; everything
+ * fading in and out over 0.35 s.
  *
- * These are Igloo Inc.'s recordings: before the site goes live Zerror needs their permission to use
- * them, or other files in their place — change SOUNDS (each file as .ogg, with an .m4a beside it
- * for browsers that can't decode Ogg Opus).
+ * The files, each an .ogg (Opus) with an .m4a (AAC) beside it for browsers that can't decode Ogg Opus:
+ *   music      3:12 loop — C# Dorian / E Lydian: breathing saw pads round a held D#, a soft sub,
+ *              glass-bell motifs and plucks, one slow swell up and back down
+ *   wind       58.24 s loop — night wind over the land, gusting, no whistle
+ *   hum        28.8 s loop — a warm C# drone, its partials beating slowly, a faint electric shimmer
+ *   particles  14.4 s loop — a fine granular shimmer with sparkles on top
+ *   ui-short   a soft tactile tick                ui-long  a glide into a glass fifth
+ *   manifesto  digital chatter settling on a tone  logo     two glass notes, up a fourth
+ * Each is as loud as the file it replaced, so the volumes here hold. The loops decode to exactly
+ * their length and run on seamlessly: lengths of whole AAC and Opus frames that stay whole when a
+ * browser resamples them to 44.1 kHz, encoded with a pre-roll the containers trim (Ogg pre-skip and
+ * end trim, the MP4 edit list) — keep that in mind if they're ever re-encoded.
  *
- * Off until the visitor enters the site — the loading screen's Enter the experience button turns it on
- * (Loader; the user, 2026-12-12) — as browsers only let sound start from a click or a key, and
- * nothing is downloaded until then. SoundToggle turns it off and on again; a new visit starts over,
- * off till its own press. It fades out while the tab is hidden.
+ * Off till the visitor turns it on with SoundToggle (Sound: Off / On, bottom right; the design team,
+ * 2026-12-18) — browsers only let sound start from a click or a key, and nothing is downloaded till
+ * then; a new visit starts over, off. It fades out while the tab is hidden.
  *
  *   siteSound.setOn(true | false)       the toggle
  *   siteSound.subscribe(listener)       for the toggle's state; siteSound.on
@@ -27,31 +35,31 @@
  */
 
 /**
- * The sounds: the file (without its extension), its volume (the clone's), and how fast its level
- * follows (seconds — the hum as the clone eases its igloo volume, 0.1 a frame)
+ * The sounds: the file (without its extension), its volume (the clone's level), and how fast its
+ * level follows (seconds — the hum eased as the clone eased its own, 0.1 a frame)
  */
 const SOUNDS = {
-  music: { file: "/audio/igloo/music", volume: 0.2, follow: 0.35 },
-  wind: { file: "/audio/igloo/wind", volume: 0.4, follow: 0.1 },
-  hum: { file: "/audio/igloo/igloo", volume: 0.5, follow: 0.16 },
-  // What we do's particles, as the clone's links room plays them: its level is the clone's own
-  // volume for them (particle-volume.js ROOM_SOUND), set straight away as the clone sets it
-  particles: { file: "/audio/igloo/particles", volume: 1, follow: 0.01 },
+  music: { file: "/audio/site/music", volume: 0.2, follow: 0.35 },
+  wind: { file: "/audio/site/wind", volume: 0.4, follow: 0.1 },
+  hum: { file: "/audio/site/hum", volume: 0.5, follow: 0.16 },
+  // What we do's particles: its level comes from particle-volume.js ROOM_SOUND (the clone's
+  // numbers), set straight away
+  particles: { file: "/audio/site/particles", volume: 1, follow: 0.01 },
 };
 
 /**
- * The cues, each played once as something happens: the file, its volume (the clone's), and the
- * least time between two plays (seconds — a few points coming up together blip one after another)
+ * The cues, each played once as something happens: the file, its volume (the clone's level), and
+ * the least time between two plays (seconds — a few points coming up together tick one after another)
  */
 const CUES = {
-  point: { file: "/audio/igloo/ui-short", volume: 0.3, gap: 0.08 },
-  // Home's hero words scrambling in (text-scramble.js), as the clone's manifesto plays it
-  manifesto: { file: "/audio/igloo/manifesto", volume: 0.3, gap: 0.08 },
-  // Home's What we do, as the clone's links room: a change of service, and the pointer on an arrow
-  switch: { file: "/audio/igloo/ui-long", volume: 0.3, gap: 0.08 },
-  arrow: { file: "/audio/igloo/logo", volume: 0.3, gap: 0.08 },
+  point: { file: "/audio/site/ui-short", volume: 0.3, gap: 0.08 },
+  // Words scrambling in (text-scramble.js): the chatter of the glyphs, settling as they do
+  manifesto: { file: "/audio/site/manifesto", volume: 0.3, gap: 0.08 },
+  // Home's What we do: a change of service, and the pointer on an arrow
+  switch: { file: "/audio/site/ui-long", volume: 0.3, gap: 0.08 },
+  arrow: { file: "/audio/site/logo", volume: 0.3, gap: 0.08 },
   // Any click on the page's links, buttons and controls (the user, 2026-12-09)
-  click: { file: "/audio/igloo/ui-short", volume: 0.3, gap: 0.05 },
+  click: { file: "/audio/site/ui-short", volume: 0.3, gap: 0.05 },
 };
 
 /** What counts as clickable for the click cue; `data-no-click-sound` on an element (or around it) keeps it quiet */
@@ -80,7 +88,7 @@ class SiteSound {
 
   constructor() {
     if (typeof window === "undefined") return;
-    // Every visit opens with the sound off (the user, 2026-12-09) — entering the site turns it on (Loader), the toggle off and on
+    // Every visit opens with the sound off (the user, 2026-12-09) — SoundToggle turns it on and off
     document.addEventListener("visibilitychange", () => this.onVisibility());
     // A click on anything clickable clicks (play() stays quiet while the sound's off)
     document.addEventListener(

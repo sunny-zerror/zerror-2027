@@ -1,5 +1,5 @@
 /*
- * The IGLOO clone's ice cut (its webgl/compositor/CompositeMaterial.js, driven by MainController.js):
+ * The ice cut (first ported from the IGLOO clone's section composite; textures our own since 2026-12-18):
  * the crack between two scenes — frosted along its edge by a texture of ice, its blocks jolted
  * sideways, both sides smeared with chromatic aberration about it. The clone's crack climbs the
  * screen on a slant, its first scene drifting up only a little above it, its second rising the last

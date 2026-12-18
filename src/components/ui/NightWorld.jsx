@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
-import { IGLOO_LAND_FILES } from "@/lib/igloo-land";
+import { LAND_FILES } from "@/lib/land-files";
 import { warmUp } from "@/lib/webgl/cover";
 import { cn } from "@/utils/cn";
 
@@ -32,8 +32,8 @@ export default function NightWorld({ ahead, preload: early = false, rise = false
 
   if (early) {
     const fetched = { as: "fetch", crossOrigin: "anonymous" };
-    preload(IGLOO_LAND_FILES.url, { ...fetched, media: IGLOO_LAND_FILES.wide });
-    preload(IGLOO_LAND_FILES.small, { ...fetched, media: `not all and ${IGLOO_LAND_FILES.wide}` });
+    preload(LAND_FILES.url, { ...fetched, media: LAND_FILES.wide });
+    preload(LAND_FILES.small, { ...fetched, media: `not all and ${LAND_FILES.wide}` });
   }
 
   useEffect(() => {

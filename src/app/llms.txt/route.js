@@ -1,77 +1,44 @@
 import { siteConfig, siteRoutes } from "@/config/site";
-import { faqs } from "@/data/faqs";
-import { projects } from "@/data/projects";
-import { services } from "@/data/services";
-import { formatAddress, formatList } from "@/utils/format";
-import { absoluteUrl } from "@/utils/url";
+import { projectsForSearch } from "@/data/projects";
+import { sameAs } from "@/lib/schema";
+import { pageUrl } from "@/lib/seo";
 
 /*
- * /llms.txt — a plain-text brief on the brand for AI assistants (llmstxt.org), written from
- * site.js and the data files at build time, so it never drifts from the site itself.
+ * /llms.txt — a plain-text brief on the brand for AI assistants (llmstxt.org), in the SEO plan's
+ * words (03-SEO-files/llms.txt). Written from site.js (the summary, overview, what the studio is
+ * known for, its facts, pages and profiles) and src/data/projects.js (the case studies) at build
+ * time, so it never drifts from the site itself.
  */
 export const dynamic = "force-static";
 
 const section = (title, lines) => (lines.length ? [`## ${title}`, "", ...lines, ""] : []);
+const bullets = (lines) => lines.map((line) => `- ${line}`);
 
 export function GET() {
-  const { name, description, summary, entity, contact, address, socials } = siteConfig;
+  const { name, summary, overview, contact, entity } = siteConfig;
 
-  const facts = [
-    ["Website", absoluteUrl("/")],
-    ["Also known as", formatList(siteConfig.alternateNames)],
-    ["Role", entity.jobTitle],
-    ["Works at", entity.worksFor.name],
-    ["Founded", entity.foundingDate],
-    ["Founders", formatList(entity.founders.map((founder) => founder.name))],
-    ["Based in", formatAddress(address)],
-    ["Serves", formatList(entity.areaServed)],
-    ["Expertise", formatList(entity.knowsAbout)],
-  ]
-    .filter(([, value]) => value)
-    .map(([label, value]) => `- ${label}: ${value}`);
-
-  const contactLines = [
-    contact.email && `- Email: ${contact.email}`,
-    contact.phone && `- Phone: ${contact.phone}`,
-    contact.whatsapp && `- WhatsApp: https://wa.me/${contact.whatsapp.replace(/\D/g, "")}`,
-    contact.hours && `- Hours: ${contact.hours}`,
-  ].filter(Boolean);
-
-  const profiles = [
-    ...Object.entries(socials).filter(([, url]) => url),
-    ...entity.sameAs.map((url) => ["Profile", url]),
-  ].map(([network, url]) => `- ${network.charAt(0).toUpperCase()}${network.slice(1)}: ${url}`);
+  const pages = [
+    ...siteRoutes
+      .filter((route) => !route.noIndex)
+      .map((route) => `[${route.label}](${pageUrl(route.path)}): ${route.llms || route.description}`),
+    ...projectsForSearch.map(
+      (project) => `[${project.title}](${pageUrl(`/work/${project.slug}`)}): ${project.seo?.llms || project.tagline}`,
+    ),
+  ];
 
   const lines = [
     `# ${name}`,
     "",
-    `> ${description}`,
+    `> ${summary}`,
     "",
-    ...(summary !== description ? [summary, ""] : []),
-    ...(facts.length ? [...facts, ""] : []),
-    ...section(
-      "Pages",
-      siteRoutes
-        .filter((route) => !route.noIndex)
-        .map((route) => `- [${route.label}](${absoluteUrl(route.path)}): ${route.description}`),
-    ),
-    ...section(
-      "Services",
-      services.map((service) => `- ${service.title}: ${service.description}`),
-    ),
-    ...section(
-      "Work",
-      projects.map(
-        (project) =>
-          `- [${project.title}](${absoluteUrl(`/work/${project.slug}`)}): ${project.industry}, ${project.year}. ${project.tagline}`,
-      ),
-    ),
-    ...section(
-      "FAQ",
-      faqs.flatMap((faq) => [`### ${faq.question}`, "", faq.answer, ""]),
-    ),
-    ...section("Contact", contactLines),
-    ...section("Profiles", profiles),
+    contact.email ? `${overview} Contact: ${contact.email}.` : overview,
+    "",
+    ...section("Pages", bullets(pages)),
+    ...section("Elsewhere", bullets(sameAs())),
+    ...section("Contact", [contact.email, contact.phone].filter(Boolean)),
+    "",
+    ...section(`What ${name} is known for`, bullets(entity.knownFor)),
+    ...section("Facts", bullets([...entity.facts, contact.email && `Contact: ${contact.email}`].filter(Boolean))),
   ];
 
   return new Response(`${lines.join("\n").trim()}\n`, {

@@ -17,7 +17,7 @@ export default function BrandingMarketingAndSeoPage() {
   return (
     <>
       <JsonLd data={pageSchema("/expertise/branding-marketing-and-seo")} />
-      {/* The hero's backdrop — the megaphone in particles — is fixed behind the whole page: in the hero it stands in Home's What we do room (the IGLOO clone's floor, forcefield and ring), the client logos at its foot, and leaves with it through the ice cut to the reel; the reel shows the backdrop alone, Five disciplines and the footer show it alone, How a month runs and the testimonials cover it — and in Other services the megaphone splits into the cards' shapes */}
+      {/* The hero's backdrop — the megaphone in particles — is fixed behind the whole page: in the hero it stands on Home's What we do stage (stone dais and terraces, strips of light), the client logos at its foot, and zooms out and fades into the night as the hero goes on to the reel; the reel shows the backdrop alone, Five disciplines and the footer show it alone, How a month runs and the testimonials (once there's an approved quote) cover it — and Other services (black) covers it, each card forming its own shape */}
       <ParticleStage shape="megaphone">
         <BrandingMarketingAndSeoHero />
         <BrandingMarketingAndSeoReel />

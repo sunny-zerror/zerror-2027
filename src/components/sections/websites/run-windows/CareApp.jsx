@@ -1,151 +1,111 @@
 "use client";
 
-import { RiCheckboxCircleFill, RiCustomerService2Line, RiLoader4Line, RiSendPlane2Line } from "@remixicon/react";
-import { useState } from "react";
-import { siteConfig } from "@/config/site";
+import Lenis from "lenis";
+import { useEffect, useRef, useState } from "react";
 import { runWindows } from "@/data/runWindows";
-import { cn } from "@/utils/cn";
-import { AddressBar, KilnSite } from "./parts";
+import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import LiveSite from "./LiveSite";
+import { AddressBar } from "./parts";
 
-const { url, daysLeft, days, fixes, reply, after } = runWindows.care;
+const { summary, url, care } = runWindows.care;
 
 /**
- * After launch — 30 days of free fixes, then monthly care: the live site in Chrome, and the care
- * panel beside it (on phones, a tab): the days of free fixes left, uptime, what's been fixed so far,
- * and a box to report something — sent, it joins the list with the team's reply.
+ * After — 30 days of free fixes: the finished site, live in Chrome — the whole homepage to scroll
+ * through (LiveSite, laid out as on a phone when the window is narrow), smooth-scrolled by its own
+ * Lenis (the page's is stopped while the window is open), the days of free fixes left beside its
+ * address, and, with a mouse, the site's own cursor: a clay dot that grows into a label
+ * ("View", "Shop") over whatever carries data-cursor.
  */
 export default function CareApp() {
-  const [view, setView] = useState("care"); // phones: site | care
-  const [draft, setDraft] = useState("");
-  const [reported, setReported] = useState([]);
+  const wrapRef = useRef(null);
+  const scrollerRef = useRef(null);
+  const cursorRef = useRef(null);
+  const [phone, setPhone] = useState(null);
 
-  const send = (event) => {
-    event.preventDefault();
-    const text = draft.trim();
-    if (!text) return;
-    setReported([{ id: reported.length, text }, ...reported]);
-    setDraft("");
-  };
+  // The site's layout follows the window's width (it reports once as it starts watching)
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setPhone(entry.contentRect.width < 768));
+    observer.observe(scrollerRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  // Smooth scrolling inside the window, as on the site itself (LenisScroll's settings), on GSAP's
+  // ticker so the site's scroll animations move with it. Made once the site is in, for its height.
+  useEffect(() => {
+    const wrapper = scrollerRef.current;
+    if (phone === null || !wrapper.firstElementChild) return;
+    const lenis = new Lenis({
+      wrapper,
+      content: wrapper.firstElementChild,
+      autoRaf: false,
+      lerp: 0.1,
+      wheelMultiplier: 0.7,
+      gestureOrientation: "vertical",
+    });
+    const tick = (time) => lenis.raf(time * 1000);
+    lenis.on("scroll", ScrollTrigger.update);
+    gsap.ticker.add(tick);
+    return () => {
+      gsap.ticker.remove(tick);
+      lenis.destroy();
+    };
+  }, [phone]);
+
+  useGSAP(
+    () => {
+      const wrap = wrapRef.current;
+      const cursor = cursorRef.current;
+      const mm = gsap.matchMedia();
+      mm.add("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)", () => {
+        gsap.set(cursor, { scale: 0.2, opacity: 0 });
+        const toX = gsap.quickTo(cursor, "x", { duration: 0.4, ease: "power3" });
+        const toY = gsap.quickTo(cursor, "y", { duration: 0.4, ease: "power3" });
+        let label = "";
+        const move = (event) => {
+          const box = wrap.getBoundingClientRect();
+          toX(event.clientX - box.left);
+          toY(event.clientY - box.top);
+          const over = event.target.closest?.("[data-cursor]")?.dataset.cursor ?? "";
+          if (over === label) return;
+          label = over;
+          cursor.firstChild.textContent = over;
+          gsap.to(cursor, { scale: over ? 1 : 0.2, duration: 0.5, ease: "expo.out" });
+        };
+        const show = () => gsap.to(cursor, { opacity: 1, duration: 0.3 });
+        const hide = () => gsap.to(cursor, { opacity: 0, duration: 0.3 });
+        const scroller = scrollerRef.current;
+        scroller.addEventListener("pointermove", move);
+        scroller.addEventListener("pointerenter", show);
+        scroller.addEventListener("pointerleave", hide);
+        return () => {
+          scroller.removeEventListener("pointermove", move);
+          scroller.removeEventListener("pointerenter", show);
+          scroller.removeEventListener("pointerleave", hide);
+        };
+      });
+    },
+    { scope: wrapRef },
+  );
 
   return (
     <div className="flex h-full flex-col bg-paper text-ink">
-      <AddressBar url={url}>
-        <span className="flex items-center gap-1.5 rounded-full bg-brand px-3 py-1 text-ui-sm text-paper max-md:hidden">
-          <RiCustomerService2Line aria-hidden="true" className="size-3.5" />
-          Care
-        </span>
-      </AddressBar>
-
-      <div role="tablist" aria-label="View" className="flex shrink-0 gap-1 border-b border-line p-2 md:hidden">
-        {["site", "care"].map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            aria-selected={view === tab}
-            onClick={() => setView(tab)}
-            className={cn(
-              "h-9 flex-1 rounded-lg text-ui transition-colors",
-              view === tab ? "bg-ink text-paper" : "text-ink/70",
-            )}
-          >
-            {tab === "site" ? "The site" : "Care"}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex min-h-0 flex-1">
-        <div
-          className={cn(
-            "no-scrollbar min-w-0 flex-1 overflow-y-auto overscroll-contain",
-            view !== "site" && "max-md:hidden",
-          )}
-        >
-          <KilnSite />
+      <p className="sr-only">{summary}</p>
+      <div ref={wrapRef} aria-hidden="true" className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <AddressBar url={url}>
+          <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-paper px-3 py-1.5 text-ui-sm">
+            <span className="size-2 rounded-full bg-score-good" />
+            {care}
+          </span>
+        </AddressBar>
+        <div ref={scrollerRef} className="@container-size min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {phone !== null && <LiveSite scroller={scrollerRef} phone={phone} />}
         </div>
-
-        <aside
-          aria-label="Care"
-          className={cn(
-            "flex w-full shrink-0 flex-col overflow-y-auto overscroll-contain border-line bg-surface md:w-96 md:border-l",
-            view !== "care" && "max-md:hidden",
-          )}
+        <span
+          ref={cursorRef}
+          className="pointer-events-none absolute top-0 left-0 z-10 -mt-10 -ml-10 center size-20 rounded-full bg-shop-clay text-ui-sm text-shop-cream opacity-0"
         >
-          <div className="flex flex-col gap-5 p-5">
-            <div>
-              <p className="text-label text-muted">Care · {siteConfig.name}</p>
-              <p className="mt-3 flex items-baseline gap-2">
-                <span className="h3">{daysLeft}</span>
-                <span className="text-body text-muted">of {days} days of free fixes left</span>
-              </p>
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-line">
-                <div className="h-full rounded-full bg-brand" style={{ width: `${(daysLeft / days) * 100}%` }} />
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-paper p-4">
-              <p className="flex items-center justify-between text-ui">
-                <span>Uptime since launch</span>
-                <span className="font-mono text-score-good">100%</span>
-              </p>
-              <div aria-hidden="true" className="mt-3 flex h-7 gap-0.5">
-                {Array.from({ length: days }, (_, index) => (
-                  <span
-                    key={index}
-                    className={cn("flex-1 rounded-xs", index < days - daysLeft ? "bg-score-good" : "bg-line")}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <form onSubmit={send} className="rounded-xl bg-paper p-4">
-              <label htmlFor="care-report" className="text-ui font-medium">
-                Something not right?
-              </label>
-              <textarea
-                id="care-report"
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                rows={3}
-                placeholder="Tell us what you saw and where."
-                className="mt-2 w-full resize-none rounded-lg border border-line bg-surface p-3 text-ui transition-colors outline-none focus:border-brand"
-              />
-              <button
-                type="submit"
-                disabled={!draft.trim()}
-                className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-brand text-ui font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-40"
-              >
-                <RiSendPlane2Line className="size-4" /> Send
-              </button>
-            </form>
-
-            <div>
-              <p className="text-label text-muted">Your reports</p>
-              <ul className="mt-3 flex flex-col gap-2">
-                {reported.map((item) => (
-                  <li key={item.id} className="animate-pop rounded-xl bg-paper p-4 text-ui">
-                    <p className="flex items-start gap-2.5">
-                      <RiLoader4Line aria-hidden="true" className="mt-0.5 size-4 shrink-0 animate-spin text-brand" />
-                      <span className="min-w-0 wrap-break-word">{item.text}</span>
-                    </p>
-                    <p className="mt-2 pl-6.5 text-ui-sm text-brand">{reply}</p>
-                  </li>
-                ))}
-                {fixes.map((fix) => (
-                  <li key={fix.text} className="flex items-start gap-2.5 rounded-xl bg-paper p-4 text-ui">
-                    <RiCheckboxCircleFill aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-score-good" />
-                    <span>
-                      {fix.text}
-                      <span className="block text-ui-sm text-muted">{fix.took}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <p className="border-t border-line pt-4 text-ui text-muted">{after}</p>
-          </div>
-        </aside>
+          <span />
+        </span>
       </div>
     </div>
   );

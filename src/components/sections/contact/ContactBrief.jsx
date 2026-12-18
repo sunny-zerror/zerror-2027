@@ -19,7 +19,7 @@ export default function ContactBrief() {
         <div className="sticky top-0 h-screen">
           <NightWorld preload />
           {/* The middle darkened a touch, so the panel's lines read over the land — not as far out as the crystals */}
-          <div className="absolute inset-0 bg-radial-[closest-side] from-void/60 via-void/30 to-transparent" />
+          <div className="absolute inset-0 bg-radial-[closest-side] from-void/80 via-void/55 to-transparent" />
         </div>
       </div>
 

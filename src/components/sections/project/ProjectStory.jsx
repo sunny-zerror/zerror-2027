@@ -32,7 +32,8 @@ export default function ProjectStory({ project }) {
     ["Industry", project.industry],
     ["Services", project.services.join(", ")],
     ["Year", project.year],
-  ];
+    project.credit && ["Credits", project.credit],
+  ].filter(Boolean);
 
   return (
     <div className="flex flex-col gap-section bg-paper py-section text-ink">

@@ -1,12 +1,15 @@
 import ExpertiseHero from "@/components/ui/ExpertiseHero";
 
-/** The browser in Home's What we do room, the client logos at its foot (ExpertiseHero) — the lines from zerrorstudios.com/expertise/websites */
+/**
+ * The browser in Home's What we do room, the client logos at its foot (ExpertiseHero): the question
+ * clients quietly ask, and our answer (the website copy, 2026-12-18)
+ */
 export default function WebsitesHero() {
   return (
     <ExpertiseHero
-      name="Websites"
-      title={["Moves like a story.", "Loads like nothing."]}
-      intro="You get about three seconds before someone decides you're worth their time. We make them count."
+      name="Custom websites with GSAP and Three.js"
+      title={["Would anyone scroll your", "website just for fun?"]}
+      intro="We build the kind people do."
     />
   );
 }

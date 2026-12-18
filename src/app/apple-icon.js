@@ -1,27 +1,27 @@
 import { ImageResponse } from "next/og";
+import { MARK, readSvg, Svg } from "@/app/og/card";
 import { siteConfig } from "@/config/site";
 
-// Home-screen icon for iPhone/iPad. Replace with apple-icon.png (180×180) when the brand has one.
+// Home-screen icon for iPhone/iPad: the "z" on solid black, as the favicon (icon.js). Replace with
+// the designer's apple-icon.png (180×180, no transparency) when it arrives.
 export const size = { width: 180, height: 180 };
 export const contentType = "image/png";
 
-export default function AppleIcon() {
-  const { name, colors } = siteConfig;
+export default async function AppleIcon() {
+  const mark = await readSvg(MARK);
 
   return new ImageResponse(
     <div
       style={{
-        width: "100%",
-        height: "100%",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: colors.foreground,
-        color: colors.background,
-        fontSize: 110,
+        width: "100%",
+        height: "100%",
+        background: siteConfig.colors.void,
       }}
     >
-      {name.charAt(0).toUpperCase()}
+      <Svg svg={mark} width={104} color={siteConfig.colors.background} />
     </div>,
     size,
   );

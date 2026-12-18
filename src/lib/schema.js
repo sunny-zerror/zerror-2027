@@ -1,23 +1,27 @@
 /*
  * schema.org structured data (JSON-LD) — how Google, Bing and AI assistants learn who the brand
- * is, what it does and how the pages fit together. Everything is built from site.js and the
- * data files, linked into one graph by @id, and only states what's filled in.
+ * is, what it does and how the pages fit together. One graph per page, in the SEO plan's shape
+ * (feedback/Zerror-website-handover/03-SEO-files/schema/<page>.json), built from site.js and the
+ * data files and linked by @id. Only what's filled in is stated.
  *
- *   Root layout:  siteSchema()                       the brand (Organization/Person…) + WebSite
- *   Each page:    pageSchema(path, { faqs, crumbs })  WebPage (+ FAQPage) + BreadcrumbList
+ *   Every page:   pageSchema(path, { faqs, title, description, crumbs, nodes })
+ *                   home         the brand (Organization/Person…) + WebSite + WebPage
+ *                   other pages  WebPage (AboutPage, ContactPage… from siteRoutes' schemaType)
+ *                                + Service (a page with a serviceType) + SoftwareApplication (a
+ *                                product shown there) + `nodes` + BreadcrumbList
+ *   Case studies: projectSchema(project), passed to pageSchema as a node
  *
  * Render with <JsonLd data={…} />. Check with https://search.google.com/test/rich-results
  */
-import { siteConfig } from "@/config/site";
-import { services } from "@/data/services";
-import { getRoute } from "@/lib/seo";
+import { siteConfig, siteRoutes } from "@/config/site";
+import { getRoute, pageUrl, projectMeta } from "@/lib/seo";
 import { absoluteUrl, normalizePath } from "@/utils/url";
 
 const { entity, contact } = siteConfig;
 const isPerson = entity.type === "Person";
 
-const ENTITY_ID = absoluteUrl(isPerson ? "/#person" : "/#organization");
-const WEBSITE_ID = absoluteUrl("/#website");
+const ENTITY_ID = `${pageUrl("/")}#${isPerson ? "person" : "organization"}`;
+const WEBSITE_ID = `${pageUrl("/")}#website`;
 
 /** Drops empty values, so the markup only claims what's known */
 function clean(node) {
@@ -27,6 +31,9 @@ function clean(node) {
     ),
   );
 }
+
+/** A list of one is stated as that one value ("Worldwide", a single founder) */
+const one = (list) => (list.length === 1 ? list[0] : list);
 
 /** Every profile of the brand — Google uses these to connect its knowledge panel */
 export function sameAs() {
@@ -49,19 +56,33 @@ function postalAddress() {
 const person = ({ name, jobTitle, url, sameAs: profiles = [] }) =>
   clean({ "@type": "Person", name, jobTitle, url, sameAs: profiles });
 
+/** The service pages (siteRoutes with a serviceType), offered by the brand: the Organization's catalogue */
+function offerCatalog() {
+  const services = siteRoutes.filter((route) => route.serviceType);
+  if (!services.length) return undefined;
+  return {
+    "@type": "OfferCatalog",
+    name: `${siteConfig.name} services`,
+    itemListElement: services.map((route) => ({
+      "@type": "Offer",
+      itemOffered: { "@id": `${pageUrl(route.path)}#service` },
+    })),
+  };
+}
+
 /** The brand itself: Organization (or a LocalBusiness subtype) — or Person for a personal portfolio */
 export function entitySchema() {
   const common = {
     "@id": ENTITY_ID,
     name: siteConfig.name,
     alternateName: siteConfig.alternateNames,
-    description: siteConfig.description,
-    url: absoluteUrl("/"),
+    url: pageUrl("/"),
+    description: siteConfig.summary,
     email: contact.email,
     telephone: contact.phone,
     address: postalAddress(),
-    knowsAbout: entity.knowsAbout,
     sameAs: sameAs(),
+    knowsAbout: entity.knowsAbout,
   };
 
   if (isPerson) {
@@ -80,32 +101,15 @@ export function entitySchema() {
   return clean({
     "@type": entity.type,
     ...common,
-    legalName: siteConfig.legalName,
-    slogan: siteConfig.tagline,
+    // Only when the registered name differs from the brand's
+    legalName: siteConfig.legalName !== siteConfig.name ? siteConfig.legalName : undefined,
     logo: { "@type": "ImageObject", url: absoluteUrl(siteConfig.logo) },
-    image: absoluteUrl(entity.image || siteConfig.ogImage),
+    image: absoluteUrl(entity.image || getRoute("/").image || siteConfig.ogImage),
     foundingDate: entity.foundingDate,
-    founder: entity.founders.map(person),
-    areaServed: entity.areaServed,
-    contactPoint:
-      contact.email || contact.phone
-        ? clean({
-            "@type": "ContactPoint",
-            contactType: "customer service",
-            email: contact.email,
-            telephone: contact.phone,
-          })
-        : undefined,
-    hasOfferCatalog: services.length
-      ? {
-          "@type": "OfferCatalog",
-          name: `${siteConfig.name} services`,
-          itemListElement: services.map((service) => ({
-            "@type": "Offer",
-            itemOffered: clean({ "@type": "Service", name: service.title, description: service.description }),
-          })),
-        }
-      : undefined,
+    founder: entity.founders.length ? one(entity.founders.map(person)) : undefined,
+    areaServed: entity.areaServed.length ? one(entity.areaServed) : undefined,
+    slogan: siteConfig.slogan,
+    hasOfferCatalog: offerCatalog(),
     // LocalBusiness details — left empty for other types
     priceRange: entity.priceRange,
     openingHours: entity.openingHours,
@@ -116,61 +120,95 @@ export function entitySchema() {
   });
 }
 
-/** The site — its name and alternate names are what Google shows as the site name in results */
+/** The site — its name is what Google shows as the site name in results */
 export function websiteSchema() {
   return clean({
     "@type": "WebSite",
     "@id": WEBSITE_ID,
-    url: absoluteUrl("/"),
+    url: pageUrl("/"),
     name: siteConfig.name,
-    alternateName: siteConfig.alternateNames,
-    description: siteConfig.description,
     inLanguage: siteConfig.language,
     publisher: { "@id": ENTITY_ID },
   });
 }
 
-/** Root layout: the brand and the website, on every page */
-export function siteSchema() {
-  return { "@context": "https://schema.org", "@graph": [entitySchema(), websiteSchema()] };
+/** A service page's service (siteRoutes' serviceType): provided by the brand, described as the page is */
+function serviceSchema(route) {
+  const url = pageUrl(route.path);
+  return clean({
+    "@type": "Service",
+    "@id": `${url}#service`,
+    name: route.label,
+    serviceType: route.serviceType,
+    description: route.description,
+    provider: { "@id": ENTITY_ID },
+    areaServed: entity.areaServed.length ? one(entity.areaServed) : undefined,
+    url,
+  });
 }
 
-/** "/services/branding" → Services › Branding, labelled from siteRoutes where possible */
+/** One of the brand's own products (entity.products), on the page that shows it */
+function productSchema(product) {
+  const url = pageUrl(product.page);
+  return clean({
+    "@type": "SoftwareApplication",
+    "@id": `${url}#${product.name.toLowerCase().replace(/[^a-z\d]+/g, "-")}`,
+    name: product.name,
+    applicationCategory: product.applicationCategory,
+    operatingSystem: product.operatingSystem,
+    description: product.description,
+    creator: { "@id": ENTITY_ID },
+    url,
+  });
+}
+
+/** "/expertise/websites" → Websites: the path's pages that exist (siteRoutes), not folders like /expertise */
 function crumbsFor(path) {
   const segments = normalizePath(path).split("/").filter(Boolean);
-  return segments.map((segment, i) => {
-    const crumbPath = `/${segments.slice(0, i + 1).join("/")}`;
-    const fallback = segment.replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-    return { name: getRoute(crumbPath).label || fallback, path: crumbPath };
-  });
+  return segments
+    .map((_, i) => `/${segments.slice(0, i + 1).join("/")}`)
+    .filter((crumbPath, i, all) => i === all.length - 1 || siteRoutes.some((route) => route.path === crumbPath))
+    .map((crumbPath) => ({
+      name:
+        getRoute(crumbPath).label ||
+        crumbPath
+          .split("/")
+          .pop()
+          .replace(/-/g, " ")
+          .replace(/^\w/, (c) => c.toUpperCase()),
+      path: crumbPath,
+    }));
 }
 
 export function breadcrumbSchema(path, crumbs = crumbsFor(path)) {
   return {
     "@type": "BreadcrumbList",
-    "@id": `${absoluteUrl(path)}#breadcrumb`,
     itemListElement: [{ name: "Home", path: "/" }, ...crumbs].map((crumb, i) => ({
       "@type": "ListItem",
       position: i + 1,
       name: crumb.name,
-      item: absoluteUrl(crumb.path),
+      item: pageUrl(crumb.path),
     })),
   };
 }
 
 /**
- * A page: WebPage (AboutPage, ContactPage… from siteRoutes' schemaType) tied to the site and
- * the brand, plus breadcrumbs. Pass `faqs` when the page shows them (it becomes an FAQPage too),
- * and `title` / `description` / `crumbs` for dynamic pages that aren't in siteRoutes.
+ * A page's graph: on the home page the brand and the website too; then the WebPage (AboutPage,
+ * ContactPage… from siteRoutes' schemaType) tied to the site and the brand, a service page's
+ * Service, the products it shows, any `nodes` (a case study's CreativeWork) and the breadcrumbs.
+ * Pass `faqs` when the page shows them (it becomes an FAQPage too), and `title` / `description` /
+ * `crumbs` for dynamic pages that aren't in siteRoutes.
  */
-export function pageSchema(path, { faqs = [], title, description, crumbs, type } = {}) {
+export function pageSchema(path, { faqs = [], title, description, crumbs, type, nodes = [] } = {}) {
   const route = getRoute(path);
-  const url = absoluteUrl(route.path);
+  const url = pageUrl(route.path);
   const isHome = route.path === "/";
-  const pageType = type || route.schemaType || "WebPage";
+  const types = ["WebPage", type || route.schemaType, faqs.length && "FAQPage"].filter(
+    (value, i, all) => value && all.indexOf(value) === i,
+  );
 
   const page = clean({
-    "@type": faqs.length ? [pageType, "FAQPage"] : pageType,
+    "@type": one(types),
     "@id": `${url}#webpage`,
     url,
     name: title || route.title,
@@ -178,7 +216,6 @@ export function pageSchema(path, { faqs = [], title, description, crumbs, type }
     inLanguage: siteConfig.language,
     isPartOf: { "@id": WEBSITE_ID },
     about: { "@id": ENTITY_ID },
-    breadcrumb: isHome ? undefined : { "@id": `${url}#breadcrumb` },
     mainEntity: faqs.map(({ question, answer }) => ({
       "@type": "Question",
       name: question,
@@ -188,29 +225,32 @@ export function pageSchema(path, { faqs = [], title, description, crumbs, type }
 
   return {
     "@context": "https://schema.org",
-    "@graph": isHome ? [page] : [page, breadcrumbSchema(route.path, crumbs)],
+    "@graph": [
+      ...(isHome ? [entitySchema(), websiteSchema()] : []),
+      page,
+      ...(route.serviceType ? [serviceSchema(route)] : []),
+      ...entity.products.filter((product) => product.page === route.path).map(productSchema),
+      ...nodes,
+      ...(isHome ? [] : [breadcrumbSchema(route.path, crumbs)]),
+    ],
   };
 }
 
 /**
  * A project's page (/work/<slug>, src/data/projects.js): the work itself, made by the brand — its
- * name, line, tags, year and picture, all shown on the page. Render beside the page's pageSchema().
+ * name, and the page's headline (its title without the brand) and description. A node for its
+ * pageSchema().
  */
 export function projectSchema(project) {
-  const url = absoluteUrl(`/work/${project.slug}`);
-  return {
-    "@context": "https://schema.org",
-    ...clean({
-      "@type": "CreativeWork",
-      "@id": `${url}#work`,
-      name: project.title,
-      description: project.tagline,
-      abstract: project.about,
-      keywords: project.keywords.join(", "),
-      dateCreated: project.year,
-      image: absoluteUrl(project.image),
-      creator: { "@id": ENTITY_ID },
-      mainEntityOfPage: { "@id": `${url}#webpage` },
-    }),
-  };
+  const url = pageUrl(`/work/${project.slug}`);
+  const { title, description } = projectMeta(project);
+  return clean({
+    "@type": "CreativeWork",
+    "@id": `${url}#work`,
+    name: project.title,
+    headline: title.replace(/\s*\|[^|]*$/, ""),
+    description,
+    creator: { "@id": ENTITY_ID },
+    url,
+  });
 }

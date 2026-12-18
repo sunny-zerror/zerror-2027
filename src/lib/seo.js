@@ -7,73 +7,78 @@ export function getRoute(path = "/") {
   return (
     siteRoutes.find((route) => route.path === normalizedPath) || {
       path: normalizedPath,
-      title: siteConfig.name,
+      title: siteRoutes[0].title,
       description: siteConfig.description,
     }
   );
 }
 
 /**
- * Metadata for any page. Static pages use createPageMetadata(path); dynamic ones
- * (e.g. /work/[slug]) call this from generateMetadata with their own values.
+ * A page's address as its canonical link, og:url, sitemap entry and JSON-LD state it: the home
+ * page keeps its "/" (https://www.brand.com/), the others end without one (https://www.brand.com/work).
+ */
+export function pageUrl(path = "/") {
+  const url = absoluteUrl(path);
+  return normalizePath(path) === "/" ? `${url}/` : url;
+}
+
+/** A project page's title and description: its own (projects.js `seo`), or made from its name and line */
+export function projectMeta(project) {
+  return {
+    title: project.seo?.title || `${project.title} Case Study | ${siteConfig.name}`,
+    description: project.seo?.description || project.tagline,
+  };
+}
+
+/** The share cards ("/og/<name>" drawn, "/og/<name>.jpg" designed) are 1200×630; other pictures go without sizes */
+const isShareCard = (image) => /^\/og(\/|$)/.test(image);
+
+/** Indexed, and Google (and its AI Overviews) may show the share card and pictures large */
+const ROBOTS = { index: true, follow: true, "max-image-preview": "large" };
+const NO_INDEX = { index: false, follow: false };
+
+/**
+ * Metadata for any page, in the SEO plan's shape (03-SEO-files/meta-tags.html): the title as it is
+ * (no template adds the brand), description, canonical, robots, Open Graph and the Twitter card.
+ * Static pages use createPageMetadata(path); dynamic ones (/work/[slug]) call this from
+ * generateMetadata with their own values.
  */
 export function createMetadata({
+  /** the whole <title>, brand included */
   title,
-  /** skip the "%s | Brand" title template (home page, titles that already carry the brand) */
-  absoluteTitle = false,
   description = siteConfig.description,
+  /** the page's path; null for a page without an address of its own (the 404): no canonical, no og:url */
   path = "/",
   image = siteConfig.ogImage,
   imageAlt,
-  keywords = siteConfig.keywords,
-  type = "website",
   noIndex = false,
 } = {}) {
-  const url = absoluteUrl(path);
-  const pageTitle = title || siteConfig.name;
-  const branded = absoluteTitle || pageTitle.includes(siteConfig.name);
-  const socialTitle = branded ? pageTitle : `${pageTitle} | ${siteConfig.name}`;
+  const url = path === null ? null : pageUrl(path);
   const imageUrl = absoluteUrl(image);
 
   return {
-    title: branded ? { absolute: pageTitle } : pageTitle,
+    title: { absolute: title },
     description,
-    keywords,
-    // Hidden pages drop the canonical rather than point it somewhere else
-    alternates: { canonical: noIndex ? null : url },
-    robots: noIndex
-      ? { index: false, follow: true }
-      : {
-          index: true,
-          follow: true,
-          // Lets Google (and its AI Overviews) quote the page and show large previews
-          googleBot: {
-            index: true,
-            follow: true,
-            "max-image-preview": "large",
-            "max-snippet": -1,
-            "max-video-preview": -1,
-          },
-        },
+    ...(url ? { alternates: { canonical: url } } : {}),
+    robots: noIndex ? NO_INDEX : ROBOTS,
     openGraph: {
-      type,
+      type: "website",
       locale: siteConfig.locale,
       siteName: siteConfig.name,
-      title: socialTitle,
+      title,
       description,
-      url,
+      ...(url ? { url } : {}),
       images: [
         {
           url: imageUrl,
-          // Only the default card has known dimensions
-          ...(image === siteConfig.ogImage ? { width: 1200, height: 630 } : {}),
-          alt: imageAlt || socialTitle,
+          ...(isShareCard(image) ? { width: 1200, height: 630 } : {}),
+          alt: imageAlt || title,
         },
       ],
     },
     twitter: {
       card: "summary_large_image",
-      title: socialTitle,
+      title,
       description,
       images: [imageUrl],
       ...(siteConfig.twitterHandle ? { site: siteConfig.twitterHandle, creator: siteConfig.twitterHandle } : {}),
@@ -86,7 +91,6 @@ export function createPageMetadata(path) {
   const route = getRoute(path);
   return createMetadata({
     title: route.title,
-    absoluteTitle: route.path === "/",
     description: route.description,
     path: route.path,
     image: route.image,
@@ -94,21 +98,18 @@ export function createPageMetadata(path) {
   });
 }
 
-/** Root layout: site-wide defaults, the "%s | Brand" title template and verification tags */
+/** Root layout: site-wide defaults (the home page's words and card) and verification tags */
 export function createRootMetadata() {
-  const { alternates, ...defaults } = createMetadata({ absoluteTitle: true }); // no site-wide canonical
+  const home = getRoute("/");
+  const defaults = createMetadata({ title: home.title, description: home.description, path: null, image: home.image });
   const google = process.env.GOOGLE_SITE_VERIFICATION;
   const bing = process.env.BING_SITE_VERIFICATION;
 
   return {
     ...defaults,
     metadataBase: new URL(siteConfig.url),
-    title: {
-      default: `${siteConfig.name} — ${siteConfig.tagline}`,
-      template: `%s | ${siteConfig.name}`,
-    },
     applicationName: siteConfig.name,
-    authors: [{ name: siteConfig.name, url: absoluteUrl("/") }],
+    authors: [{ name: siteConfig.name, url: pageUrl("/") }],
     creator: siteConfig.name,
     publisher: siteConfig.name,
     formatDetection: { telephone: false, address: false, email: false },
@@ -123,7 +124,8 @@ export function createRootMetadata() {
 
 export function createViewport() {
   return {
-    themeColor: siteConfig.colors.background,
+    // The black of the intro screen
+    themeColor: siteConfig.colors.void,
     colorScheme: "light",
     width: "device-width",
     initialScale: 1,

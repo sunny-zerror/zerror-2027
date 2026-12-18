@@ -8,7 +8,7 @@ const TICK_STEP = 8;
 
 /**
  * The ruler beside a step of a list read one step at a time (useActiveStep — How a month runs, the
- * same 3 problems): its ticks, counted down through every step, lit to the end of the open one
+ * same three problems): its ticks, counted down through every step, lit to the end of the open one
  * (`active`) — lighting up top to bottom from the one open before it (`from`), going out bottom to
  * top. `index`: the step it stands beside. `tone`: the ticks' colours, lit and out.
  */

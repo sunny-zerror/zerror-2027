@@ -6,7 +6,7 @@ export const platforms = ["Zcom", "Shopify", "WooCommerce", "Squarespace"];
 
 export const platformComparison = [
   { feature: "Designed only for your brand", has: [true, false, false, false] },
-  { feature: "Zero upfront cost", has: [true, false, false, false] },
+  { feature: "Nothing to pay before launch", has: [true, false, false, false] },
   { feature: "Everything in one monthly plan", has: [true, false, false, true] },
   { feature: "Apps set up and maintained for you", has: [true, false, false, false] },
   { feature: "A design and tech team for every change", has: [true, false, false, false] },

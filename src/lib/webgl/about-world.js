@@ -143,14 +143,20 @@ const WIND = { from: 0.02 };
 
 /**
  * The room's and the lake's sky light (the script's world colour for `--amb` 6 and 24 — the lake's
- * a quarter of it, by eye against the designer's lake frame) and the grade's exposure there
+ * a quarter of it, by eye against the designer's lake frame), the grade's exposure there, and how
+ * strongly glossy things reflect the surroundings (`env`: the room's leather, metal and floor more,
+ * by eye against the designer's night render of the room)
  */
 const PLACES = {
-  room: { sky: [0.024, 0.036, 0.12], ground: [0.006, 0.006, 0.008], exposure: 1.3 },
-  lake: { sky: [0.024, 0.036, 0.12], ground: [0.004, 0.005, 0.008], exposure: 1.7 },
+  room: { sky: [0.024, 0.036, 0.12], ground: [0.006, 0.006, 0.008], exposure: 1.3, env: 0.7 },
+  lake: { sky: [0.024, 0.036, 0.12], ground: [0.004, 0.005, 0.008], exposure: 1.7, env: 0.35 },
 };
 
-/** The hero's moon, behind the far land to the right as seen from the room (portal_fall.py's MOON_DIR, turned) */
+/**
+ * The hero's moon, behind the far land to the right as seen from the room (portal_fall.py's MOON_DIR,
+ * turned) — the lake's: none in the room, where it cast no shadow and glared off the polished floor
+ * through the back wall (the room has its own, room.js), coming up as the camera goes out of the door
+ */
 const MOON = new Vector3(0.6604, 0.2182, -0.7186).normalize();
 const MOONLIGHT = { color: [0.78, 0.84, 1.0], intensity: 1.2 };
 
@@ -171,10 +177,16 @@ const FOG = [45, 210];
 /** The dust, as dark as the lake scripts' (the hero's land is lit for its own moon, about three times lighter) */
 const DUST = [0.018, 0.019, 0.024];
 
-/** Pixel ratio: capped, and lowered (to `min`) while frames run slower than `fps` — phones from `maxSmall`
- * (1.25 since 2026-12-17: from 1.5 they mostly stepped down mid-scroll, each step a visible jump)
+/**
+ * Pixel ratio: capped, and lowered a `step` at a time (to `min`) while frames run slower than `fps` —
+ * phones from `maxSmall`, only under `fpsSmall` (the manager, 2026-12-18: the far views a bit blurry
+ * on phones; 1.25 since 2026-12-17, when from 1.5 at 42 fps they mostly stepped down mid-scroll, each
+ * step a visible jump — at 30 they hold it, and a slow phone still steps down)
  */
-const RESOLUTION = { max: 1.75, maxSmall: 1.25, min: 1, fps: 42, step: 0.25 };
+const RESOLUTION = { max: 1.75, maxSmall: 1.5, min: 1, fps: 42, fpsSmall: 30, step: 0.25 };
+
+/** The floor's and the water's mirrors, this share of the frame's size — on phones `small` of that again */
+const MIRRORS = { floor: 0.35, water: 0.5, small: 0.8 };
 
 const smooth = (a, b, x) => MathUtils.smoothstep(x, a, b);
 /** Eased in and out: a climb or a descent starting and settling gently */
@@ -279,6 +291,8 @@ class AboutWorld {
     this.small = host.clientWidth < 768;
     this.abort = new AbortController();
     this.scrolledAt = performance.now();
+    // When each part came in (ms, the page's clock) — how long the first view takes, read in development
+    this.timings = { created: performance.now() };
 
     const canvas = document.createElement("canvas");
     canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
@@ -307,14 +321,16 @@ class AboutWorld {
     this.post = createPost(this.renderer, { small: this.small, host, grade: true });
 
     this.land = createLand();
-    this.floorMirror = createMirror({ height: 0, scale: 0.35 });
-    this.waterMirror = createMirror({ height: this.land.water, scale: 0.5 });
+    const mirrors = this.small ? MIRRORS.small : 1;
+    this.floorMirror = createMirror({ height: 0, scale: MIRRORS.floor * mirrors });
+    this.waterMirror = createMirror({ height: this.land.water, scale: MIRRORS.water * mirrors });
 
     this.room = createRoom({ logo, small: this.small });
     this.scene.add(this.room.group);
+    // The polished floor: what it mirrors smeared up in streaks, as the designer's render has it
     this.floorReflection = reflectInMaterial(this.room.floor.material, this.floorMirror, {
-      strength: 0.8,
-      blur: 0.004,
+      strength: 1.2,
+      blur: 0.007,
     });
     this.lake = createLake({ land: this.land, mirror: this.waterMirror, moon: MOON });
     this.scene.add(...this.lake.meshes);
@@ -326,7 +342,11 @@ class AboutWorld {
     let waiting = 2;
     const loaded = () => {
       waiting -= 1;
-      if (waiting === 0 && !this.disposed) this.compile().then(() => !this.disposed && this.start());
+      if (waiting > 0 || this.disposed) return;
+      this.compile().then(() => {
+        this.timings.compiled = performance.now();
+        if (!this.disposed) this.start();
+      });
     };
     // A pure black sky like the Home hero's: stars and shooting stars only, no Milky Way haze (the user, 2026-12-14)
     this.universe = createUniverse({ small: this.small, milkyWay: false });
@@ -341,12 +361,14 @@ class AboutWorld {
       if (!terrain || this.disposed) return terrain?.dispose();
       this.terrain = terrain;
       this.scene.add(...terrain.meshes);
+      this.timings.land = performance.now();
       loaded();
     });
     this.room.ready
       .then(() => {
         if (this.disposed) return;
         this.renderer.shadowMap.needsUpdate = true;
+        this.timings.room = performance.now();
         loaded();
       })
       .catch((error) => {
@@ -367,6 +389,7 @@ class AboutWorld {
     moon.intensity = MOONLIGHT.intensity;
     moon.target.position.copy(at([...LAKE.center, this.land.water]));
     moon.position.copy(moon.target.position).addScaledVector(MOON, 60);
+    this.moonLight = moon;
     this.skyLight = new HemisphereLight();
     this.scene.add(moon, moon.target, this.skyLight);
   }
@@ -408,7 +431,7 @@ class AboutWorld {
       mesh.material.dispose();
     });
     this.scene.environment = this.environment.texture;
-    this.scene.environmentIntensity = 0.35;
+    this.scene.environmentIntensity = PLACES.room.env;
   }
 
   /**
@@ -781,6 +804,14 @@ class AboutWorld {
       ...room.ground.map((v, i) => MathUtils.lerp(v, lake.ground[i], outside) * Math.PI),
     );
     this.post.uniforms.uGradeExposure.value = MathUtils.lerp(room.exposure, lake.exposure, outside);
+    this.scene.environmentIntensity = MathUtils.lerp(room.env, lake.env, outside);
+    // The room's moon, strong through the fins, as it was out at the lake — and the land out there lit by
+    // it as from the lake, whatever its strength: its dust that much darker (seen through the fins and
+    // the door, dark as the designer's night render has it)
+    const { moon } = this.room;
+    moon.intensity = MathUtils.lerp(moon.userData.inside, moon.userData.outside, outside);
+    this.moonLight.intensity = MOONLIGHT.intensity * outside;
+    this.terrain?.material?.color.setRGB(...DUST).multiplyScalar(moon.userData.outside / moon.intensity);
     this.outside = outside;
 
     // The values: the one the scroll's on glows (setHover), the others wait, dim
@@ -832,10 +863,11 @@ class AboutWorld {
   /** The two mirrors: the floor's while the camera is in the room, the water's once the lake can be seen */
   drawMirrors() {
     const { renderer, universe } = this;
+    // Each mirror without its own surface — the floor's without the sign too, as the designer's render has it
     const draw = (mirror, hidden) => {
       if (!mirror.update(this.camera)) return false;
       this.aimUniverse(mirror.camera, 1.6);
-      hidden.visible = false;
+      hidden.forEach((object) => (object.visible = false));
       renderer.setRenderTarget(mirror.target);
       renderer.setClearColor(0x000000, 1);
       renderer.clear();
@@ -844,13 +876,14 @@ class AboutWorld {
       renderer.clearDepth();
       renderer.render(this.scene, mirror.camera);
       renderer.autoClear = true;
-      hidden.visible = true;
+      hidden.forEach((object) => (object.visible = true));
       return true;
     };
     const inside = -this.camera.position.z < 10;
     const lakeInView = this.progress > walkStops[1].at[1] && this.seesDown();
-    this.floorReflection.uMirror.value = inside && draw(this.floorMirror, this.room.floor) ? 1 : 0;
-    this.lake.uniforms.uMirror.value = lakeInView && draw(this.waterMirror, this.lake.water) ? 1 : 0;
+    this.floorReflection.uMirror.value =
+      inside && draw(this.floorMirror, [this.room.floor, ...this.room.unmirrored]) ? 1 : 0;
+    this.lake.uniforms.uMirror.value = lakeInView && draw(this.waterMirror, [this.lake.water]) ? 1 : 0;
   }
 
   /** The universe as `camera` sees it: the stars wheeling, now and then a shooting star */
@@ -935,7 +968,7 @@ class AboutWorld {
     if (this.frameTimes.length < 90) return;
     const average = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length;
     this.frameTimes.length = 0;
-    if (1000 / average < RESOLUTION.fps && this.pixelRatio > RESOLUTION.min) {
+    if (1000 / average < (this.small ? RESOLUTION.fpsSmall : RESOLUTION.fps) && this.pixelRatio > RESOLUTION.min) {
       this.pixelCap = Math.max(RESOLUTION.min, this.pixelRatio - RESOLUTION.step);
       this.resize();
     }
@@ -982,6 +1015,7 @@ class AboutWorld {
     // Its first frame drawn: the page can take its picture of it away (onShown)
     if (!this.drawnOnce) {
       this.drawnOnce = true;
+      this.timings.shown = performance.now();
       this.onShown?.();
     }
   }

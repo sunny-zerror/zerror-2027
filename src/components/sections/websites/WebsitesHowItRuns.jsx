@@ -7,8 +7,10 @@ import RunEvent from "./RunEvent";
  * the side, and in its cell each thing that happens (RunEvent: its words decode in again on hover);
  * the rest of the cells dashed and empty. The label top left, the line top right. Below lg it turns
  * into an agenda instead (no sideways scroll): each phase a blue bar with its steps beneath as rows —
- * the day in a small tab, the step beside it — and the empty days left out. A step with a plus opens in the app it happens in,
- * as a window over the page (run-windows/). See-through on the page's backdrop alone.
+ * the day in a small tab, the step beside it — and the empty days left out. A step with a plus opens,
+ * clicked anywhere, in the app it happens in, as a window over the page (run-windows/) — a made-up
+ * shop's project, so the plan carries a small "Example project" label. See-through on the page's
+ * backdrop alone.
  */
 export default function WebsitesHowItRuns() {
   const at = (phase, day) => runEvents.find((event) => event.phase === phase && event.day === day);
@@ -24,7 +26,14 @@ export default function WebsitesHowItRuns() {
         </p>
       </div>
 
-      <ol className="container mt-stack flex flex-col gap-6 lg:hidden" data-reveal="stagger">
+      {/* The windows show a made-up shop: the plan is labelled as an example, just above it */}
+      <div className="container mt-stack lg:mt-section">
+        <p className="w-fit rounded-full bg-paper/10 px-2.5 py-1 text-label text-paper/85 ring-1 ring-paper/15">
+          Example project
+        </p>
+      </div>
+
+      <ol className="container mt-4 flex flex-col gap-6 lg:hidden" data-reveal="stagger">
         {runPhases.map((phase, index) => (
           <li key={phase.what} className="flex flex-col gap-2">
             <h3 className="rounded-sm bg-brand px-3 py-2.5 text-label leading-snug">
@@ -45,7 +54,7 @@ export default function WebsitesHowItRuns() {
         ))}
       </ol>
 
-      <div className="container mt-section hidden lg:block">
+      <div className="container mt-4 hidden lg:block">
         <table className="w-full table-fixed border-separate border-spacing-2">
           <caption className="sr-only">From the first call to go-live and after, week by week</caption>
           <colgroup>

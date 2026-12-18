@@ -8,11 +8,18 @@
  *
  * Empty values are fine: they're left out of the markup and hidden on the live site
  * (in development they show as a dashed "add this" hint).
+ *
+ * The SEO words (titles, descriptions, schema, sitemap, robots, llms.txt) are the SEO plan's:
+ * feedback/Zerror-website-handover/03-SEO-files (18 December 2026).
  */
 
-// Production URL: NEXT_PUBLIC_SITE_URL, else the Vercel production domain, else local dev
-const vercelUrl = process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL;
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || (vercelUrl ? `https://${vercelUrl}` : "http://localhost:3000");
+// The live address. Every canonical link, og:url, sitemap, robots and llms.txt URL and JSON-LD @id
+// is built from it — never from a Vercel address. NEXT_PUBLIC_SITE_URL overrides it (.env.local
+// sets http://localhost:3000 for development; leave it unset on Vercel).
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.zerrorstudios.com";
+
+/** The studio's numbers, said the same way wherever they appear */
+const TRACK_RECORD = "100+ brands and 200+ websites";
 
 export const siteConfig = {
   // ---------- Brand ---------------------------------------------------------------
@@ -21,20 +28,24 @@ export const siteConfig = {
   legalName: "Zerror Studios",
   /** Other names people search for — short forms, old names, "Brand Studio" — so Google ties them to this site */
   alternateNames: ["Zerror", "Zerror Studio"],
-  tagline: "Design and tech partner, Mumbai",
-  /**
-   * ~150 characters: what the brand is, what it offers, where. The default meta description,
-   * social card text and schema description.
-   */
+  tagline: "Design and technology studio, Mumbai",
+  /** The brand's sign-off line: the Organization's slogan in the JSON-LD */
+  slogan: "The only error you'll find is in our name.",
+  /** The default meta description (the home page's), the manifest's, and any page's without its own */
   description:
-    "A design and tech studio in Mumbai since 2022: websites, online stores, custom software and branding, designed, built and launched by one team.",
+    "A design and technology studio in Mumbai. Custom websites, custom ecommerce on Zcom and custom software, designed and built from zero by one team.",
   /**
    * The answer you want Google's AI Overview (or ChatGPT) to give for "what is <brand>":
    * who, what, for whom, where, since when. Plain facts, 2–4 sentences, no slogans.
-   * Shown on the home and about pages and in llms.txt.
+   * The Organization's description in the JSON-LD and llms.txt's opening line.
    */
   summary:
-    "Zerror Studios is a design and technology studio founded in Mumbai in 2022. One team designs, builds, launches and markets websites, online stores (including Zcom, its own commerce platform), custom software and brands, for publishers, film houses, fashion labels and founders. It has worked with more than 100 clients and built over 200 websites and products.",
+    "Zerror Studios is a design and technology studio in Mumbai, India. Since 2022 it has designed and built one-of-a-kind websites, online stores on Shopify and on Zcom (its own AI commerce platform), and custom software, with GSAP motion, Three.js moments and Next.js, set up for Google and AI search.",
+  /** llms.txt's first paragraph: the summary at more length (the contact email is added after it) */
+  overview:
+    "Zerror Studios is a design and technology studio in Mumbai, India, founded in February 2022 by Rohit Tiwari. One team designs and builds one-of-a-kind websites (GSAP scroll and motion, Three.js and WebGL moments, Next.js), online stores on Shopify and on Zcom, its own AI commerce platform, and custom software such as CMS and publishing platforms, dashboards and internal tools. It uses AI across research, prototyping, testing and code; design decisions and sign-off stay with the team. Every project starts from a blank page.",
+  /** How many brands and websites, in these words everywhere (llms.txt; any copy that quotes the numbers) */
+  trackRecord: TRACK_RECORD,
 
   url: siteUrl,
   locale: "en_IN", // Open Graph locale
@@ -47,26 +58,19 @@ export const siteConfig = {
   logoLight: "/logo.svg",
   /** The pitch deck as a PDF (a file in public/), offered under the overview at the end of /pitchdeck; empty hides the link */
   pitchDeckPdf: "/pdf/zerror-studios-business-deck.pdf",
-  /** 1200×630 social card. "/og" is drawn from this file (src/app/og/route.js); a designed one: public/og.jpg → "/og.jpg" */
-  ogImage: "/og",
-  /** For the generated favicon, apple icon and social card, and the browser bar — match globals.css */
+  /**
+   * The share card of a page without its own (privacy, the pitch deck): shareCards.default, drawn at
+   * /og/default until the designed public/og/default.jpg arrives — then "/og/default.jpg".
+   */
+  ogImage: "/og/default",
+  /** For the generated favicon, apple icon and social cards, and the browser bar — match globals.css */
   colors: {
     background: "#ffffff", // --color-paper
     foreground: "#111111", // --color-ink
     brand: "#0011d0", // --color-brand
+    void: "#000000", // --color-void: the intro screen, the browser bar, the icons and share cards
   },
 
-  // ---------- SEO -----------------------------------------------------------------
-  keywords: [
-    "Zerror Studios",
-    "design studio Mumbai",
-    "website design and development",
-    "Next.js development",
-    "Shopify development",
-    "Zcom",
-    "custom software",
-    "branding agency Mumbai",
-  ],
   /** "@handle" for X / Twitter cards */
   twitterHandle: "",
 
@@ -85,22 +89,52 @@ export const siteConfig = {
     jobTitle: "",
     /** Person: where they work — ties the person to the company in Google's eyes */
     worksFor: { name: "", url: "" },
-    /** A photo for the brand — Person: a portrait; LocalBusiness: the storefront. e.g. "/images/about/portrait.jpg" */
+    /** A photo for the brand — Person: a portrait; LocalBusiness: the storefront. Empty: the home page's share card */
     image: "",
-    foundingDate: "2022", // "2021" or "2021-04-15"
+    foundingDate: "2022-02", // "2021", "2021-04" or "2021-04-15"
     /** [{ name: "Jane Doe", jobTitle: "Founder", sameAs: ["https://www.linkedin.com/in/…"] }] */
     founders: [{ name: "Rohit Tiwari", jobTitle: "Founder & CEO" }],
     areaServed: ["Worldwide"], // ["Mumbai", "India"] or ["Worldwide"]
     /** Topics the brand is an authority on: ["Interior design", "Residential architecture"] */
     knowsAbout: [
-      "Website design and development",
-      "eCommerce",
-      "Shopify",
-      "Custom software",
+      "Custom website design and development",
+      "GSAP animation",
+      "Three.js and WebGL",
+      "Next.js",
+      "Custom ecommerce websites",
+      "AI commerce platforms",
+      "Shopify development",
+      "Custom software development",
       "Headless CMS",
+      "Technology consulting",
+      "SEO and AI search optimisation",
       "Branding",
-      "Digital marketing",
-      "SEO",
+    ],
+    /** What the brand is known for, a sentence each: llms.txt's "What <brand> is known for" */
+    knownFor: [
+      "One-of-a-kind custom websites: designed in Figma, built in Next.js by the same team, with GSAP scroll and motion and Three.js / WebGL moments.",
+      "Custom ecommerce websites on Zcom, Zerror's own AI commerce platform: a store designed only for one brand, a design and tech team that runs it, Ask Zcom (AI that answers questions about sales), and an MCP connector that lets Claude run the store by chat. One monthly plan, no build fee.",
+      "Custom Shopify stores.",
+      "Custom software: CMS and publishing platforms, dashboards, internal tools and AI features, plus technology consulting.",
+      "SEO and AI search optimisation, branding and social media, run monthly.",
+    ],
+    /** Plain facts AI assistants can quote, a line each: llms.txt's Facts (the contact email follows them) */
+    facts: [
+      "Name: Zerror Studios (also Zerror). The name means the studio starts every project at zero: no themes, no kits.",
+      "Founded: February 2022, by Rohit Tiwari. Based in Mumbai (Bombay), India. Works with brands in India and abroad.",
+      "Clients include Salman Khan Films, RPSG Lifestyle Media, Disrptve, Studio Akto, Nahara and DeVeShe Dreams.",
+      `${TRACK_RECORD} since 2022.`,
+    ],
+    /** The brand's own software, each a SoftwareApplication in the JSON-LD of the page (`page`) that shows it */
+    products: [
+      {
+        name: "Zcom",
+        page: "/expertise/ecommerce",
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web",
+        description:
+          "Zcom is Zerror Studios' AI commerce platform: a store designed only for one brand, a design and tech team that runs it, and AI that answers questions about sales and runs the store by chat, in one monthly plan.",
+      },
     ],
     // LocalBusiness only
     priceRange: "", // "₹₹"
@@ -162,22 +196,49 @@ export const siteConfig = {
 };
 
 /**
+ * The share cards (1200×630), by the names of the designer's files (public/og/<name>.jpg): each
+ * page's headline. Until a file arrives, /og/<name> draws its card (src/app/og: black, the logo
+ * small top left, the headline large inside the middle 630×630). When it arrives, switch that
+ * page's `image` below — or siteConfig.ogImage for "default" — from "/og/<name>" to "/og/<name>.jpg".
+ */
+export const shareCards = {
+  default: "zerror (n.) · zero + error.",
+  home: "Design and technology studio.",
+  websites: "Would anyone scroll your website just for fun?",
+  ecommerce: "Does your store actually help you sell?",
+  software: "Does your software fit the way you work?",
+  branding: "Does AI say your name?",
+  work: "Selected work",
+  about: "Designers who think in code. Developers who care how it looks.",
+  contact: "How can we help?",
+};
+
+/** sitemap.xml's <lastmod> for every page: the day the SEO plan's pages went in — move it when they change */
+export const contentUpdated = "2026-12-18";
+
+/**
  * Every page of the site. Drives each page's <title> and meta description (createPageMetadata),
- * sitemap.xml, llms.txt, breadcrumbs and — through `nav` / `legal` — the menus.
+ * its share card, JSON-LD, sitemap.xml, llms.txt, breadcrumbs and — through `nav` / `legal` — the menus.
  *
  * Add a page: add it here, then create src/app/<path>/page.js and src/components/sections/<page>/.
- *   schemaType  WebPage type for structured data: "AboutPage", "ContactPage", "CollectionPage"…
- *   nav         true: listed in the header menu and the footer, in this order
- *               "Group": listed under that group instead, which opens in the header menu
- *   legal       listed in the footer's bottom bar (privacy, terms)
- *   noIndex     kept out of search results and the sitemap
+ *   title        the whole <title>, brand included (no template is added)
+ *   image        its share card: "/og/<name>" (drawn) or "/og/<name>.jpg" (designed); none: siteConfig.ogImage
+ *   llms         its line in llms.txt
+ *   schemaType   WebPage type for structured data: "AboutPage", "ContactPage", "CollectionPage"…
+ *   serviceType  a service page: what the service is, for its Service in the JSON-LD (and the Organization's offer catalog)
+ *   nav          true: listed in the header menu and the footer, in this order
+ *                "Group": listed under that group instead, which opens in the header menu
+ *   legal        listed in the footer's bottom bar (privacy, terms)
+ *   noIndex      kept out of search results, the sitemap and llms.txt
  */
 export const siteRoutes = [
   {
     path: "/",
     label: "Home",
-    title: `${siteConfig.name} — ${siteConfig.tagline}`,
+    title: "Zerror Studios | Design and Technology Studio, Mumbai",
     description: siteConfig.description,
+    image: "/og/home",
+    llms: "Who Zerror is, what it builds, selected work and clients.",
     priority: 1,
     changeFrequency: "weekly",
     nav: true,
@@ -185,18 +246,23 @@ export const siteRoutes = [
   {
     path: "/work",
     label: "Work",
-    title: "Work",
-    description: "Brands we've built, from RPSG Lifestyle Media and Salman Khan Films to founders on day one.",
-    priority: 0.8,
+    title: "Work: Website Design Portfolio | Zerror Studios",
+    description:
+      "Case studies from Zerror Studios: custom websites, Shopify and Zcom stores and software for film houses, fashion labels, agencies and founders.",
+    image: "/og/work",
+    llms: "Every project we can show, with case studies.",
+    priority: 0.9,
     changeFrequency: "monthly",
-    schemaType: "CollectionPage",
     nav: true,
   },
   {
     path: "/about",
     label: "About",
-    title: "About",
-    description: `About ${siteConfig.name}: a studio for brands that refuse to look average, what we stand for and the people behind it.`,
+    title: "About Zerror Studios | We Start at Zero, Mumbai Since 2022",
+    description:
+      "Zerror means we start at zero: every project begins on a blank page. Meet the Mumbai team of designers and developers behind the work.",
+    image: "/og/about",
+    llms: "What the name means, how we work with AI, and the team.",
     priority: 0.8,
     changeFrequency: "monthly",
     schemaType: "AboutPage",
@@ -205,29 +271,39 @@ export const siteRoutes = [
   {
     path: "/expertise/websites",
     label: "Websites",
-    title: "Websites",
+    title: "Custom Websites with GSAP and Three.js | Zerror Studios",
     description:
-      "Custom websites designed and built by one team. GSAP and scroll-led motion, Next.js, and SEO and AI search built in.",
-    priority: 0.7,
+      "Award-worthy custom websites, designed and built by one team: GSAP scroll and motion, Three.js moments, Next.js, and Google and AI search built in.",
+    image: "/og/websites",
+    llms: "Custom websites: design, motion, build, search and care.",
+    serviceType: "Custom website design and development",
+    priority: 0.9,
     changeFrequency: "monthly",
     nav: "What we do",
   },
   {
     path: "/expertise/ecommerce",
     label: "eCommerce",
-    title: "eCommerce",
+    title: "Custom eCommerce Website and Platform, Zcom | Zerror",
     description:
-      "Stores built to sell, and to look like you, on Zcom: our AI commerce platform, built by the team behind 250+ websites.",
-    priority: 0.7,
+      "Custom ecommerce websites on Zcom, our AI commerce platform: a store designed only for your brand, a team that runs it, and AI that helps it sell.",
+    image: "/og/ecommerce",
+    llms: "Zcom: a store designed only for your brand, a team that runs it, and AI that helps it sell, in one monthly plan with no build fee.",
+    serviceType: "Custom ecommerce website development",
+    priority: 0.9,
     changeFrequency: "monthly",
     nav: "What we do",
   },
   {
     path: "/expertise/software-and-tools",
     label: "Software and tools",
-    title: "Software and Tools",
-    description: `The software and tools ${siteConfig.name} builds — shaped around how you work.`,
-    priority: 0.7,
+    title: "Custom Software and Technology Consulting | Zerror",
+    description:
+      "Custom software and technology consulting, built around how your business works: CMS and publishing platforms, dashboards, internal tools and AI features.",
+    image: "/og/software",
+    llms: "Custom CMS, dashboards, internal tools and AI features.",
+    serviceType: "Custom software development and technology consulting",
+    priority: 0.9,
     changeFrequency: "monthly",
     nav: "What we do",
   },
@@ -235,28 +311,33 @@ export const siteRoutes = [
   {
     path: "/expertise/branding-marketing-and-seo",
     label: "Branding, marketing and SEO",
-    title: "Branding, Marketing and SEO",
+    title: "Branding, Social Media, SEO and AI Search | Zerror Studios",
     description:
-      "Brand identity, social media, campaigns, and SEO and AI search, run month to month by the studio that builds your website.",
-    priority: 0.7,
+      "Identity, social media, campaigns, and SEO and AI search, run month to month by the studio that built your website. Be found, be remembered.",
+    image: "/og/branding",
+    llms: "Identity, social, campaigns, SEO and AI search, monthly.",
+    serviceType: "Branding, social media, SEO and AI search",
+    priority: 0.8,
     changeFrequency: "monthly",
     nav: "What we do",
   },
   {
     path: "/pitchdeck",
     label: "Pitch deck",
-    title: "Pitch deck",
-    description: `The ${siteConfig.name} pitch deck: who the studio is, what it does and the work it has shipped, slide by slide.`,
-    priority: 0.6,
-    changeFrequency: "monthly",
-    // Its copy is dummy text for now (src/data/pitchDeck.js): out of search results until the real words are in
+    title: "Zerror Studios Pitch Deck | Who We Are and What We Build",
+    description:
+      "The Zerror Studios pitch deck: who we are, how we work with AI, what we build and the brands we have built for, in ten slides.",
+    // Out of search results (and without JSON-LD) until the SEO plan says otherwise; still in the menu
     noIndex: true,
   },
   {
     path: "/contact",
     label: "Contact",
-    title: "Contact",
-    description: `Start a project with ${siteConfig.name}, what you need and a rough budget, or book a video call with the team at a day and a time that suit you.`,
+    title: "Contact Zerror Studios | Start a Project or Book a Call",
+    description:
+      "Start a project with Zerror Studios or book a video call with the team. Tell us what you are building; a real person in Mumbai replies.",
+    image: "/og/contact",
+    llms: "Start a project or book a call.",
     priority: 0.7,
     changeFrequency: "yearly",
     schemaType: "ContactPage",
@@ -265,8 +346,10 @@ export const siteRoutes = [
   {
     path: "/privacy",
     label: "Privacy policy",
-    title: "Privacy policy",
-    description: `How ${siteConfig.name} collects, uses and protects personal information on zerrorstudios.com.`,
+    title: "Privacy Policy | Zerror Studios, Design Studio in Mumbai",
+    description:
+      "How Zerror Studios collects, uses and protects personal information on zerrorstudios.com, written with India's DPDP Act, 2023 in mind.",
+    llms: "Privacy policy.",
     priority: 0.2,
     changeFrequency: "yearly",
     legal: true,

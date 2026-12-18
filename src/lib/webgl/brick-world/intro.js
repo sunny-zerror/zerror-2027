@@ -2,8 +2,10 @@ import {
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   DataTexture,
   Group,
+  LinearMipmapLinearFilter,
   LineSegments,
   NearestFilter,
   Points,
@@ -11,42 +13,34 @@ import {
   RGBAFormat,
   ShaderMaterial,
   SRGBColorSpace,
-  TextureLoader,
 } from "three";
 import { CustomEase, gsap } from "@/lib/gsap";
 import { glslFalloff } from "@/lib/webgl/glsl";
+import { seededRandom } from "@/lib/webgl/noise";
 
 /*
- * The Home hero's intro — the IGLOO clone's (IglooScene's intro timeline: its moves, its timings,
- * its eases, its shaders), played on the gate. Out of black (the clone's flat grey: the user wants
- * black) the gate's outline draws itself in fine white lines, top to bottom, inside a lattice of
- * flickering lines that spreads out through the air from the gate — a cage of cells and their
- * diagonals, small two-digit readouts ticking over at its nodes as the wave passes them. The
- * bricks come in behind a front of blue light, from the top down (bricks.js MATERIALIZE). A ring of
- * blue triangles races out over the empty ground and the land comes in behind it, its front
- * glowing (planet/terrain.js), the far land and the stars fading up. Then the camera, which has
- * been looking down on it all from high over the gate, comes down to the rest view, the outline and
- * the lattice fade, the plexus joins the bricks' push and the pointer gets its look around; at 4.5 s the
- * hero's words come in (`onUi`).
+ * The Home hero's intro, played on the gate. Out of black the gate's outline draws itself in fine
+ * white lines, top to bottom, inside a lattice of flickering lines that spreads out through the air
+ * from the gate — a cage of cells and their diagonals, small two-digit readouts ticking over at its
+ * nodes as the wave passes them. The bricks come in behind a front of blue light, from the top down
+ * (bricks.js MATERIALIZE). A ring of blue triangles races out over the empty ground and the land
+ * comes in behind it, its front glowing (planet/terrain.js), the far land and the stars fading up.
+ * Then the camera, which has been looking down on it all from high over the gate, comes down to the
+ * rest view, the outline and the lattice fade, the plexus joins the bricks' push and the pointer gets
+ * its look around; at 4.5 s the hero's words come in (`onUi`).
  *
  * `state` holds what the timeline moves, and brick-world.js hands it to the bricks, the land, the
- * sky and the finish each frame; the lattice, the readouts and the outline are drawn here. The
- * lattice and its readouts are the clone's own (igloo_cage.drc, intro_particles.drc — baked by
- * that session's bake-intro.cjs into igloo-intro.bin), as are its triangles, mosaic and numbers
- * textures. Everything is in the clone's units: the gate stands as tall as its igloo.
+ * sky and the finish each frame; the lattice, the readouts and the outline are drawn here. All of
+ * it is made here — the lattice (LATTICE), its readouts' digits, the triangles and the mosaic noise
+ * the fronts are cut with (TEXTURES) — nothing loaded.
  */
 
-const INTRO_URL = "/models/home/hero/igloo-intro.bin";
-const NUMBERS_URL = "/images/home/hero/igloo-numbers.webp";
-const TRIANGLES_URL = "/images/home/hero/igloo-triangles.webp";
-const MOSAIC_URL = "/images/home/hero/igloo-mosaic.webp";
-
-/** The clone's own eases (its gsap.js and webgl/index.js), registered once */
+/** The intro's eases, registered once */
 const EASES = {
-  "igloo-inOut1": "M0,0 C0.5,0 0.1,1 1,1",
-  "igloo-inOut3": "M0,0 C0.6,0 0,1 1,1",
-  "igloo-inOut4": "M0,0 C0.4,0 -0.06,1 1,1",
-  "igloo-ease-1": "M0,0 C0.662,0.073 0.047,1 1,1",
+  "intro-inOut1": "M0,0 C0.5,0 0.1,1 1,1",
+  "intro-inOut3": "M0,0 C0.6,0 0,1 1,1",
+  "intro-inOut4": "M0,0 C0.4,0 -0.06,1 1,1",
+  "intro-ease-1": "M0,0 C0.662,0.073 0.047,1 1,1",
 };
 let easesReady = false;
 function registerEases() {
@@ -87,18 +81,18 @@ const UI_AT = 4.5;
 /**
  * The crystals come last (the user, 2026-12-14: "appear after my overall hero section animation"):
  * once the camera has come down (`at` s, where its move ends) they rise out of the snow, over
- * `duration` s — not the clone's, which has none
+ * `duration` s
  */
 const CRYSTALS_IN = { at: 7.5, duration: 1.6, ease: "power3.out" };
 
 /**
- * Scrolled during the intro (the clone holds the scroll till it's over; this page doesn't): the
+ * Scrolled during the intro (the page isn't held while it plays): the
  * rest of it plays out `speed` times as fast, picking up speed over `ramp` s — so the lattice and
  * the outline don't hang over the story, and the camera comes down to it
  */
 const HURRY = { speed: 5, ramp: 0.4 };
 
-/** The lattice's and the readouts' shockwave (the clone's): out from the gate to 20 units, 5 deep */
+/** The lattice's and the readouts' shockwave: out from the gate to 20 units, 5 deep */
 const glslShockwave = /* glsl */ `
   ${glslFalloff}
   float shockwave(vec3 worldPosition, float progress) {
@@ -106,7 +100,7 @@ const glslShockwave = /* glsl */ `
   }
 `;
 
-/** The lattice (IglooCageMaterial): white, as bright as its alpha, revealed by the shockwave, each line flickering on its own beat */
+/** The lattice: white, as bright as its alpha, revealed by the shockwave, each line flickering on its own beat */
 function createCage(geometry) {
   const material = new ShaderMaterial({
     uniforms: { uProgress: { value: 0 }, uAlpha: { value: 0 }, uTime: { value: 0 } },
@@ -147,10 +141,9 @@ function createCage(geometry) {
 }
 
 /**
- * The readouts at the lattice's nodes (IntroParticles): a digit pair from the numbers strip (32
- * cells), ticking over cell by cell as the shockwave passes, half as bright as white, a hundredth of
- * the screen's height. The clone's timeline fades them out (uAlpha) — its shader forgets to, so
- * there they vanish at once at 3.75 s; on black that shows, so here they fade as it meant.
+ * The readouts at the lattice's nodes: a digit pair from the numbers strip (32 cells), ticking over
+ * cell by cell as the shockwave passes, half as bright as white, a hundredth of the screen's height,
+ * fading out with the timeline (uAlpha).
  */
 function createDigits(geometry, numbers) {
   const material = new ShaderMaterial({
@@ -201,7 +194,7 @@ function createDigits(geometry, numbers) {
 }
 
 /**
- * The gate's outline (IglooOutlineMaterial): white lines along the bricks' edges, shimmering in a
+ * The gate's outline: white lines along the bricks' edges, shimmering in a
  * slow interference of three waves through space, drawn in from the top down (uMaterialize)
  */
 function createOutline(geometry) {
@@ -244,50 +237,154 @@ function createOutline(geometry) {
   return lines;
 }
 
-/** igloo-intro.bin → the lattice's segments (with each end's centre and flicker) and the readouts' points */
-function decodeIntro(buffer) {
-  const headerLength = new DataView(buffer).getUint32(0, true);
-  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, headerLength)));
-  const { vertices } = header.cage;
-  const { count } = header.particles;
-  const read = (array) => Float32Array.from(array, (v) => v * header.scale);
-  let offset = 4 + headerLength;
-  const positions = read(new Int16Array(buffer, offset, vertices * 3));
-  offset += vertices * 6;
-  const centres = read(new Int16Array(buffer, offset, vertices * 3));
-  offset += vertices * 6;
-  const points = read(new Int16Array(buffer, offset, count * 3));
-  offset += count * 6;
-  const flicker = Float32Array.from(new Uint8Array(buffer, offset, vertices), (v) => v / 255);
+/**
+ * The lattice round the gate: a grid of nodes `spacing` apart filling `box` (x, y, z ranges, in
+ * the world), each a little out of line (`jitter`); a line to each next node along x, y and z with
+ * `chance`, a cell's diagonal with `diagonal`; a readout at `readouts` of the nodes. Seeded, so it's
+ * the same lattice every visit.
+ */
+const LATTICE = {
+  spacing: 1.45,
+  box: [
+    [-14, 14],
+    [0, 9],
+    [-16, 8],
+  ],
+  jitter: 0.18,
+  // Sparse (the user, 2026-12-18: "too much mesh… reduce by 50%"): under half the lines it had
+  chance: 0.24,
+  diagonal: 0.04,
+  readouts: 0.03,
+  seed: 29,
+};
 
+/** The lattice's segments (each end with its segment's centre and flicker) and the readouts' points */
+function makeLattice() {
+  const random = seededRandom(LATTICE.seed);
+  const { spacing, box, jitter } = LATTICE;
+  const counts = box.map(([from, to]) => Math.floor((to - from) / spacing) + 1);
+  const at = (i, j, k) => (k * counts[1] + j) * counts[0] + i;
+  const nodes = [];
+  for (let k = 0; k < counts[2]; k++) {
+    for (let j = 0; j < counts[1]; j++) {
+      for (let i = 0; i < counts[0]; i++) {
+        nodes.push([
+          box[0][0] + i * spacing + (random() - 0.5) * 2 * jitter,
+          box[1][0] + j * spacing + (random() - 0.5) * 2 * jitter,
+          box[2][0] + k * spacing + (random() - 0.5) * 2 * jitter,
+        ]);
+      }
+    }
+  }
+  const positions = [];
+  const centres = [];
+  const flicker = [];
+  const line = (a, b) => {
+    const [p, q] = [nodes[a], nodes[b]];
+    const centre = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
+    const beat = random();
+    positions.push(...p, ...q);
+    centres.push(...centre, ...centre);
+    flicker.push(beat, beat);
+  };
+  for (let k = 0; k < counts[2]; k++) {
+    for (let j = 0; j < counts[1]; j++) {
+      for (let i = 0; i < counts[0]; i++) {
+        const here = at(i, j, k);
+        if (i + 1 < counts[0] && random() < LATTICE.chance) line(here, at(i + 1, j, k));
+        if (j + 1 < counts[1] && random() < LATTICE.chance) line(here, at(i, j + 1, k));
+        if (k + 1 < counts[2] && random() < LATTICE.chance) line(here, at(i, j, k + 1));
+        if (i + 1 < counts[0] && j + 1 < counts[1] && random() < LATTICE.diagonal) line(here, at(i + 1, j + 1, k));
+        if (j + 1 < counts[1] && k + 1 < counts[2] && random() < LATTICE.diagonal) line(here, at(i, j + 1, k + 1));
+      }
+    }
+  }
   const cage = new BufferGeometry();
-  cage.setAttribute("position", new BufferAttribute(positions, 3));
-  cage.setAttribute("centre", new BufferAttribute(centres, 3));
-  cage.setAttribute("flicker", new BufferAttribute(flicker, 1));
+  cage.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  cage.setAttribute("centre", new BufferAttribute(new Float32Array(centres), 3));
+  cage.setAttribute("flicker", new BufferAttribute(new Float32Array(flicker), 1));
+  const points = nodes.filter(() => random() < LATTICE.readouts).flat();
   const digits = new BufferGeometry();
-  digits.setAttribute("position", new BufferAttribute(points, 3));
+  digits.setAttribute("position", new BufferAttribute(new Float32Array(points), 3));
   return { cage, digits };
 }
 
-/** One of the clone's textures, as its KTX2 was: sRGB, repeating, read top row first */
-async function loadTexture(loader, url, { nearest = false } = {}) {
-  const texture = await loader.loadAsync(url);
-  texture.colorSpace = SRGBColorSpace;
-  texture.flipY = false;
+/**
+ * The fronts' textures, made here: `triangles` — a tiling of triangles, `cells` squares across,
+ * each halved, `on` of them lit, each its own brightness; `mosaic` — blocky noise, `blocks` across
+ * (read nearest, so its blocks stay square); `numbers` — 32 two-digit readouts one above another,
+ * white on black, `cell` px square
+ */
+const TEXTURES = { size: 256, cells: 16, on: 0.42, mosaic: 64, blocks: 16, cell: 64, seed: 31 };
+
+function dataTexture(data, size, { nearest = false } = {}) {
+  const texture = new DataTexture(data, size, size, RGBAFormat);
   texture.wrapS = texture.wrapT = RepeatWrapping;
   if (nearest) {
     texture.magFilter = texture.minFilter = NearestFilter;
     texture.generateMipmaps = false;
+  } else {
+    texture.minFilter = LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
   }
   texture.needsUpdate = true;
   return texture;
 }
 
-/** Should a texture not load: black, so its pattern is simply missing */
-function blank() {
-  const texture = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, RGBAFormat);
+function makeTriangles(random) {
+  const { size, cells, on } = TEXTURES;
+  const values = Float32Array.from({ length: cells * cells * 2 }, () => (random() < on ? 0.35 + 0.65 * random() : 0));
+  const data = new Uint8Array(size * size * 4);
+  const cell = size / cells;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = Math.floor(x / cell);
+      const j = Math.floor(y / cell);
+      const fx = x / cell - i;
+      const fy = y / cell - j;
+      // Each square halved along one diagonal or the other, by turns
+      const upper = (i + j) % 2 ? fx + fy > 1 : fx > fy;
+      const v = Math.round(values[(j * cells + i) * 2 + (upper ? 1 : 0)] * 255);
+      data.set([v, v, v, 255], (y * size + x) * 4);
+    }
+  }
+  return dataTexture(data, size);
+}
+
+function makeMosaic(random) {
+  const { mosaic: size, blocks } = TEXTURES;
+  const values = Uint8Array.from({ length: blocks * blocks }, () => Math.round(random() * 255));
+  const data = new Uint8Array(size * size * 4);
+  const block = size / blocks;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const v = values[Math.floor(y / block) * blocks + Math.floor(x / block)];
+      data.set([v, v, v, 255], (y * size + x) * 4);
+    }
+  }
+  return dataTexture(data, size, { nearest: true });
+}
+
+function makeNumbers(random) {
+  const { cell } = TEXTURES;
+  const canvas = document.createElement("canvas");
+  canvas.width = cell;
+  canvas.height = cell * 32;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#000";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#fff";
+  context.font = `500 ${Math.round(cell * 0.42)}px "IBM Plex Mono", ui-monospace, monospace`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  for (let row = 0; row < 32; row++) {
+    const value = String(Math.floor(random() * 100)).padStart(2, "0");
+    context.fillText(value, cell / 2, row * cell + cell / 2);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.flipY = false;
   texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.needsUpdate = true;
   return texture;
 }
 
@@ -303,7 +400,8 @@ export function createIntro({ onUi, onEnd } = {}) {
   registerEases();
   const state = { ...START };
   const group = new Group();
-  const textures = { triangles: blank(), mosaic: blank(), numbers: blank() };
+  const random = seededRandom(TEXTURES.seed);
+  const textures = { triangles: makeTriangles(random), mosaic: makeMosaic(random), numbers: makeNumbers(random) };
   const pieces = { cage: null, digits: null, outline: null };
   let disposed = false;
   let uiShown = false;
@@ -320,54 +418,36 @@ export function createIntro({ onUi, onEnd } = {}) {
     onEnd?.();
   };
 
-  const loader = new TextureLoader();
-  const ready = Promise.all([
-    fetch(INTRO_URL).then((response) => {
-      if (!response.ok) throw new Error(`${INTRO_URL}: ${response.status}`);
-      return response.arrayBuffer();
-    }),
-    loadTexture(loader, TRIANGLES_URL),
-    loadTexture(loader, MOSAIC_URL, { nearest: true }),
-    loadTexture(loader, NUMBERS_URL),
-  ])
-    .then(([buffer, triangles, mosaic, numbers]) => {
-      if (disposed) {
-        [triangles, mosaic, numbers].forEach((texture) => texture.dispose());
-        return;
-      }
-      Object.values(textures).forEach((texture) => texture.dispose());
-      Object.assign(textures, { triangles, mosaic, numbers });
-      const { cage, digits } = decodeIntro(buffer);
-      pieces.cage = createCage(cage);
-      pieces.digits = createDigits(digits, numbers);
-      group.add(pieces.cage, pieces.digits);
-    })
-    .catch((error) => console.warn("The hero's intro could not load:", error));
+  // The lattice and its readouts, made here — ready at once
+  const { cage, digits } = makeLattice();
+  pieces.cage = createCage(cage);
+  pieces.digits = createDigits(digits, textures.numbers);
+  group.add(pieces.cage, pieces.digits);
+  const ready = Promise.resolve();
 
-  // The clone's timeline, line for line (IglooScene.createIntroTimeline, with MainController's fade
-  // in from the flat colour alongside it) — but for its smoke and its falling snow, which this world
-  // hasn't got; its LUT's gradient, `grade`, lies on the land (planet/igloo-land.js)
+  // The timeline: the fade in out of black, the outline and the lattice, the bricks, the land's
+  // waves, the readouts, the sky, the finish and the camera coming down
   const timeline = gsap.timeline({ paused: true, onComplete: end });
-  timeline.fromTo(state, { fade: 0 }, { fade: 1, duration: 1, ease: "igloo-inOut3" }, 0);
+  timeline.fromTo(state, { fade: 0 }, { fade: 1, duration: 1, ease: "intro-inOut3" }, 0);
   timeline.fromTo(state, { touch: 0 }, { touch: 1, duration: 5, ease: "power2.inOut" }, 2);
 
   // outline + cage materialize, then the gate itself
   timeline.fromTo(state, { outline: 0 }, { outline: 1, duration: 2.5, ease: "power3.inOut" }, 0);
-  timeline.fromTo(state, { outlineAlpha: 1 }, { outlineAlpha: 0, duration: 3, ease: "igloo-inOut4" }, 2);
+  timeline.fromTo(state, { outlineAlpha: 1 }, { outlineAlpha: 0, duration: 3, ease: "intro-inOut4" }, 2);
   timeline.fromTo(state, { cage: 0 }, { cage: 1, duration: 4, ease: "sine.inOut" }, 0);
-  timeline.fromTo(state, { cageAlpha: 0 }, { cageAlpha: 0.4, duration: 0.1, ease: "power2.inOut" }, 0);
-  timeline.fromTo(state, { cageAlpha: 0.4 }, { cageAlpha: 0, duration: 3, ease: "power2.inOut" }, 2.1);
+  timeline.fromTo(state, { cageAlpha: 0 }, { cageAlpha: 0.28, duration: 0.1, ease: "power2.inOut" }, 0);
+  timeline.fromTo(state, { cageAlpha: 0.28 }, { cageAlpha: 0, duration: 3, ease: "power2.inOut" }, 2.1);
   timeline.set(state, { cageVisible: true }, 0);
   timeline.set(state, { cageVisible: false }, 2.1 + 3);
-  timeline.fromTo(state, { materialize: 0 }, { materialize: 1, duration: 2.25, ease: "igloo-ease-1" }, 1.1);
+  timeline.fromTo(state, { materialize: 0 }, { materialize: 1, duration: 2.25, ease: "intro-ease-1" }, 1.1);
   timeline.fromTo(state, { breath: 0 }, { breath: 1, duration: 2, ease: "none" }, 2);
 
   // ground reveal
   timeline.set(state, { near: 0 }, 0);
   timeline.set(state, { near: 1 }, 2.1);
   timeline.fromTo(state, { far: 0 }, { far: 1, duration: 3, ease: "power2.inOut" }, 0.7);
-  timeline.fromTo(state, { wave: 0 }, { wave: 1, duration: 7.5, ease: "igloo-inOut1" }, 0.7);
-  timeline.fromTo(state, { wave2: 0 }, { wave2: 1, duration: 7.5, ease: "igloo-inOut3" }, 0.7);
+  timeline.fromTo(state, { wave: 0 }, { wave: 1, duration: 7.5, ease: "intro-inOut1" }, 0.7);
+  timeline.fromTo(state, { wave2: 0 }, { wave2: 1, duration: 7.5, ease: "intro-inOut3" }, 0.7);
 
   // the readouts, the sky
   timeline.fromTo(state, { digits: 0 }, { digits: 1, duration: 4, ease: "sine.out" }, 0.5);
@@ -383,7 +463,7 @@ export function createIntro({ onUi, onEnd } = {}) {
   timeline.call(showUi, null, UI_AT);
 
   // camera: from the intro view down to the rest view
-  timeline.fromTo(state, { weight: 0 }, { weight: 1, duration: 5.5, ease: "igloo-inOut1" }, 2);
+  timeline.fromTo(state, { weight: 0 }, { weight: 1, duration: 5.5, ease: "intro-inOut1" }, 2);
 
   // the crystals, once it's all in
   timeline.fromTo(

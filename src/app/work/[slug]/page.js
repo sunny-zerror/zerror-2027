@@ -3,9 +3,10 @@ import { ProjectHero, ProjectMoreWork, ProjectStory } from "@/components/section
 import JsonLd from "@/components/seo/JsonLd";
 import { getProject, projects } from "@/data/projects";
 import { pageSchema, projectSchema } from "@/lib/schema";
-import { createMetadata } from "@/lib/seo";
+import { createMetadata, getRoute, projectMeta } from "@/lib/seo";
 
-// Every project's page is built ahead; any other slug is a 404
+// Every project's page is built ahead; any other slug is a 404 (Point Of's old page redirects to
+// /work: next.config.mjs)
 export const dynamicParams = false;
 
 export function generateStaticParams() {
@@ -16,13 +17,12 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   const project = getProject(slug);
   if (!project) return {};
+  // Shared with its cover (3:4) as the picture
   return createMetadata({
-    title: `${project.title} case study`,
-    description: project.tagline,
+    ...projectMeta(project),
     path: `/work/${slug}`,
-    image: project.image,
-    imageAlt: project.imageAlt,
-    type: "article",
+    image: project.cover,
+    imageAlt: project.alt,
   });
 }
 
@@ -36,15 +36,14 @@ export default async function ProjectPage({ params }) {
     <>
       <JsonLd
         data={pageSchema(path, {
-          title: `${project.title} case study`,
-          description: project.tagline,
+          ...projectMeta(project),
           crumbs: [
-            { name: "Work", path: "/work" },
+            { name: getRoute("/work").label, path: "/work" },
             { name: project.title, path },
           ],
+          nodes: [projectSchema(project)],
         })}
       />
-      <JsonLd data={projectSchema(project)} />
       <ProjectHero project={project} />
       <ProjectStory project={project} />
       <ProjectMoreWork slug={slug} />

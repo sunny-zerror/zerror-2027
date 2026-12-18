@@ -15,13 +15,15 @@ import { climbSky } from "@/lib/page-sky";
 /**
  * The sentence's four pictures, in reading order — each falls onto the footer letter that names it
  * (Footer.jsx: data-tile) on its own curve: bowed `bow` px to one side at its height, turning up to
- * `turn`° on the way, leaving `start` of the way into the scroll
+ * `turn`° on the way, leaving `start` of the way into the scroll. They split both ways (the design
+ * team, 2026-12-18): the sphere and the pencil to the e and the z on the left, the browser and the
+ * rocket out to the o and the last r on the right
  */
 const TILES = [
   { name: "idea", label: "A brick sphere", bow: -60, turn: -12, start: 0 },
   { name: "design", label: "A pencil", bow: -90, turn: 16, start: 0.04 },
-  { name: "build", label: "A browser window", bow: 70, turn: -10, start: 0.08 },
-  { name: "launch", label: "A rocket", bow: 40, turn: 14, start: 0.12 },
+  { name: "build", label: "A browser window", bow: 120, turn: -10, start: 0.08 },
+  { name: "launch", label: "A rocket", bow: 150, turn: 14, start: 0.12 },
 ];
 
 /**
@@ -85,8 +87,8 @@ function Tile({ index }) {
  *
  * Then the page's end (Closing → Footer slider), scrubbed by the scroll: the words fade back while
  * the pictures grow, lift out of the sentence and fall, each on its own curve, onto the footer's
- * letter it stands for — the sphere on the e, the pencil on the z, the browser and the rocket on two
- * r's — and land square in its cell. Down, they glitch into their letters one after another, and
+ * letter it stands for — the sphere on the e, the pencil on the z, the browser on the o and the
+ * rocket on the last r — and land square in its cell. Down, they glitch into their letters one after another, and
  * the footer ends as it always does. From md up, without reduced motion; elsewhere the pictures
  * stay in the sentence and the footer is as ever.
  */

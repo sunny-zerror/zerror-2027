@@ -1,27 +1,26 @@
-import { siteRoutes } from "@/config/site";
-import { projects } from "@/data/projects";
-import { absoluteUrl } from "@/utils/url";
+import { contentUpdated, siteRoutes } from "@/config/site";
+import { projectsForSearch } from "@/data/projects";
+import { pageUrl } from "@/lib/seo";
 
-// One timestamp per build, so every URL doesn't look changed on every crawl
-const lastModified = new Date();
-
+/*
+ * sitemap.xml: every page in siteRoutes that isn't hidden, then every case study in the SEO plan's
+ * order (src/data/projects.js), each with its priority and the day the content last changed.
+ */
 export default function sitemap() {
   const pages = siteRoutes
     .filter((route) => !route.noIndex)
     .map((route) => ({
-      url: absoluteUrl(route.path),
-      lastModified,
+      url: pageUrl(route.path),
+      lastModified: contentUpdated,
       changeFrequency: route.changeFrequency || "monthly",
       priority: route.priority ?? 0.5,
     }));
 
-  // Each project's page (src/data/projects.js), with its pictures
-  const projectPages = projects.map((project) => ({
-    url: absoluteUrl(`/work/${project.slug}`),
-    lastModified,
+  const projectPages = projectsForSearch.map((project) => ({
+    url: pageUrl(`/work/${project.slug}`),
+    lastModified: contentUpdated,
     changeFrequency: "yearly",
-    priority: 0.6,
-    images: [absoluteUrl(project.image), absoluteUrl(project.cover)],
+    priority: project.seo?.priority ?? 0.5,
   }));
 
   return [...pages, ...projectPages];

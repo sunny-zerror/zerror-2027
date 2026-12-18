@@ -4,8 +4,8 @@ import { useState } from "react";
 import { cn } from "@/utils/cn";
 
 /**
- * The IGLOO clone's arrows (scenes/entry/Arrows.js): a line with a short barb up from its tip, 0.065
- * of its units long — drawn here in those units, ×1000 — and white
+ * An arrow: a line with a short barb up from its tip, `length` and `barb` in the drawing's units
+ * (its proportions first taken from the IGLOO clone's), white
  */
 const ARROW = { length: 65, barb: 13 };
 

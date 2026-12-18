@@ -1,3 +1,6 @@
+/** The credit on the titles designed under Rohit's lead, built by the team now behind Zerror (the website copy, 2026-12-18) */
+const CREDIT = "Design led by Rohit Tiwari. Built by the team behind Zerror.";
+
 /**
  * Every project, in the order the Work page lists them (the grid, the list) — and each one's page,
  * /work/<slug>. The copy is zerrorstudios.com's (the 2026 site's case studies); `industry` and
@@ -5,10 +8,14 @@
  * are the business deck's own figures; a project without one has none — no figures until a client
  * signs them off.
  *
- *   cover    3:4 — the grid's card and the list's hover picture
- *   image    16:9 — the project page's opening (or its reel's poster), More work's card, the social card
+ *   cover    3:4 — the grid's card and the list's hover picture, and the page's social card (og:image)
+ *   image    16:9 — the project page's opening (or its reel's poster), More work's card
  *   reel     optional, landscape: plays muted behind the project page's opening
  *   liveLink the client's site — null where there isn't one to send people to
+ *   credit   optional: the "Credits" row under Year in About the client (titles designed under Rohit's
+ *            lead before Zerror, built by the team behind it)
+ *   seo      the page's <title> and meta description (also its JSON-LD), its line in llms.txt and its
+ *            priority in sitemap.xml — the SEO plan's words (feedback/…/03-SEO-files/meta-tags.csv)
  *
  * Media in public/images/work/<slug>/ and public/videos/work/.
  */
@@ -38,6 +45,13 @@ export const projects = [
     image: "/images/work/disrptve/still.webp",
     imageAlt: "Proost lager cans from Disrptve's showreel",
     reel: "/videos/work/disrptve.mp4",
+    seo: {
+      title: "Disrptve Agency Website Case Study | Zerror Studios",
+      description:
+        "A bold site for a strategy-led growth agency: the work and showreel come first, and every page points to a conversation.",
+      llms: "Case study: marketing agency website.",
+      priority: 0.6,
+    },
   },
   {
     slug: "studio-akto",
@@ -63,6 +77,13 @@ export const projects = [
     alt: "A calm living room by Studio Akto, a low sofa under the studio's mark on the wall",
     image: "/images/work/studio-akto/still.webp",
     imageAlt: "A bright living room designed by Studio Akto",
+    seo: {
+      title: "Studio Akto Interior Design Website | Zerror Studios",
+      description:
+        "A video-led portfolio for an interior design studio that feels like walking through the spaces it shows, and does the first pitch for them.",
+      llms: "Case study: interior studio portfolio.",
+      priority: 0.6,
+    },
   },
   {
     slug: "bros-moving",
@@ -89,6 +110,13 @@ export const projects = [
     image: "/images/work/bros-moving/still.webp",
     imageAlt: "A Bro's Moving truck on the highway, the city behind it",
     reel: "/videos/work/bros-moving.mp4",
+    seo: {
+      title: "Bro's Moving: Moving Company Website | Zerror Studios",
+      description:
+        "A moving company site with an instant estimate and a page for every service, so visitors get a price in seconds and each service can be found.",
+      llms: "Case study: moving company website.",
+      priority: 0.6,
+    },
   },
   {
     slug: "i-white-korea",
@@ -111,6 +139,13 @@ export const projects = [
     alt: "A model holding an I White Korea skincare tube",
     image: "/images/work/i-white-korea/still.webp",
     imageAlt: "A model with an I White Korea skincare tube",
+    seo: {
+      title: "I White Korea K-Beauty Store Case Study | Zerror Studios",
+      description:
+        "A clean, trustworthy store for Korean beauty essentials in India, with product and category pages built to grow with the range.",
+      llms: "Case study: K-beauty store.",
+      priority: 0.5,
+    },
   },
   {
     slug: "rpsg-lifestyle-media",
@@ -138,6 +173,13 @@ export const projects = [
     alt: "The RPSG Media logo on purple: Curate. Connect. Culture.",
     image: "/images/work/rpsg-lifestyle-media/still.webp",
     imageAlt: "The RPSG Media logo on purple",
+    seo: {
+      title: "RPSG Lifestyle Media Publishing Platform | Zerror Studios",
+      description:
+        "One custom publishing platform behind three of India's best-known magazine titles, built with room for each title's identity and editorial workflow.",
+      llms: "Case study: RPSG Lifestyle Media",
+      priority: 0.6,
+    },
   },
   {
     slug: "salman-khan-films",
@@ -166,31 +208,13 @@ export const projects = [
     image: "/images/work/salman-khan-films/still.webp",
     imageAlt: "Salman Khan with folded hands in a festive crowd, from the studio's reel",
     reel: "/videos/work/salman-khan-films.mp4",
-  },
-  {
-    slug: "point-of",
-    title: "Point Of",
-    year: "2025",
-    industry: "Brand consultancy",
-    services: ["Websites"],
-    liveLink: "https://www.wearepointof.com",
-    tagline: "A site for a consultancy working where design, strategy and culture meet.",
-    keywords: ["Brand consultancy", "Showreel", "Case studies", "Headless CMS"],
-    about: "Point Of is an independent brand consultancy based in Mumbai, working globally.",
-    whatTheyDo:
-      "They rethink how brands connect with culture and people, from positioning and naming to identities that scale, built for India and beyond.",
-    whatWeDid: [
-      "Designed a site as considered as their own identity work",
-      "Built showreel and case study pages led by video",
-      "Set up a CMS for work, expertise and careers",
-      "Tuned it to load fast despite rich media",
-    ],
-    impact:
-      "Point Of now has a site that sells its craft at first glance, and a team that updates its own work as it ships.",
-    cover: "/images/work/point-of/cover.webp",
-    alt: "The Point Of logo on black",
-    image: "/images/work/point-of/still.webp",
-    imageAlt: "The Point Of logo on black",
+    seo: {
+      title: "Salman Khan Films Website Case Study | Zerror Studios",
+      description:
+        "An official, cinematic home for the production house behind Bajrangi Bhaijaan and Dabangg 3, led by film, with a CMS the team runs itself.",
+      llms: "Case study: film production house website.",
+      priority: 0.6,
+    },
   },
   {
     slug: "the-hollywood-reporter-india",
@@ -200,6 +224,7 @@ export const projects = [
     services: ["Websites", "Software"],
     result: "#1 in its category in 12 months",
     liveLink: "https://www.hollywoodreporterindia.com/",
+    credit: CREDIT,
     tagline: "Film and entertainment news, at the pace Indian cinema moves.",
     keywords: ["Newsroom", "Publishing platform", "Reviews", "Interviews"],
     about:
@@ -218,6 +243,13 @@ export const projects = [
     alt: "The Hollywood Reporter India's site on a tablet",
     image: "/images/work/the-hollywood-reporter-india/still.webp",
     imageAlt: "A Hollywood Reporter India cover",
+    seo: {
+      title: "The Hollywood Reporter India Website | Zerror Studios",
+      description:
+        "Film and entertainment news at the pace Indian cinema moves, built by Rohit Tiwari and the Zerror team on the RPSG Lifestyle Media platform.",
+      llms: "Case study: The Hollywood Reporter India",
+      priority: 0.6,
+    },
   },
   {
     slug: "esquire-india",
@@ -227,6 +259,7 @@ export const projects = [
     services: ["Websites", "Software"],
     result: "#1 in its category in 12 months",
     liveLink: "https://www.esquireindia.co.in/",
+    credit: CREDIT,
     tagline: "Style, culture and long reads for the modern Indian man.",
     keywords: ["Magazine", "Long reads", "Style", "Publishing platform"],
     about: "Esquire India is the Indian edition of the men's magazine, known for style and culture.",
@@ -244,6 +277,13 @@ export const projects = [
     alt: "An Esquire India shoot: a man in a linen kurta on a stool",
     image: "/images/work/esquire-india/still.webp",
     imageAlt: "An Esquire India shoot: a man in a linen kurta",
+    seo: {
+      title: "Esquire India Website Case Study | Zerror Studios",
+      description:
+        "Style, culture and long reads for the modern Indian man, built by Rohit Tiwari and the Zerror team on the RPSG Lifestyle Media platform.",
+      llms: "Case study: Esquire India",
+      priority: 0.6,
+    },
   },
   {
     slug: "robb-report-india",
@@ -253,6 +293,7 @@ export const projects = [
     services: ["Websites", "Software"],
     result: "#1 in its category in 12 months",
     liveLink: "https://www.robbreportindia.com/",
+    credit: CREDIT,
     tagline: "The authority on luxury, given a site to match.",
     keywords: ["Luxury", "Editorial design", "Watches and cars", "Publishing platform"],
     about: "Robb Report India is the Indian edition of the world's leading luxury lifestyle title.",
@@ -270,6 +311,13 @@ export const projects = [
     alt: "A man in a rust jacket before a patterned carpet, from Robb Report India",
     image: "/images/work/robb-report-india/still.webp",
     imageAlt: "A man in a rust jacket before a patterned carpet, from Robb Report India",
+    seo: {
+      title: "Robb Report India Website Case Study | Zerror Studios",
+      description:
+        "The authority on luxury, given a site to match, built by Rohit Tiwari and the Zerror team on the RPSG Lifestyle Media publishing platform.",
+      llms: "Case study: Robb Report India",
+      priority: 0.6,
+    },
   },
   {
     slug: "manifest",
@@ -279,6 +327,7 @@ export const projects = [
     services: ["Websites", "Software"],
     result: "+200% traffic",
     liveLink: "https://www.manifestmagazine.in",
+    credit: CREDIT,
     tagline: "India's luxury wedding title, moved to a platform built for it.",
     keywords: ["Weddings", "Migration", "Publishing platform", "SEO"],
     about: "Manifest is a luxury wedding magazine covering celebrity weddings, fashion, beauty, jewellery and travel.",
@@ -295,10 +344,17 @@ export const projects = [
     alt: "Manifest's site on a tablet",
     image: "/images/work/manifest/still.webp",
     imageAlt: "Manifest's site on a tablet",
+    seo: {
+      title: "Manifest Wedding Magazine Website | Zerror Studios",
+      description:
+        "India's luxury wedding title, moved to a faster custom platform with its archive intact, built by Rohit Tiwari and the Zerror team.",
+      llms: "Case study: Manifest",
+      priority: 0.6,
+    },
   },
   {
     slug: "deveshe-dreams",
-    title: "Deveshe Dreams",
+    title: "DeVeShe Dreams",
     year: "2025",
     industry: "Handcrafted fashion label",
     services: ["eCommerce"],
@@ -306,7 +362,7 @@ export const projects = [
     liveLink: "https://www.deveshedreams.com",
     tagline: "A store for a label that turns art into clothing.",
     keywords: ["Fashion eCommerce", "Lookbook", "Capsule collections", "Storytelling"],
-    about: "DeVeSheDreams is a fashion label that transforms creativity into wearable art.",
+    about: "DeVeShe Dreams is a fashion label that transforms creativity into wearable art.",
     whatTheyDo:
       "It releases capsule collections made with artists across disciplines: tops, jackets, dresses and co-ords that celebrate bold personal style.",
     whatWeDid: [
@@ -317,9 +373,16 @@ export const projects = [
     ],
     impact: "Each capsule now launches with its own story, and shoppers move from lookbook to cart in a few taps.",
     cover: "/images/work/deveshe-dreams/cover.webp",
-    alt: "A model in a Deveshe Dreams shirt, shading her eyes from the sun",
+    alt: "A model in a DeVeShe Dreams shirt, shading her eyes from the sun",
     image: "/images/work/deveshe-dreams/still.webp",
-    imageAlt: "A model in a Deveshe Dreams shirt, shading her eyes from the sun",
+    imageAlt: "A model in a DeVeShe Dreams shirt, shading her eyes from the sun",
+    seo: {
+      title: "DeVeShe Dreams Zcom Store Case Study | Zerror Studios",
+      description:
+        "A Zcom store for an art-led fashion label, built around capsule drops and pre-orders, where each collection launches with its own story.",
+      llms: "Case study: fashion store on Zcom.",
+      priority: 0.6,
+    },
   },
   {
     slug: "nahara",
@@ -345,10 +408,17 @@ export const projects = [
     image: "/images/work/nahara/still.webp",
     imageAlt: "Nahara's floral silver earrings on a stone",
     reel: "/videos/work/nahara.mp4",
+    seo: {
+      title: "Nahara Fine Jewellery Store Case Study | Zerror Studios",
+      description:
+        "A store for handcrafted fine jewellery, where shoppers can buy, gift or commission a piece in one place, shown with the care it is made with.",
+      llms: "Case study: fine jewellery store.",
+      priority: 0.6,
+    },
   },
   {
     slug: "25-rupiya",
-    title: "25 Rupiya Production",
+    title: "25 Rupiya Productions",
     year: "2026",
     industry: "AI film production house",
     services: ["Websites"],
@@ -369,8 +439,15 @@ export const projects = [
     cover: "/images/work/25-rupiya/cover.webp",
     alt: "The 25 Rupiya Productions logo in gold under a spotlight",
     image: "/images/work/25-rupiya/still.webp",
-    imageAlt: "An auto-rickshaw racing through a neon tunnel, from 25 Rupiya's reel",
+    imageAlt: "An auto-rickshaw racing through a neon tunnel, from 25 Rupiya Productions' reel",
     reel: "/videos/work/25-rupiya.mp4",
+    seo: {
+      title: "25 Rupiya Productions Website Case Study | Zerror Studios",
+      description:
+        "A cinematic, dark, video-led home for an AI film production studio, where the work starts playing the moment the site opens.",
+      llms: "Case study: AI film studio website.",
+      priority: 0.5,
+    },
   },
   {
     slug: "shivdutt-das-art-foundation",
@@ -396,17 +473,24 @@ export const projects = [
     alt: "The Shivdutt Das Art Foundation logo",
     image: "/images/work/shivdutt-das-art-foundation/still.webp",
     imageAlt: "A black and white artwork: a couple resting before a white disc",
+    seo: {
+      title: "Shivdutt Das Art Foundation Website | Zerror Studios",
+      description:
+        "A quiet, gallery-like site for an art foundation, with exhibitions, programmes and an archive presented with the care of a gallery wall.",
+      llms: "Case study: art foundation website.",
+      priority: 0.5,
+    },
   },
   {
     slug: "winee-media",
-    title: "WineeMedia",
+    title: "Winee Media",
     year: "2025",
     industry: "Social media marketing agency",
     services: ["Websites"],
     liveLink: "https://www.wineemedia.com",
     tagline: "A social agency site where the work does the talking.",
     keywords: ["Social agency", "Video portfolio", "Reels", "Motion"],
-    about: "WineeMedia is a social media marketing agency.",
+    about: "Winee Media is a social media marketing agency.",
     whatTheyDo: "It makes reels, campaigns and content for brands, and runs their social channels.",
     whatWeDid: [
       "Designed a video-first site built around reels",
@@ -414,11 +498,18 @@ export const projects = [
       "Added motion that matches social pace",
       "Kept it light enough to load on mobile data",
     ],
-    impact: "Prospects see WineeMedia's best work in the first scroll, in the same format they'll get it.",
+    impact: "Prospects see Winee Media's best work in the first scroll, in the same format they'll get it.",
     cover: "/images/work/winee-media/cover.webp",
-    alt: "The WineeMedia logo over a field of grass",
+    alt: "The Winee Media logo over a field of grass",
     image: "/images/work/winee-media/still.webp",
-    imageAlt: "The WineeMedia logo over a field of grass",
+    imageAlt: "The Winee Media logo over a field of grass",
+    seo: {
+      title: "Winee Media Agency Website Case Study | Zerror Studios",
+      description:
+        "A social media agency site where the work does the talking: prospects see the best reels in the first scroll, in the format they will get.",
+      llms: "Case study: social agency website.",
+      priority: 0.5,
+    },
   },
   {
     slug: "soulcore",
@@ -444,6 +535,13 @@ export const projects = [
     alt: "The Soulcore logo: nutrition that heals",
     image: "/images/work/soulcore/still.webp",
     imageAlt: "The Soulcore logo: nutrition that heals",
+    seo: {
+      title: "Soulcore Wellness Store Case Study | Zerror Studios",
+      description:
+        "A wellness store that helps shoppers find the right product for their goal faster, and tells Soulcore's story as well as it sells.",
+      llms: "Case study: wellness store.",
+      priority: 0.5,
+    },
   },
   {
     slug: "label-nobo",
@@ -470,6 +568,13 @@ export const projects = [
     image: "/images/work/label-nobo/still.webp",
     imageAlt: "Four models in Label Nobo's The Metal Muse collection",
     reel: "/videos/work/label-nobo.mp4",
+    seo: {
+      title: "Label Nobo Fashion Store Case Study | Zerror Studios",
+      description:
+        "A store for Nupur Sanon's label, where new collections launch with their own story and shoppers browse by mood instead of digging through categories.",
+      llms: "Case study: fashion label store.",
+      priority: 0.6,
+    },
   },
   {
     slug: "justnosh",
@@ -494,6 +599,13 @@ export const projects = [
     alt: "A bag of JustNosh water lily pops on a games table",
     image: "/images/work/justnosh/still.webp",
     imageAlt: "A bag of JustNosh water lily pops on a games table",
+    seo: {
+      title: "JustNosh Snack Store Case Study, Germany | Zerror Studios",
+      description:
+        "A Shopify store for water lily pops launching in Germany, built to explain a brand-new snack in seconds and get it into carts.",
+      llms: "Case study: snack store for Germany.",
+      priority: 0.5,
+    },
   },
   {
     slug: "hefty-art",
@@ -517,6 +629,13 @@ export const projects = [
     alt: "A Hefty Art piece in a carved frame",
     image: "/images/work/hefty-art/still.webp",
     imageAlt: "A Hefty Art piece in a carved frame",
+    seo: {
+      title: "Hefty Art Studio Website Case Study | Zerror Studios",
+      description:
+        "A bold, image-led home for an art studio, with pages for the works and the studio and motion that brings the work to life.",
+      llms: "Case study: art studio website.",
+      priority: 0.4,
+    },
   },
 ];
 
@@ -528,3 +647,34 @@ export function nextProjects(slug, count = 3) {
   const index = projects.findIndex((project) => project.slug === slug);
   return Array.from({ length: count }, (_, step) => projects[(index + 1 + step) % projects.length]);
 }
+
+/** The SEO plan's order (sitemap.xml, llms.txt): the strongest case studies first, the RPSG titles last */
+const SEARCH_ORDER = [
+  "salman-khan-films",
+  "disrptve",
+  "deveshe-dreams",
+  "nahara",
+  "bros-moving",
+  "studio-akto",
+  "label-nobo",
+  "soulcore",
+  "25-rupiya",
+  "shivdutt-das-art-foundation",
+  "winee-media",
+  "i-white-korea",
+  "justnosh",
+  "hefty-art",
+  "rpsg-lifestyle-media",
+  "the-hollywood-reporter-india",
+  "esquire-india",
+  "robb-report-india",
+  "manifest",
+];
+
+const searchRank = ({ slug }) => {
+  const rank = SEARCH_ORDER.indexOf(slug);
+  return rank < 0 ? SEARCH_ORDER.length : rank;
+};
+
+/** Every project in the order search engines and AI assistants get them; one not in SEARCH_ORDER goes last */
+export const projectsForSearch = [...projects].sort((a, b) => searchRank(a) - searchRank(b));

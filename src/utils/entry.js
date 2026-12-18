@@ -1,9 +1,9 @@
 /*
  * The site's door. A page first opens behind the loading screen (components/layout/Loader.jsx),
- * which stays up until the visitor presses its button: only then does the page play what it opens
- * with — the entrances (GlobalAnimations), Home's intro (brick-world.js) — and start counting
- * towards letting the chrome in (chrome.js). Once per page load: pages reached later, by a link,
- * find the door already open.
+ * which stays up while the name's definition types in and the page loads: only once it goes does the
+ * page play what it opens with — the entrances (GlobalAnimations), Home's intro (brick-world.js) —
+ * and start counting towards letting the chrome in (chrome.js). Once per page load: pages reached
+ * later, by a link, find the door already open.
  */
 
 let open = () => {};
@@ -16,7 +16,7 @@ export function whenEntered() {
   return entered;
 }
 
-/** The visitor enters: the loading screen's button */
+/** The site opens: the loading screen going */
 export function enterSite() {
   open();
   entered.at = performance.now();

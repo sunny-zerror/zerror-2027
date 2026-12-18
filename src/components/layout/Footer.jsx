@@ -1,4 +1,5 @@
 import Image from "next/image";
+import CurrentYear from "@/components/ui/CurrentYear";
 import DevHint from "@/components/ui/DevHint";
 import NavLink from "@/components/ui/NavLink";
 import { navigation, siteConfig } from "@/config/site";
@@ -27,7 +28,7 @@ const CELLS = [
   { text: "Prototypes that bring ideas to life.", from: "bottom" },
   {},
   { text: "|", from: "top" },
-  { letter: "o" },
+  { letter: "o", tile: "build" },
   {},
 
   { text: "|", from: "bottom" },
@@ -35,15 +36,15 @@ const CELLS = [
   {},
   { text: "|", from: "top" },
   {},
-  { letter: "r", tile: "build" },
+  { letter: "r" },
   {},
   { text: "Design. Development. Marketing.", from: "bottom" },
-  { letter: "r" },
+  { letter: "r", tile: "launch" },
 
   { text: "Where ideas become usable.", from: "bottom" },
   {},
   {},
-  { letter: "r", tile: "launch" },
+  { letter: "r" },
   { text: "Refine through feedback.", from: "top" },
   { text: "|", from: "bottom" },
   { socials: true },
@@ -110,7 +111,7 @@ function SmallPrint({ className, n }) {
   return (
     <div className={cn("flex flex-col gap-1", className)}>
       <p style={blink(n)} className={cn(LABEL, "animate-flicker")}>
-        © {new Date().getFullYear()} {siteConfig.legalName}
+        © <CurrentYear built={new Date().getFullYear()} /> {siteConfig.legalName}
       </p>
       {navigation.legal.map((item, i) => (
         <NavLink

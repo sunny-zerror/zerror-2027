@@ -4,6 +4,7 @@ import {
   BufferGeometry,
   Color,
   CustomBlending,
+  DoubleSide,
   Euler,
   Mesh,
   MeshBasicMaterial,
@@ -15,7 +16,9 @@ import {
   Scene,
   ShaderMaterial,
   SphereGeometry,
+  SrcColorFactor,
   Vector3,
+  ZeroFactor,
 } from "three";
 import { seededRandom } from "@/lib/webgl/noise";
 import { LIGHTS } from "@/lib/webgl/planet/night";
@@ -415,9 +418,207 @@ function createSolidMaterial(geometry, { color, look: own = {} }, uniforms) {
 }
 
 /**
+ * Clear quartz (the design team, 2026-12-18: "more like clear glass quartz, as in the renders —
+ * right now they read a bit like flat shapes"; the Figma's crystals, assets/home/01-hero and
+ * 06-closing): glass you see the land through, tinted blue (`tint`, what it lets through — the more
+ * of it the thicker the glass, at a graze and towards the foot, `thickness`), its polished edges
+ * catching the light (`edge`) — the far ones too, seen through it, dimmer (`through`) — the night and
+ * a soft studio light mirrored in its facets at a graze (Fresnel, quartz's `f0`; the studio light
+ * `studio`: a pale panel up to the left), the moon and the fill glinting off them (`glint`, `sharp`),
+ * and the brand's blue glowing inside it, strongest at its foot (`glow`: its light, `foot`: how fast
+ * it falls off up the crystal) — blooming round it. Now and then a shine sweeps up through a cluster
+ * (`shine`, as the solid ones'). Drawn in the scene's light, through the finish (AgX), as the land is
+ */
+const CLEAR = {
+  tint: [0.32, 0.5, 1.0],
+  thickness: [0.45, 0.9],
+  edge: [0.75, 0.88, 1.0],
+  edgeStrength: 1.15,
+  through: 0.3,
+  f0: 0.09,
+  studio: { dir: [-0.35, 0.82, 0.45], color: [0.8, 0.88, 1.0], strength: 1.8, spread: 7 },
+  glint: [26, 9],
+  sharp: 240,
+  glow: [0.05, 0.12, 1.0],
+  glowStrength: 3.2,
+  foot: 1.7,
+  shine: { every: [5, 8], sweep: 0.9, width: 0.06, strength: 2.2 },
+};
+
+/**
+ * Clear crystals (CLEAR): two passes over the same facets — the glass's tint over what's behind it
+ * (a multiply), then its light added (reflections, edges front and back, glints, the glow inside).
+ * Returns [tint, light]; neither writes depth, both are hidden by what stands in front of them
+ */
+function createClearMaterials(geometry, { color, look: own = {} }, uniforms) {
+  const look = { ...CLEAR, ...own, studio: { ...CLEAR.studio, ...own.studio }, shine: { ...CLEAR.shine, ...own.shine } };
+  flatNormals(geometry);
+  const light = ({ color: rgb, intensity }) => new Vector3(...rgb).multiplyScalar(intensity);
+  const brand = new Color().setRGB(...(color ?? look.glow), "srgb");
+  Object.assign(uniforms, {
+    uTint: { value: new Vector3(...look.tint) },
+    uGlow: {
+      // The brand's blue as light, lifted to the glow's strength
+      value: new Vector3(brand.r, brand.g, brand.b)
+        .multiplyScalar(look.glowStrength / Math.max(brand.r, brand.g, brand.b, 1e-3))
+        .add(new Vector3(...look.glow).multiplyScalar(0.25)),
+    },
+    uEdge: { value: new Vector3(...look.edge).multiplyScalar(look.edgeStrength) },
+    uStudioDir: { value: new Vector3(...look.studio.dir).normalize() },
+    uStudio: { value: new Vector3(...look.studio.color).multiplyScalar(look.studio.strength) },
+    uFill: {
+      value: new Vector3(...LIGHTS.skyFill.from).sub(new Vector3(...LIGHTS.skyFill.to)).normalize(),
+    },
+    uMoonLight: { value: light(LIGHTS.moon) },
+    uFillLight: { value: light(LIGHTS.skyFill) },
+    uShine: { value: 1 },
+  });
+  const vertexShader = /* glsl */ `
+    attribute float aHeight;
+    attribute float aSeed;
+    attribute vec3 aCorner;
+    attribute vec3 aEdges;
+    attribute float aCluster;
+    varying vec3 vWorld;
+    varying vec3 vNormal;
+    varying float vHeight;
+    varying float vSeed;
+    varying vec3 vCorner;
+    varying vec3 vEdges;
+    varying float vCluster;
+    void main() {
+      vCluster = aCluster;
+      vec4 world = modelMatrix * vec4(position, 1.0);
+      vWorld = world.xyz;
+      vNormal = mat3(modelMatrix) * normal;
+      vHeight = aHeight;
+      vSeed = aSeed;
+      vCorner = aCorner;
+      vEdges = aEdges;
+      gl_Position = projectionMatrix * viewMatrix * world;
+    }
+  `;
+  const varyings = /* glsl */ `
+    uniform float uWorld;
+    varying vec3 vWorld;
+    varying vec3 vNormal;
+    varying float vHeight;
+    varying float vSeed;
+    varying vec3 vCorner;
+    varying vec3 vEdges;
+    varying float vCluster;
+  `;
+
+  // The glass's tint over what's behind it: more of it the thicker the glass — at a graze, towards the foot
+  const tint = new ShaderMaterial({
+    uniforms,
+    vertexShader,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uTint;
+      ${varyings}
+      void main() {
+        vec3 normal = normalize(vNormal);
+        float facing = abs(dot(normal, normalize(cameraPosition - vWorld)));
+        float thick = mix(${look.thickness[0].toFixed(2)}, ${look.thickness[1].toFixed(2)}, pow(clamp(1.0 - facing, 0.0, 1.0), 1.5));
+        thick *= 0.75 + 0.25 * exp(-vHeight * 2.0);
+        vec3 through = mix(vec3(1.0), uTint, clamp(thick, 0.0, 1.0));
+        gl_FragColor = vec4(mix(vec3(1.0), through, uWorld), 1.0);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: CustomBlending,
+    blendSrc: ZeroFactor,
+    blendDst: SrcColorFactor,
+    blendSrcAlpha: ZeroFactor,
+    blendDstAlpha: OneFactor,
+  });
+
+  // Its light: the night and the studio mirrored at a graze, its edges, the glints, the glow inside
+  const glow = new ShaderMaterial({
+    uniforms,
+    vertexShader,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uMoon;
+      uniform vec3 uGlow;
+      uniform vec3 uEdge;
+      uniform vec3 uStudioDir;
+      uniform vec3 uStudio;
+      uniform vec3 uFill;
+      uniform vec3 uMoonLight;
+      uniform vec3 uFillLight;
+      uniform float uTime;
+      uniform float uShine;
+      ${varyings}
+
+      // The night a facet mirrors, in light: black overhead, a deep blue glow low round the horizon,
+      // the dark land below it — and a soft pale panel up to the left, the light that makes glass read
+      vec3 night(vec3 dir) {
+        vec3 sky = vec3(0.0, 0.01, 0.07) * exp(-max(dir.y, 0.0) * 4.0);
+        vec3 color = mix(sky, vec3(0.03, 0.032, 0.04), smoothstep(0.02, -0.06, dir.y));
+        color += uStudio * exp((dot(dir, uStudioDir) - 1.0) * ${look.studio.spread.toFixed(1)});
+        return color + vec3(20.0, 21.0, 24.0) * smoothstep(0.9985, 0.9993, dot(dir, uMoon));
+      }
+
+      void main() {
+        vec3 normal = normalize(vNormal);
+        vec3 view = normalize(cameraPosition - vWorld);
+        // The far side seen through the glass: dimmer, its normal turned to face the eye
+        float near = gl_FrontFacing ? 1.0 : ${look.through.toFixed(2)};
+        if (dot(normal, view) < 0.0) normal = -normal;
+        float facing = clamp(dot(normal, view), 0.0, 1.0);
+        float facet = fract(sin(dot(floor(normal * 7.0) + vSeed * 13.0, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        vec3 mirrored = reflect(-view, normal);
+        // pow() of a hair below zero is NaN, which the bloom spreads: every base clamped
+        float fresnel = ${look.f0.toFixed(3)} + (1.0 - ${look.f0.toFixed(3)}) * pow(clamp(1.0 - facing, 0.0, 1.0), 5.0);
+        vec3 color = night(mirrored) * fresnel * (0.75 + 0.5 * facet) * near;
+
+        // Its polished edges: a line along each of the crystal's own edges, a pixel or so wide — gone
+        // where a triangle is too small on the screen for one (a far crystal)
+        vec3 toEdge = vCorner + (1.0 - vEdges) * 2.0;
+        float nearest = min(min(toEdge.x, toEdge.y), toEdge.z);
+        float pixel = fwidth(nearest);
+        float bevel = (1.0 - smoothstep(0.0, pixel * 1.4, nearest)) * (1.0 - smoothstep(0.04, 0.12, pixel));
+        color += uEdge * bevel * near;
+
+        // The moon and the fill glinting off the facets that catch them
+        color += uMoonLight * pow(clamp(dot(mirrored, uMoon), 0.0, 1.0), ${look.sharp.toFixed(1)}) * ${look.glint[0].toFixed(1)} * near;
+        color += uFillLight * pow(clamp(dot(mirrored, uFill), 0.0, 1.0), ${look.sharp.toFixed(1)}) * ${look.glint[1].toFixed(1)} * near;
+
+        // The brand's blue glowing inside, strongest at the foot
+        color += uGlow * exp(-clamp(vHeight, 0.0, 1.0) * ${look.foot.toFixed(2)}) * (0.3 + 0.3 * facet) * (gl_FrontFacing ? 0.6 : 1.0);
+        // …and the body of the glass, faintly lit by it all the way up
+        color += uGlow * 0.05 * (0.6 + 0.8 * facet) * near;
+
+        // The shine: now and then a band of light sweeps up through the cluster
+        float period = mix(${look.shine.every[0].toFixed(1)}, ${look.shine.every[1].toFixed(1)}, vCluster);
+        float since = mod(uTime + vCluster * 37.0, period);
+        float front = since / ${look.shine.sweep.toFixed(2)} * 1.6 - 0.3;
+        float across = (vHeight + 0.15 * (facet - 0.5) - front) / ${look.shine.width.toFixed(2)};
+        float shine = exp(-across * across) * step(since, ${look.shine.sweep.toFixed(2)}) * uShine;
+        color += vec3(0.6, 0.78, 1.0) * shine * (0.5 + 0.5 * facet) * ${look.shine.strength.toFixed(1)} * near;
+
+        gl_FragColor = vec4(min(color, vec3(24.0)) * uWorld, 0.0);
+      }
+    `,
+    side: DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    blending: CustomBlending,
+    blendSrc: OneFactor,
+    blendDst: OneFactor,
+    blendSrcAlpha: ZeroFactor,
+    blendDstAlpha: OneFactor,
+  });
+  return [tint, glow];
+}
+
+/**
  * The crystals and their lights. `ground(x, y)` (y is −z) puts each cluster on the land; `glass`
- * ({ color, envMap }) polishes them; `solid` ({ color, look }) makes them cut stone (the night
- * world's, and the Home hero's since 2026-12-14 — `look` changing any of SOLID's numbers); `spread` scatters each cluster's crystals that many times wider
+ * ({ color, envMap }) polishes them; `solid` ({ color, look }) makes them cut stone (`look` changing
+ * any of SOLID's numbers); `clear` ({ color, look }) makes them clear quartz (CLEAR — the Home hero's
+ * and the night world's since 2026-12-18); `spread` scatters each cluster's crystals that many times
+ * wider
  */
 export function createCrystals({
   ground,
@@ -427,6 +628,7 @@ export function createCrystals({
   seed = 9,
   glass = null,
   solid = null,
+  clear = null,
   spread = 1,
 }) {
   const random = seededRandom(seed);
@@ -436,12 +638,23 @@ export function createCrystals({
     uMoon: { value: moon.clone().normalize() },
     uTime: { value: 0 },
   };
-  const material = solid
-    ? createSolidMaterial(geometry, solid, uniforms)
-    : glass
-      ? createGlassMaterial(geometry, glass, uniforms)
-      : createQuartzMaterial(uniforms);
-  const mesh = new Mesh(geometry, material);
+  let mesh;
+  if (clear) {
+    // The light drawn after the tint (its child, so it moves and hides with it)
+    const [tint, glow] = createClearMaterials(geometry, clear, uniforms);
+    mesh = new Mesh(geometry, glow);
+    const under = new Mesh(geometry, tint);
+    under.renderOrder = -0.5;
+    mesh.add(under);
+    mesh.renderOrder = 0.5;
+  } else {
+    const material = solid
+      ? createSolidMaterial(geometry, solid, uniforms)
+      : glass
+        ? createGlassMaterial(geometry, glass, uniforms)
+        : createQuartzMaterial(uniforms);
+    mesh = new Mesh(geometry, material);
+  }
 
   // Each cluster's light, low inside it
   const settings = { ...CRYSTAL_LIGHT, ...light };
@@ -460,7 +673,7 @@ export function createCrystals({
     clusters: clusters.map((cluster, index) => ({ ...cluster, light: lights[index] })),
     dispose() {
       geometry.dispose();
-      material.dispose();
+      mesh.traverse((child) => child.material?.dispose());
     },
   };
 }

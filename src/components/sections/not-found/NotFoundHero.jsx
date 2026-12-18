@@ -14,7 +14,7 @@ export default function NotFoundHero() {
       <div aria-hidden="true" className="absolute inset-0 -z-10">
         <NightWorld preload />
         {/* The middle darkened a touch, so the words read over the land — not as far out as the crystals */}
-        <div className="absolute inset-0 bg-radial-[closest-side] from-void/60 via-void/30 to-transparent" />
+        <div className="absolute inset-0 bg-radial-[closest-side] from-void/80 via-void/55 to-transparent" />
       </div>
 
       <div className="container flex min-h-screen flex-col items-center justify-center py-header text-center">

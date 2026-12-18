@@ -6,7 +6,7 @@
  *   2. Families      --font-primary (headings) · --font-secondary (body, UI) · --font-accent (accent words) · --font-mono (What we do's names)
  *   3. Root size     the html font-size every rem on the site scales from
  *   4. Headings      h1–h6 sizes, mobile then desktop — also .h1–.h6 and text-h1 … text-h6
- *   5. Text styles   text-body-lg · text-body · text-caption · text-eyebrow · text-label · text-statement · text-cta · text-ticker
+ *   5. Text styles   text-body-lg · text-body · text-caption · text-eyebrow · text-label · text-statement · text-button · text-cta · text-ticker
  *
  * Breakpoint: 48rem (768px), Tailwind's md — the same one globals.css uses.
  */
@@ -236,21 +236,62 @@
 }
 
 /*
- * The sample site inside How it usually runs' windows (Websites: run-windows/KilnSite) — sized by
- * its own frame (cqi: a hundredth of the frame's width, KilnSite is the container), within a
- * readable floor and a ceiling, so it reads the same in any pane → text-sample-display (its
- * headline), text-sample-title (product names, its logo), text-sample-body, text-sample-small
+ * The sample shop inside How it usually runs' windows (Websites: run-windows/Shop) — in its page's
+ * pixels (a quarter of the spacing unit inside shop-frame, globals.css), so it shrinks with its frame
+ * → text-shop-hero (the desktop headline, 60px), text-shop-headline (the phone's, 38px),
+ * text-shop-title (the logo, a shelf's name: 20px), text-shop-body (14px), text-shop-small (the bar,
+ * the menu, buttons, prices: 11px), text-shop-tiny (tags, the bag's count: 9px); and the live site's
+ * (run-windows/LiveSite) larger lines: text-shop-giant (the footer's wordmark, 440px),
+ * text-shop-display (the hero, the marquee, figures: 120px), text-shop-statement (chapter lines: 48px)
  */
-@theme static {
-  --text-sample-display: clamp(1.75rem, 6.4cqi, 4.25rem);
-  --text-sample-display--line-height: 1.02;
-  --text-sample-display--letter-spacing: -0.02em;
-  --text-sample-title: clamp(1rem, 2cqi, 1.375rem);
-  --text-sample-title--line-height: 1.2;
-  --text-sample-body: clamp(0.8125rem, 1.45cqi, 1rem);
-  --text-sample-body--line-height: 1.55;
-  --text-sample-small: clamp(0.6875rem, 1.1cqi, 0.8125rem);
-  --text-sample-small--line-height: 1.4;
+@utility text-shop-giant {
+  font-size: calc(var(--spacing) * 110);
+  line-height: 0.8;
+  letter-spacing: -0.03em;
+}
+
+@utility text-shop-display {
+  font-size: calc(var(--spacing) * 30);
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+}
+
+@utility text-shop-statement {
+  font-size: calc(var(--spacing) * 12);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+@utility text-shop-hero {
+  font-size: calc(var(--spacing) * 15);
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+@utility text-shop-headline {
+  font-size: calc(var(--spacing) * 9.5);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+
+@utility text-shop-title {
+  font-size: calc(var(--spacing) * 5);
+  line-height: 1.2;
+}
+
+@utility text-shop-body {
+  font-size: calc(var(--spacing) * 3.5);
+  line-height: 1.5;
+}
+
+@utility text-shop-small {
+  font-size: calc(var(--spacing) * 2.75);
+  line-height: 1.35;
+}
+
+@utility text-shop-tiny {
+  font-size: calc(var(--spacing) * 2.25);
+  line-height: 1.2;
 }
 
 /* The largest lines: the words glowing behind Home's client grid (HomeClients) → text-display */
@@ -397,6 +438,15 @@
 @utility text-menu {
   font-size: 14px;
   line-height: 1;
+}
+
+/* The site's button label (Button.jsx): small, uppercase and tracked, as the designer's component sheet sets it */
+@utility text-button {
+  font-size: max(0.6875rem, 11px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 /* Buttons and menu links */

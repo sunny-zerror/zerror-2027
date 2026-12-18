@@ -6,7 +6,7 @@ import { cn } from "@/utils/cn";
 
 /**
  * Meet Zcom's Ask Zcom card: the assistant itself — the dotted ball with glowing eyes from the
- * same 3 problems (src/lib/orb.js) — floating in its glow in the card's corner, in place of a
+ * same three problems (src/lib/orb.js) — floating in its glow in the card's corner, in place of a
  * picture (the user, 2026-12-16). Awake (looking at the pointer, blinking) only while the card is on
  * screen; for visitors who prefer reduced motion it stays a still picture.
  */

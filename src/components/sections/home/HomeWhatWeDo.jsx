@@ -14,22 +14,19 @@ import { prefersReducedMotion } from "@/utils/motion";
 /**
  * The object's place (particle-volume.js LAND, as view.landing): its larger side `width` of the
  * stage's middle five-sixths (no more than `height` of its height), its centre `at` of the way down,
- * face on (`tilt` 0), seen through the IGLOO clone's own lens in its links room (`fov` 30°), over its
- * footer floor (`platform`, igloo-floor.js) at the clone's own size beside it (`podium` 1), inside
- * its forcefield and under its ring of light (`room`, igloo-room.js) — every shape centred, floating
- * where the clone's do, the floor's top 0.345 under its middle — so the room reaches across the
- * screen round it. The engine is fixed behind the page, so object and room `ride` the stage: they
- * come in and go with it, and stay while it's held, full size. Going on to Clients its camera `pull`s
- * away as the clone's does out of its links room (view.pull, particle-volume.js PULL: backing off and
- * tilting down — ZOOM_OUT), the floor shrinking to its whole round, and the room blends into the night
- * at the chapter's top and foot (EDGES) — the user, 2026-12-16: "full large section… when reaching
- * its last point, then make it small, zoom out… then blur at bottom". On phones (`phone`) the room
- * fills the screen top to foot (the user, 2026-12-16: "complete 100 vh… that top ring… at top of my
- * screen… platform will align at bottom", the names over it): the ring stands 0.6 of the shape's size
- * above its centre and the floor's near edge 1.61 below it, so a shape 0.443 of the screen's height,
- * centred 0.366 down, puts the ring a tenth down and the floor's edge just past the foot (past a
- * phone's toolbar too) — no wider than the screen (`phoneWidth` of the middle five-sixths; globals.css
- * --spacing-service-shape matches it)
+ * face on (`tilt` 0), through a 30° lens (`fov`), floating over the designer's stage (`platform`,
+ * stage-floor.js — the dais and its terraces of stone, its strips of light) at its own size
+ * (`podium` 1), in the air over it (`room`, stage-room.js) — every shape centred, the dais's top
+ * 0.345 under its middle — so the stage reaches across the screen under it. The engine is fixed
+ * behind the page, so object and stage `ride` the chapter: they come in and go with it, and stay
+ * while it's held, full size. Going on to Clients its camera `pull`s away (view.pull,
+ * particle-volume.js PULL: backing off and tilting down — ZOOM_OUT), the stage shrinking to its
+ * whole round, and the room blends into the night at the chapter's top and foot (EDGES) — the user,
+ * 2026-12-16: "full large section… when reaching its last point, then make it small, zoom out… then
+ * blur at bottom". On phones (`phone`) the object is a shape 0.443 of the screen's height, no wider
+ * than the screen (`phoneWidth` of the middle five-sixths; globals.css --spacing-service-shape
+ * matches it), centred on the screen (the manager, 2026-12-18: "the icons would look nicer centred"),
+ * the stage under it reaching past the foot, under the names
  */
 const LANDING = {
   width: 0.48,
@@ -43,7 +40,7 @@ const LANDING = {
   room: true,
   ride: true,
   pull: true,
-  phone: { height: 0.443, at: 0.366, pullTilt: 0 },
+  phone: { height: 0.443, at: 0.5, pullTilt: 0 },
 };
 
 /** Where the arrows sit on phones: level with the shape's centre there (LANDING.phone.at) */
@@ -71,8 +68,7 @@ const CONTROLS = { revealed: 0.8, swipe: 100, speed: 1000 };
 
 /**
  * The room's particles' sound (particle-volume.js ROOM_SOUND) is all there while the room fills the
- * screen and gone once it's `reach` of a screen out of it either way (the clone's faded with its
- * room's scroll)
+ * screen and gone once it's `reach` of a screen out of it either way
  */
 const SOUND = { reach: 0.5 };
 
@@ -96,17 +92,17 @@ const count = homeServices.length;
 const clamp = (value) => Math.min(Math.max(value, 0), 1);
 
 /**
- * What we do (Home chapter 03), laid out as the IGLOO clone's links room: one service at a time,
- * its object made of pixel particles floating face on over the clone's footer floor, inside its
- * forcefield and under its ring of light; beside it the clone's two arrows, and at the foot of the
- * room its names, the current one framed — the way to its page. With the sound on, the particles
- * play the clone's sound for them, swelling as the pointer moves over them.
+ * What we do (Home chapter 03), on the designer's stage: one service at a time, its object made of
+ * pixel particles floating face on over the stone dais and its terraces, their strips of light
+ * (stage-floor.js); beside it two arrows, and at the foot of the room its names, the current one
+ * framed — the way to its page. With the sound on, the particles have a sound of their own,
+ * swelling as the pointer moves over them.
  *
  * The room is held on screen while the scroll goes through the services, a screen of scroll for
  * each (globals.css --spacing-what-we-do, the user, 2026-12-09): the nearest one shows. As it comes,
- * the object changes as the clone's did — its particles stirred while the shape under them changes
- * (particle-volume.js ENTRY) — the floor's rings spin on, the names decode into their new places,
- * the arrow that way blinks, and with the sound on the clone's long blip plays. The arrows (or the
+ * the object changes with a burst — its particles stirred while the shape under them changes
+ * (particle-volume.js ENTRY) — the stage's terraces spin on, the names decode into their new places,
+ * the arrow that way blinks, and with the sound on the switch cue plays (site-sound.js). The arrows (or the
  * keyboard's arrow keys, or a swipe) scroll to the service before or after — none past the first or
  * the last. Nothing changes on its own, and the object doesn't turn.
  *
@@ -139,7 +135,7 @@ export default function HomeWhatWeDo() {
   // Each arrow's blinks so far (by direction)
   const [blinks, setBlinks] = useState({});
   // The particle engine's view: landed (land 1) in its room on the stage (landRef), floating
-  // (LANDING), changing as the clone's did and playing its particles' sound (as loud as the room is
+  // (LANDING), changing with a burst through its particles and playing their sound (as loud as the room is
   // in view, soundStrength), and the other shapes, baked ahead so each change is instant. Until the
   // chapter comes in, the backdrop alone (presence 0); no entrance — the shape all there, settled
   // ahead (`formed`), as the floor is — no ice cut either way, the room blending into the night at the
@@ -154,7 +150,7 @@ export default function HomeWhatWeDo() {
     presence: 0,
     land: 1,
     landing: LANDING,
-    switch: "igloo",
+    switch: "burst",
     sound: true,
     soundStrength: 0,
     formed: true,
@@ -185,13 +181,13 @@ export default function HomeWhatWeDo() {
     else window.scrollTo({ top: y });
   };
 
-  /** The pointer onto an arrow: it blinks, with the clone's tick */
+  /** The pointer onto an arrow: it blinks, with the arrow cue */
   const hoverArrow = (way) => {
     blink(way);
     siteSound.play("arrow");
   };
 
-  // The controls come on with the clone's long blip
+  // The controls come on with the switch cue
   useEffect(() => {
     if (live) siteSound.play("switch");
   }, [live]);
@@ -226,7 +222,7 @@ export default function HomeWhatWeDo() {
       });
 
       // The held scroll, a screen of it for each service: the nearest one shows — the arrow its way
-      // blinks and the clone's long blip plays (not for one the page opens on)
+      // blinks and the switch cue plays (not for one the page opens on)
       const showAt = ({ progress }, opening = false) => {
         const index = Math.round(progress * (count - 1));
         const was = stepRef.current;
@@ -368,7 +364,7 @@ export default function HomeWhatWeDo() {
           What we do
         </Eyebrow>
 
-        {/* Beside the object: the clone's arrows — none past the first service or the last */}
+        {/* Beside the object: the arrows — none past the first service or the last */}
         <WhatWeDoArrows
           on={live}
           ways={{ [-1]: active > 0, 1: active < count - 1 }}

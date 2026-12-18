@@ -3,7 +3,7 @@ import { createPassMaterial } from "@/lib/webgl/pass";
 
 /*
  * A small stable-fluids simulation (velocity only) that the pointer stirs. Its velocity texture,
- * in screen space, is what pushes the particles around. Ported from the Igloo footer's settings:
+ * in screen space, is what pushes the particles around. Its settings (first ported from the IGLOO clone's footer):
  * no vorticity, no borders, a wide soft brush.
  */
 const SETTINGS = {

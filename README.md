@@ -30,31 +30,31 @@ public/
   icons/                   SVG icons that aren't in Remix Icon
   images/<page>/           images per page (home/, about/, contact/); common/ for shared ones
   videos/<page>/           background films (.mp4, H.264, muted)
-  models/<page>/           3D meshes the WebGL draws, e.g. the eCommerce platform's ice bricks
+  models/<page>/           3D data the WebGL draws: land/ (the planet's land, baked from planet/terrain.js), what-we-do/…
+  audio/site/              the site's own sound (music, wind, hum, cues) — src/lib/audio/site-sound.js
   pdf/                     downloads, e.g. the pitch deck the header menu links to
-  logo.svg                 the brand logo: footer and Google's knowledge panel
-  logo.svg           the white logo in the header menu
+  logo.svg                 the brand logo (white): header, footer and Google's knowledge panel
 src/
   app/                     routes — each page.js sets its metadata and lists its sections
-    layout.js              <html>, global CSS, site-wide JSON-LD, SiteLayout
+    layout.js              <html>, global CSS, SiteLayout (each page renders its own JSON-LD)
     page.js                home
     about/, contact/       pages
     api/contact/           contact form → email
     icon.js, apple-icon.js generated favicon and home-screen icon (swap for the real files)
-    og/                    generated 1200×630 social card
+    og/, og/[card]/        generated 1200×630 social cards — the default and one per page (until the designed /og/*.jpg files)
     robots.js, sitemap.js, manifest.js, llms.txt/   generated from site.js
     not-found.js, error.js
   components/
-    layout/                SiteLayout, Header (the floating menu), Footer, Logo
+    layout/                SiteLayout, Header (the floating menu), Footer, Loader (the name's definition while the site loads)
     sections/<page>/       one folder per page, one file per section (HomeHero, HomeServices…)
-    ui/                    Button, PixelButton, PixelGrid, PixelIcon, NavLink, ParticleVolume, SectionHeading, SocialLinks, DevHint
+    ui/                    Button, NavLink, ParticleStage, ParticleVolume, NightWorld, SoundToggle, Testimonials, ClientMarquee, Eyebrow, DevHint…
     animation/             GlobalAnimations: scroll animations switched on by data attributes
     providers/             Providers, LenisScroll, MenuProvider (useMenu() opens the header menu from anywhere)
     seo/                   JsonLd
   config/site.js           ← the brand
-  data/                    content lists: services.js, faqs.js, projectKinds.js (add projects.js, team.js…)
+  data/                    content lists: projects.js, team.js, clients.js, testimonials.js, heroStory.js, aboutWalk.js…
   hooks/                   custom hooks
-  lib/                     seo.js, schema.js, gsap.js, mail.js (form emails), webgl/ (ParticleVolume)
+  lib/                     seo.js, schema.js, gsap.js, mail.js (form emails), audio/, webgl/ (the 3D worlds: brick-world, about-world, night-world, particle-volume, planet/…)
   styles/                  globals.css (tokens, layout classes) and fonts.css (typography)
   utils/                   url.js, format.js, cn.js, motion.js, validate.js
 ```
@@ -118,17 +118,28 @@ For custom timelines, import from `@/lib/gsap` (never from `gsap` directly) and 
 
 ## SEO and AI search
 
-Built in: per-page metadata and canonical URLs, social cards, JSON-LD (the brand, the website, each page, breadcrumbs, the FAQ), `sitemap.xml`, a `robots.txt` that welcomes search and AI crawlers, `llms.txt`, the manifest, favicon and social card.
+The words are the SEO plan's (`feedback/Zerror-website-handover/03-SEO-files`, 18 December 2026); every tag, file and graph is built from `src/config/site.js` and `src/data/projects.js`.
+
+- **One address.** `siteConfig.url` is `https://www.zerrorstudios.com`, or `NEXT_PUBLIC_SITE_URL` when it's set (`.env.local` sets localhost for development; leave it unset on Vercel). Every canonical, `og:url`, sitemap and robots URL, llms.txt link and JSON-LD `@id` comes from it.
+- **Previews stay out of Google.** `next.config.mjs` sends `X-Robots-Tag: noindex, nofollow` on any `*.vercel.app` host (previews and the production alias). The live domain isn't touched, so the rule can stay after launch. It also redirects `zerrorstudios.com` to `https://www.zerrorstudios.com` (308) and `/work/point-of` to `/work` (301).
+- **Metadata** (`src/lib/seo.js`): a route's `title` in `siteRoutes` is its whole `<title>` (no template adds the brand), with its description, a self-referencing canonical, `robots: index, follow, max-image-preview:large` (`noIndex: true` gives `noindex, nofollow` and keeps it out of the sitemap and llms.txt), Open Graph (`og:type` website) and a `summary_large_image` card; `<html lang="en-IN">`, theme colour `#000000`. Case studies take theirs from `seo` in `projects.js` and share their `cover.webp`.
+- **JSON-LD** (`src/lib/schema.js`): one `@graph` per page, which the page renders with `pageSchema(path)`. Home: Organization (founder, `knowsAbout`, slogan, the four services as an offer catalogue), WebSite and WebPage. Every other page: its WebPage (AboutPage or ContactPage from `schemaType`) and BreadcrumbList, plus the Service of a page with a `serviceType`, Zcom on eCommerce (`entity.products`) and a CreativeWork on each case study (`projectSchema`). The pitch deck has none.
+- **`sitemap.xml`, `robots.txt`, `llms.txt`**: the pages in `siteRoutes` that aren't `noIndex`, then the case studies in `projectsForSearch` order with their `seo.priority`; `contentUpdated` is every URL's lastmod (move it when the content changes). robots.txt welcomes the AI crawlers by name and keeps `/api/` out. llms.txt is `summary`, `overview`, each page's `llms` line, `entity.knownFor` and `entity.facts`.
+
+### Share cards and favicon
+
+Until the designer's files arrive they are drawn at build time (`src/app/og/card.js`): `/og/<name>` is a 1200×630 card (black, the logo small at the top left, the page's headline from `shareCards` in `site.js` inside the middle 630×630), and `icon.js` and `apple-icon.js` draw the wordmark's "z", white on black.
+
+When the files arrive:
+
+1. **Share images**: put `default.jpg`, `home.jpg`, `websites.jpg`, `ecommerce.jpg`, `software.jpg`, `branding.jpg`, `work.jpg`, `about.jpg` and `contact.jpg` (1200×630, under 300 KB) in `public/og/`. Then change one line per page in `src/config/site.js`: the route's `image: "/og/home"` becomes `image: "/og/home.jpg"`, and so on; `ogImage: "/og/default"` becomes `"/og/default.jpg"` (privacy and the pitch deck). The home card is the Organization's `image` in the JSON-LD too. Once all nine are in, `src/app/og/` and `shareCards` can go.
+2. **Favicon set**: delete `src/app/icon.js` and `apple-icon.js`, put `icon.svg`, `favicon.ico` and `apple-icon.png` in `src/app/`, and `icon-192.png`, `icon-512.png` and `icon-maskable-512.png` in `public/icons/`, listed in `src/app/manifest.js`.
+3. Paste a link into WhatsApp and https://www.linkedin.com/post-inspector/ to check.
 
 ### Launch checklist
 
-- [ ] `src/config/site.js`: real description and summary, entity facts (founded, founders, area served, expertise), contact, address, socials, other profiles in `entity.sameAs`
-- [ ] `src/data/services.js` and `src/data/faqs.js`: real content
-- [ ] `public/logo.svg`; favicon — replace `src/app/icon.js` and `apple-icon.js` with `icon.png` (or `.svg`), `apple-icon.png` and `favicon.ico`
-- [ ] A designed social card: `public/og.jpg` (1200×630), then `ogImage: "/og.jpg"`
-- [ ] Brand fonts and colours (`fonts.css`, `globals.css`, `siteConfig.colors`)
-- [ ] Env vars on the host: `NEXT_PUBLIC_SITE_URL`, SMTP settings (the contact and join forms share them), verification codes (see `.env.example`)
-- [ ] Google Search Console: verify, submit `/sitemap.xml`, request indexing of the home page
-- [ ] Bing Webmaster Tools: verify and submit the sitemap (Bing's index also feeds ChatGPT and Copilot)
-- [ ] Local brands: a Google Business Profile with the same name, address and phone, linked in `entity.sameAs`
-- [ ] Check the home page at https://search.google.com/test/rich-results and https://validator.schema.org
+- [ ] On Vercel: `www.zerrorstudios.com` as the production domain with `zerrorstudios.com` added (the redirect does the rest); `NEXT_PUBLIC_SITE_URL` unset or `https://www.zerrorstudios.com`; the SMTP settings (the contact and join forms share them) and verification codes
+- [ ] Google Search Console: add `https://www.zerrorstudios.com`, submit `/sitemap.xml`, request indexing of Home, Websites, eCommerce and Software
+- [ ] Bing Webmaster Tools: import from Search Console and submit the sitemap (Bing's index also feeds ChatGPT and Copilot)
+- [ ] Check pages at https://search.google.com/test/rich-results and https://validator.schema.org
+- [ ] A Google Business Profile with the same name, address and phone, linked in `entity.sameAs`

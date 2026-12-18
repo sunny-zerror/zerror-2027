@@ -22,6 +22,7 @@ import {
 } from "three";
 import { gsap } from "@/lib/gsap";
 import { ICE_CUT, SECTION_CUT } from "@/lib/ice-cut";
+import { makeAtlas } from "@/lib/webgl/clients-atlas";
 import { createIceCut, glslIceCut } from "@/lib/webgl/ice-cut";
 import { readHex } from "@/lib/webgl/night-gradient";
 import { createFullscreenTriangle, passVertexShader } from "@/lib/webgl/pass";
@@ -45,16 +46,26 @@ import { blinkDelay } from "@/utils/motion";
  *
  * One canvas, one screen tall and held on screen while the section scrolls past (sticky), so a tall
  * section costs no more pixels. What stalls a frame — its WebGL, its shaders — is made as the page
- * loads (behind Home's curtain: HomeClients); its logos, decoded off the page's thread, once the
- * section's near. Drawn only while the section's on screen; with reduced motion nothing blinks, eases
- * or rises — it's drawn as the page moves it.
+ * loads (behind Home's curtain: HomeClients); its logos once the hero's intro is over (HomeClients),
+ * fetched, decoded and laid out in a worker (clients-atlas.js), the page only handing the one texture
+ * to the GPU when it has a moment — the grid's lines drawn meanwhile. Drawn only while the section's
+ * on screen; with reduced motion nothing blinks, eases or rises — it's drawn as the page moves it.
  */
 
 /** The grid's hairlines (border-paper/10) and the plus on every crossing of them (PlusMark: paper/50, size-3 rem across) */
 const LINES = { alpha: 0.1, plus: 0.5, plusSize: 0.75 };
 
-/** A logo's box: its size at 1x (rem, the 1440 design's px / 16), never wider than `fill` of its cell */
+/**
+ * A logo's box: its size on the design (rem, the 1440 design's px / 16: src/data/clients.js), all of
+ * them scaled alike where the widest wouldn't fit `fill` of its cell — so they keep their balance
+ */
 const LOGO = { fill: 0.8 };
+
+/** How long the page waits, at most, for a moment with nothing to do before uploading the logos (ms) */
+const IDLE_WAIT = 1000;
+
+/** How long the atlas's worker may take to say it's ready before the page makes the atlas itself (ms) */
+const WORKER_WAIT = 10000;
 
 /** Hovered: the cell fills, the real logo comes — 300 ms ease-out, as the page's transitions were */
 const HOVER = { duration: 0.3, ease: "power1.out" };
@@ -64,9 +75,6 @@ const HOVER = { duration: 0.3, ease: "power1.out" };
  * rising `rise` px as it fades in, over `duration` s, `stagger` s after the one before it
  */
 const REVEAL = { rise: 40, duration: 1.1, stagger: 0.08, ease: "expo.out" };
-
-/** The logos' atlas: four to a row, each in a slot `pad` px clear of the next, so its mipmaps never bleed */
-const ATLAS = { columns: 4, pad: 8 };
 
 /** The drawing buffer's pixel ratio, at most — `phone` under 768px wide (2026-12-17: Home lagged on phones) */
 const PIXELS = 2;
@@ -197,58 +205,57 @@ function unitQuad(geometry) {
   return geometry;
 }
 
-/** A picture, fetched and decoded off the page's thread */
-const loadBitmap = (src) =>
-  fetch(src)
-    .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(`${src} didn't load`))))
-    .then((blob) => createImageBitmap(blob));
-
 /**
- * Every client's two logos in one texture — the particles in the top half, the real ones in the
- * bottom half, each in the same place in its half — and where each one is (u, v, width, height).
- * Decoded off the page's thread, laid out on a canvas, and taken from it as a bitmap (premultiplied,
- * as the shaders blend), so little of it is the page's to do
+ * The logos' atlas made in a worker of its own (clients-atlas.js), which goes once it's done —
+ * rejecting where there can't be one, or it never says it's ready
  */
-async function loadAtlas(clients) {
-  const images = await Promise.all(
-    clients.map(({ key }) =>
-      Promise.all([
-        loadBitmap(`/images/home/clients/${key}-particles.png`),
-        loadBitmap(`/images/home/clients/${key}.png`),
-      ]),
-    ),
-  );
-  const { columns, pad } = ATLAS;
-  const slot = {
-    width: Math.max(...images.map(([dots]) => dots.width)) + pad * 2,
-    height: Math.max(...images.map(([dots]) => dots.height)) + pad * 2,
-  };
-  const rows = Math.ceil(clients.length / columns);
-  const canvas = document.createElement("canvas");
-  canvas.width = columns * slot.width;
-  canvas.height = rows * 2 * slot.height;
-  const context = canvas.getContext("2d");
-  const places = images.map(([dots, real], index) => {
-    const x = (index % columns) * slot.width + pad;
-    const y = Math.floor(index / columns) * slot.height + pad;
-    const { width, height } = dots;
-    context.drawImage(dots, x, y, width, height);
-    context.drawImage(real, x, y + rows * slot.height, width, height);
-    return [x / canvas.width, y / canvas.height, width / canvas.width, height / canvas.height];
+function atlasInWorker(logos) {
+  return new Promise((resolve, reject) => {
+    let worker;
+    try {
+      worker = new Worker(new URL("./clients-atlas.js", import.meta.url));
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    const done = (settle, value) => {
+      clearTimeout(timer);
+      worker.terminate();
+      settle(value);
+    };
+    const timer = setTimeout(() => done(reject, new Error("the logos' worker never got ready")), WORKER_WAIT);
+    worker.onerror = (event) => done(reject, new Error(event.message || "the logos' worker failed"));
+    worker.onmessage = ({ data }) => {
+      if (data.ready) {
+        // The bundler may load it in pieces: it's asked once its handler is in
+        clearTimeout(timer);
+        worker.postMessage({ id: 0, logos });
+      } else if (data.error) done(reject, new Error(data.error));
+      else done(resolve, data);
+    };
   });
-  images.flat().forEach((bitmap) => bitmap.close());
-  const bitmap = await createImageBitmap(canvas, { premultiplyAlpha: "premultiply", colorSpaceConversion: "none" });
-  canvas.width = canvas.height = 0;
-  const texture = new Texture(bitmap);
-  texture.flipY = false;
-  texture.colorSpace = NoColorSpace;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.magFilter = LinearFilter;
-  texture.needsUpdate = true;
-  return { texture, places };
 }
 
-const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+/**
+ * Every client's two logos in one picture (clients-atlas.js) and where each one is (u, v, width,
+ * height) — made in a worker, or on the page where workers can't draw
+ */
+function loadAtlas(clients) {
+  const logos = clients.map(({ logo, particles }) => ({
+    logo: new URL(logo, window.location.href).href,
+    particles: new URL(particles, window.location.href).href,
+  }));
+  return atlasInWorker(logos).catch(() =>
+    makeAtlas(logos, (width, height) => Object.assign(document.createElement("canvas"), { width, height })),
+  );
+}
+
+/** The browser's next moment with nothing to do — or IDLE_WAIT ms on, whatever happens */
+const idle = () =>
+  new Promise((resolve) => {
+    if (window.requestIdleCallback) window.requestIdleCallback(() => resolve(), { timeout: IDLE_WAIT });
+    else window.setTimeout(resolve, 50);
+  });
 
 class ClientsGrid {
   time = 0;
@@ -421,12 +428,17 @@ class ClientsGrid {
   }
 
   /**
-   * The logos, made — once the section's near (HomeClients) — then it shows. Its
-   * shaders compiled first, if they're not yet
+   * The logos, made — once the Home hero's intro is over, or the section's near (HomeClients) — then
+   * it shows. Its shaders compiled first, if they're not yet; the grid's lines drawn while the logos
+   * are on their way
    */
   load() {
     this.loading ??= this.prepared
-      .then(() => this.build())
+      .then(() => {
+        if (this.disposed) return undefined;
+        const atlas = loadAtlas(this.clients);
+        return Promise.all([atlas, this.start()]).then(([made]) => this.showLogos(made));
+      })
       .catch((error) => {
         console.warn("Clients could not be drawn:", error);
         this.dispose();
@@ -434,26 +446,35 @@ class ClientsGrid {
     return this.loading;
   }
 
-  /** Each step in a frame of its own: the logos up to the GPU, the first frame drawn */
-  async build() {
-    if (this.disposed) return undefined;
-    const atlas = await loadAtlas(this.clients);
-    if (this.disposed) return atlas.texture.dispose();
-    this.atlas = atlas.texture;
-    this.atlas.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
-    await nextFrame();
-    if (this.disposed) return undefined;
+  /** The grid laid out where the page has it, read where the page has a moment — then drawn as it scrolls */
+  async start() {
+    await document.fonts.ready;
+    await idle();
+    if (this.disposed) return;
+    this.measure();
+    this.started = true;
+  }
+
+  /** The logos up to the GPU, where the page has a moment: then they come in (reveal) */
+  async showLogos({ bitmap, places }) {
+    await idle();
+    if (this.disposed) {
+      bitmap.close();
+      return;
+    }
+    const texture = new Texture(bitmap);
+    texture.flipY = false;
+    texture.colorSpace = NoColorSpace;
+    texture.minFilter = LinearMipmapLinearFilter;
+    texture.magFilter = LinearFilter;
+    texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    texture.needsUpdate = true;
+    this.atlas = texture;
     this.renderer.initTexture(this.atlas);
     this.logoMaterial.uniforms.uAtlas.value = this.atlas;
-    atlas.places.forEach((place, index) => this.logoAtlas.setXYZW(index, ...place));
+    places.forEach((place, index) => this.logoAtlas.setXYZW(index, ...place));
     this.logoAtlas.needsUpdate = true;
     this.logos.visible = true;
-
-    await document.fonts.ready;
-    if (this.disposed) return undefined;
-    this.measure();
-    await nextFrame();
-    if (this.disposed) return undefined;
 
     this.revealTimeline = gsap
       .timeline({ paused: true })
@@ -463,10 +484,7 @@ class ClientsGrid {
         { value: 1, duration: REVEAL.duration, stagger: REVEAL.stagger, ease: REVEAL.ease },
       );
     this.reveal(this.revealed);
-    this.started = true;
-    this.draw();
     this.settle(true);
-    return undefined;
   }
 
   listen() {
@@ -522,10 +540,13 @@ class ClientsGrid {
     });
     const [first] = cells;
     const columns = cells.filter((cell) => Math.abs(cell.top - first.top) < 1).length;
+    // Every logo at its size on the design, all scaled alike where the widest wouldn't fit its cell
+    const widest = Math.max(...this.clients.map(({ width }) => width));
+    const fit = Math.min(1, (LOGO.fill * first.width) / ((widest / 16) * rem));
     const logos = this.clients.map((client, index) => {
       const cell = cells[index];
-      const width = Math.min((client.width / 16) * rem, LOGO.fill * cell.width);
-      const height = (width * client.height) / client.width;
+      const width = (client.width / 16) * rem * fit;
+      const height = (client.height / 16) * rem * fit;
       return { left: cell.left + (cell.width - width) / 2, top: cell.top + (cell.height - height) / 2, width, height };
     });
     const plus = LINES.plusSize * rem * this.pixelRatio;
@@ -659,11 +680,12 @@ class ClientsGrid {
 
 /**
  * Starts drawing Home's Clients in `host` (an element one screen tall, held on screen in the section):
- * `section` the section and `cells` its grid's cells, as the page lays them out, `clients` (src/data/homeClients.js) in the cells' order; `reveal` whether
- * the logos are to be in already, `cut` how far the cut into it has gone (`cutSlope` its crack's
- * slant: ice-cut.js), `zoom` how far its grid has come toward the viewer. It compiles its shaders at
- * once (`prepared` settles when they're done) and brings its logos in when asked (`load()`); its
- * `ready` settles once it shows (true) or gives up (false). Null without WebGL 2
+ * `section` the section and `cells` its grid's cells, as the page lays them out, `clients`
+ * (src/data/clients.js) in the cells' order; `reveal` whether the logos are to be in already, `cut`
+ * how far the cut into it has gone (`cutSlope` its crack's slant: ice-cut.js), `zoom` how far its
+ * grid has come toward the viewer. It compiles its shaders at once (`prepared` settles when they're
+ * done) and lays out its grid and brings its logos in when asked (`load()`); its `ready` settles once
+ * its logos show (true) or it gives up (false). Null without WebGL 2
  */
 export function createClientsGrid(host, options) {
   try {

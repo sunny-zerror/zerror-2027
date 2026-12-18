@@ -9,7 +9,7 @@ import { cn } from "@/utils/cn";
 import { whenEntered } from "@/utils/entry";
 
 /**
- * The world's first frame as a picture (public/images/about/walk/start-*.webp — drawn by the world
+ * The world's first frame as a picture (public/images/about/walk/first-frame-*.webp — drawn by the world
  * itself, at the walk's start, the pointer away): shown at once, while three.js and the models load,
  * then faded away over the live world (`fade` ms) once that's drawn its first frame. The camera keeps
  * the height of its view on any landscape screen and the width on any portrait one (about-world.js
@@ -17,8 +17,9 @@ import { whenEntered } from "@/utils/entry";
  * are that frame on every screen
  */
 const START = {
-  wide: { src: "/images/about/walk/start-wide.webp", width: 2400, height: 1000 },
-  tall: { src: "/images/about/walk/start-tall.webp", width: 600, height: 1500 },
+  wide: { src: "/images/about/walk/first-frame-wide.webp", width: 2400, height: 1000 },
+  // At a phone's full resolution (it was 600 wide: a 3× phone showed it twice its size, soft)
+  tall: { src: "/images/about/walk/first-frame-tall.webp", width: 1200, height: 3000 },
   // Narrower than this, the camera keeps its view's width (zoom = aspect × 1.25 under 1)
   portrait: "(max-aspect-ratio: 4/5)",
   // As the picture's duration-700
@@ -27,11 +28,26 @@ const START = {
 
 /**
  * Till the world's in, the page holds still under its picture (the user, 2026-12-15: "don't start
- * scrolling… then my scrolling will get continued") — never longer than `limit` ms
+ * scrolling… then my scrolling will get continued") — never longer than `limit` ms from the visitor's
+ * entering (it once counted from the page's start, so on a slow phone the loading screen used it up
+ * and the page scrolled on under a picture that stayed put — the manager, 2026-12-18: "jumps straight
+ * to What we stand for"). Let go before the world's in, the picture goes as soon as the page moves:
+ * it's only ever the walk's first frame
  */
 const HOLD = { limit: 12000 };
 
-const common = { alt: "", sizes: "100vw", quality: 80, loading: "eager", fetchPriority: "high" };
+/**
+ * The room's models (about-world/room.js loads them): asked for with the page's HTML, so they're in by
+ * the time three.js is
+ */
+const MODELS = ["/models/about/coffee-table.glb", "/models/about/lounge-chair.glb"];
+
+/** The world's code (three.js with it): its download starts as soon as this module runs in the browser */
+let worldCode = null;
+const loadWorld = () => (worldCode ??= import("@/lib/webgl/about-world"));
+if (typeof window !== "undefined") loadWorld();
+
+const common = { alt: "", sizes: "100vw", quality: 75, loading: "eager", fetchPriority: "high" };
 const { src: tallSrc, srcSet: tallSrcSet } = getImageProps({ ...common, ...START.tall }).props;
 const { props: wideProps } = getImageProps({ ...common, ...START.wide });
 
@@ -109,12 +125,13 @@ export default function AboutStage({ children }) {
   const image = { as: "image", imageSizes: common.sizes, fetchPriority: "high" };
   preload(wideProps.src, { ...image, imageSrcSet: wideProps.srcSet, media: `not all and ${START.portrait}` });
   preload(tallSrc, { ...image, imageSrcSet: tallSrcSet, media: START.portrait });
+  MODELS.forEach((model) => preload(model, { as: "fetch", crossOrigin: "anonymous" }));
 
-  // The world: three.js is only downloaded here
+  // The world (three.js comes with its code, loadWorld)
   useEffect(() => {
     let world = null;
     let cancelled = false;
-    import("@/lib/webgl/about-world").then(({ createAboutWorld }) => {
+    loadWorld().then(({ createAboutWorld }) => {
       if (cancelled) return;
       world = createAboutWorld(hostRef.current, {
         surface: rootRef.current,
@@ -140,20 +157,24 @@ export default function AboutStage({ children }) {
   }, [cover]);
 
   // The page held still till the world's in — from the visitor's entering (the loading screen holds
-  // it before), every frame, as a menu or a form closing would let it go — then let go
+  // it before), every frame, as a menu or a form closing would let it go — then let go. Entering, it
+  // starts at the top: the walk's first stop, the picture's frame (whatever moved it behind the
+  // loading screen — a scroll restored, a fling — unless the address asks for a section)
   useEffect(() => {
     if (!held) return undefined;
     let frame = 0;
+    let limit = 0;
     let holding = false;
     let cancelled = false;
-    const limit = setTimeout(() => setWaited(true), HOLD.limit);
     const hold = () => {
       window.lenis?.stop();
       frame = requestAnimationFrame(hold);
     };
     whenEntered().then(() => {
       if (cancelled) return;
+      if (!window.location.hash && window.scrollY > 0) window.lenis?.scrollTo(0, { immediate: true, force: true });
       holding = true;
+      limit = setTimeout(() => setWaited(true), HOLD.limit);
       hold();
     });
     return () => {
@@ -163,6 +184,16 @@ export default function AboutStage({ children }) {
       if (holding) window.lenis?.start();
     };
   }, [held]);
+
+  // Let go before the world's in: the picture goes once the page moves off the walk's first frame
+  useEffect(() => {
+    if (!waited || cover !== "on") return undefined;
+    const moved = () => {
+      if (window.scrollY > 2) setCover("fading");
+    };
+    window.addEventListener("scroll", moved, { passive: true });
+    return () => window.removeEventListener("scroll", moved);
+  }, [waited, cover]);
 
   useGSAP(
     () => {

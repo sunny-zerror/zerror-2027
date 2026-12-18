@@ -4,7 +4,7 @@ import { cutShift } from "@/lib/ice-cut";
 import { prefersReducedMotion } from "@/utils/motion";
 
 /*
- * Leaving a page for the next through the IGLOO clone's ice cut, as if that page were the next
+ * Leaving a page for the next through the ice cut (src/lib/ice-cut.js), as if that page were the next
  * section down (the user, 2026-12-09: "first scroll my work page in full speed and with my section
  * based transition, change my page into work detail page"). A project clicked on the Work page: the
  * page rushes on — its scroll (or the grid) speeding up to full speed — then the crack comes up the

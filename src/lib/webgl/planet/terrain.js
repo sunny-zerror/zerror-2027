@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   Color,
   DataTexture,
+  Group,
   LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
@@ -13,6 +14,7 @@ import {
   ShaderChunk,
   UnsignedByteType,
   Vector2,
+  Vector4,
 } from "three";
 import { glslFalloff } from "@/lib/webgl/glsl";
 import { createNoise3D, fbm, ridged, seededRandom } from "@/lib/webgl/noise";
@@ -20,14 +22,14 @@ import { createNoise3D, fbm, ridged, seededRandom } from "@/lib/webgl/noise";
 /*
  * The planet the gate stands on — the designer's landscape (assets/home/01-hero/options/portal/
  * portal13.py, near_h / far_h) rebuilt as a heightfield: a raised, flat crown under the gate with
- * steep ledged sides, low land around it, and far ranges on the horizon. About's world stands on
- * the script's own low land — mounds and ridges, lunar craters on top — with its lake carved in
+ * steep ledged sides, low land around it — mounds and ridges, lunar craters on top — and far ranges
+ * on the horizon. The Home hero and the pages' calls stand on it as it is (planet/land.js, its
+ * heights made ahead); About's world on the script's low land with its lake carved in
  * (about-world/land.js).
  *
- * The Home hero's low land is a field of sand dunes instead (`dunes`): long crests across the wind,
- * each with a gentle windward slope and a steep slip face, their lines wandering, smaller dunes
- * riding on them, fine ripples in the sand (its bump map) — and the IGLOO clone's wind blowing over
- * it (`wind`): wisps of sand drifting over the low land as snow drifts over its ground.
+ * Its low land can be a field of sand dunes instead (`dunes`): long crests across the wind, each
+ * with a gentle windward slope and a steep slip face, their lines wandering, smaller dunes riding on
+ * them, fine ripples in the sand (its bump map). With `wind` dust drifts over the low land in wisps.
  *
  * The script's world is z-up with the camera on −y; here y is up and the camera on +z, so a point
  * (x, y) of the script sits at (x, height, −y).
@@ -43,7 +45,7 @@ const smooth = (a, b, x) => {
  * bunched near), with their vertex counts on large and small screens. A grid can also crowd its
  * lines into a `focus` stretch of either axis (`share` of them), where the camera comes close.
  */
-const HERO_GRIDS = [
+export const HERO_GRIDS = [
   { x: [-17, 17], y: [-12, 16.5], count: { large: [300, 252], small: [170, 142] } },
   { x: [-170, 170], y: [15.5, 270], yPower: 1.5, count: { large: [180, 110], small: [110, 70] } },
 ];
@@ -89,7 +91,10 @@ function duneProfile(f, crest) {
  * seen close and low, through a mesh too coarse for them, leaves them to its bump map — in the mesh
  * they'd light up as a crumple of facets
  */
-export function createHeight(seed = 5, { dunes = false, fine = true } = {}) {
+export function createHeight(seed = 5, { dunes = false, fine = true, soft = false } = {}) {
+  // Soft: the low land's ridges, the crown's ledges and the finest lumps eased (the Figma's clean
+  // land, its craters kept — planet/land.js); About's land keeps the script's own
+  const rough = soft ? { ledges: 0.22, lumps: 0.02, ridges: 0.07 } : { ledges: 0.34, lumps: 0.035, ridges: 0.16 };
   const noise = createNoise3D(seed);
   const hash = (i, j, salt) => {
     let h = (i * 374761393 + j * 668265263 + salt * 2147483647) | 0;
@@ -148,11 +153,11 @@ export function createHeight(seed = 5, { dunes = false, fine = true } = {}) {
     const edge = smooth(2.1, 3.7, r); // 0 on the crown, 1 on the low land
     const drop = -1.35 * edge;
     const band = 4 * edge * (1 - edge); // strongest on the slope
-    const ledges = 0.34 * band * (ridged(noise, x * 0.9, y * 0.9, 6, 1, 2, 4, 0.9, 2) - 0.9);
+    const ledges = rough.ledges * band * (ridged(noise, x * 0.9, y * 0.9, 6, 1, 2, 4, 0.9, 2) - 0.9);
     const low = smooth(3.2, 6.5, r);
     const bumps = 0.05 * fbm(noise, x * 1.5, y * 1.5, 8, 0.8, 2, 4);
     // The script's two displace modifiers: clouds (fine lumps) and a cellular pitting
-    const lumps = fine ? 0.035 * fbm(noise, x * 5.5, y * 5.5, 12, 0.6, 2, 3) : 0;
+    const lumps = fine ? rough.lumps * fbm(noise, x * 5.5, y * 5.5, 12, 0.6, 2, 3) : 0;
     const pits = craters(x, y) * (0.35 + 0.65 * smooth(1.2, 2.6, r));
     if (dunes) {
       // Sand: the dunes over a slow swell, smooth where it lies deep; the crown keeps its rock
@@ -161,7 +166,7 @@ export function createHeight(seed = 5, { dunes = false, fine = true } = {}) {
       return drop + ledges + low * (dunesAt(x, y) + swell) + (0.3 + 0.7 * edge) * bumps * sand + (lumps + pits) * sand;
     }
     const mounds = 0.5 * fbm(noise, x * 0.15, y * 0.15, 1.3, 1, 2, 4);
-    const ridges = 0.16 * (ridged(noise, x * 0.32, y * 0.32, 4.2, 1, 2, 4, 0.9, 2) - 0.9);
+    const ridges = rough.ridges * (ridged(noise, x * 0.32, y * 0.32, 4.2, 1, 2, 4, 0.9, 2) - 0.9);
     return drop + ledges + low * (mounds + ridges) + (0.3 + 0.7 * edge) * bumps + lumps + pits;
   }
 
@@ -195,11 +200,21 @@ function axis([from, to], count, { power = 1, focus, share = 0.5 } = {}) {
   ];
 }
 
-/** A grid of the land; its uvs a unit to 3 of ground — turned to run along `along` (a direction), if given */
-async function buildGrid(height, grid, [nx, ny], signal, along = null) {
+/** Where a grid's lines fall: its columns' x and its rows' y (the script's ground plane), `[nx, ny]` of them */
+export function gridAxes(grid, [nx, ny]) {
   const share = grid.share;
-  const xs = axis(grid.x, nx, { focus: grid.xFocus, share });
-  const ys = axis(grid.y, ny, { power: grid.yPower, focus: grid.yFocus, share });
+  return {
+    xs: axis(grid.x, nx, { focus: grid.xFocus, share }),
+    ys: axis(grid.y, ny, { power: grid.yPower, focus: grid.yFocus, share }),
+  };
+}
+
+/**
+ * A grid of the land; its uvs a unit to 3 of ground — turned to run along `along` (a direction), if
+ * given. Its heights worked out from `height`, or read from `heights` (row by row), made ahead
+ */
+async function buildGrid(height, grid, [nx, ny], signal, along = null, heights = null) {
+  const { xs, ys } = gridAxes(grid, [nx, ny]);
   const [ax, ay] = along ?? [1, 0];
   const positions = new Float32Array(nx * ny * 3);
   const uvs = new Float32Array(nx * ny * 2);
@@ -210,14 +225,14 @@ async function buildGrid(height, grid, [nx, ny], signal, along = null) {
       const xx = xs[i];
       const k = j * nx + i;
       positions[k * 3] = xx;
-      positions[k * 3 + 1] = height(xx, yy);
+      positions[k * 3 + 1] = heights ? heights[k] : height(xx, yy);
       positions[k * 3 + 2] = -yy;
       uvs[k * 2] = (xx * ax + yy * ay) / 3;
       uvs[k * 2 + 1] = (-xx * ay + yy * ax) / 3;
     }
-    if (performance.now() - sliceStart > 8) {
+    if (!heights && performance.now() - sliceStart > 8) {
       await breathe();
-      if (signal.aborted) return null;
+      if (signal?.aborted) return null;
       sliceStart = performance.now();
     }
   }
@@ -260,6 +275,11 @@ async function buildTexture(signal, size, heightAt, repeat = false) {
       sliceStart = performance.now();
     }
   }
+  return reliefTexture(data, size, repeat);
+}
+
+/** A relief texture of `size`² RGBA bytes, its tiles mirrored unless it repeats seamlessly (`repeat`) */
+export function reliefTexture(data, size, repeat = false) {
   const texture = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
   texture.wrapS = texture.wrapT = repeat ? RepeatWrapping : MirroredRepeatWrapping;
   texture.magFilter = LinearFilter;
@@ -269,19 +289,27 @@ async function buildTexture(signal, size, heightAt, repeat = false) {
   return texture;
 }
 
-/** The dust's fine grain — fBm and small pits — read as a bump map */
-function buildRelief(signal, size = 256) {
+/** The regolith's relief's size, its texels */
+export const RELIEF_SIZE = 256;
+
+/** The dust's fine grain — fBm and small pits — at a texel of the relief (0–1) */
+export function createRelief(size = RELIEF_SIZE) {
   const noise = createNoise3D(11);
   const random = seededRandom(3);
   const pits = Array.from({ length: 60 }, () => [random() * size, random() * size, 2 + random() * 7]);
-  return buildTexture(signal, size, (x, y) => {
+  return (x, y) => {
     let h = 0.5 + 0.32 * fbm(noise, x / 22, y / 22, 0.5, 0.7, 2, 4) + 0.12 * noise(x / 3.5, y / 3.5, 9);
     for (const [px, py, pr] of pits) {
       const d = Math.hypot(x - px, y - py) / pr;
       if (d < 1.4) h += d < 1 ? -0.25 * (1 - d * d) : 0.08 * Math.exp(-(((d - 1) / 0.25) ** 2));
     }
     return h;
-  });
+  };
+}
+
+/** The dust's fine grain, read as a bump map */
+function buildRelief(signal, size = RELIEF_SIZE) {
+  return buildTexture(signal, size, createRelief(size));
 }
 
 /**
@@ -305,17 +333,13 @@ function buildRipples(signal, size = 256) {
 }
 
 /**
- * The wind on the ground — the IGLOO clone's (GroundSansIgloo.js), its numbers: two lookups of its
- * wind noise, each at its own scale and drifting at its own pace (texture units a second), their
- * product lying in the low land (`low`, its verticalGrad: none a course above the gate's ground,
- * all from a couple below) and lightening the sand by `strength` × the light on it, in wisps that
- * gust and fade as the two layers pass over each other. The land is read in the clone's units —
- * our bricks are 0.66 of the igloo's (`unit`, brick-world/bricks.js) — and turned the way its
- * camera looks across its land (45°), so the wisps come out the igloo's size beside the bricks and
- * blow across the view as they do there. Its strength is the clone's 2 × 10, as this sand is about a
- * tenth as bright as its snow: the same white dust in the same light. None on steep faces (`steep`,
- * the up of the surface: the noise would smear down them), and none past the dunes (`reach`, from
- * the gate — they lie 15–45 out, behind the crown).
+ * The wind on the ground: two lookups of a wind noise (planet/night.js windNoise), each at its own
+ * scale and drifting at its own pace (texture units a second), their product lying in the low land
+ * (`low`: none a course above the gate's ground, all from a couple below) and lifting the dust by
+ * `strength` × the light on it, in wisps that gust and fade as the two layers pass over each other —
+ * read in `unit`s of the land, turned 45° to the view so they blow across it. None on steep faces
+ * (`steep`, the up of the surface: the noise would smear down them), and none far out (`reach`).
+ * createTerrain's `wind.strength` scales it.
  */
 const WIND = {
   unit: 0.66,
@@ -328,6 +352,9 @@ const WIND = {
   steep: [0.5, 0.8],
   reach: [45, 70],
 };
+
+/** How many crystal clusters can pool their light on the land (createTerrain `crystals`) */
+export const LAND_CRYSTALS = 4;
 
 /**
  * The land's lighting, its point lights (the crystals') only worked out where they reach: three.js
@@ -347,13 +374,12 @@ const lightsInReach = (() => {
 })();
 
 /**
- * The IGLOO clone's intro on its land — its Ground / GroundSansIgloo / Mountain shaders, verbatim,
- * in its units (the gate stands as tall as its igloo): from the middle out, a ring of blue triangles
- * races over the empty ground (`uIntro`, its triangle layer) and behind it the land itself comes in,
- * its front glowing blue in the triangles (`uIntro2`, its terrain layer) — both 32 units out by the
- * end, their fronts made ragged by its mosaic noise. Past them the land is its background
- * mountains: there all along, fading in (`uIntroFar`); nearer, nothing shows until the ground is
- * switched on (`uIntroNear`).
+ * The hero's intro on its land (brick-world/intro.js): from the middle out, a ring of blue triangles
+ * races over the empty ground (`uIntro`, the triangle layer) and behind it the land itself comes in,
+ * its front glowing blue in the triangles (`uIntro2`, the terrain layer) — both 32 units out by the
+ * end, their fronts made ragged by the mosaic noise. Past them the land is its far ranges: there all
+ * along, fading in (`uIntroFar`); nearer, nothing shows until the ground is switched on
+ * (`uIntroNear`).
  *
  * Worked out in two parts: where it shows first, before any of the land's lighting — so the ground
  * not yet revealed costs nothing but this (from high over the gate it fills the screen) — and its
@@ -417,31 +443,42 @@ const glslGroundIntroColor = /* glsl */ `
  * sky composited under the scene — the script's haze — and the whole of it fades with
  * `uniforms.uWorld` as the scene falls away into the dark. `color` is the ground's (the hero's,
  * tuned to its moonlight, by default). With `dunes` its bump map is the sand's ripples, turned along
- * the wind; with `wind` (the wind's noise texture) sand drifts over it (WIND; `uniforms.uTime`
- * moves it). `bump` is its bump map's strength; `veil` ({ color, range: [near, far], amount }) lays the
- * night's haze over it with distance — the light it scatters towards the eye, the land's own fading. With `intro` (the IGLOO clone's triangles and mosaic textures) it can play the clone's
- * intro (glslGroundIntroReveal; `uniforms.uIntro`, `uIntro2`, `uIntroNear`, `uIntroFar`, all 1 when it's over).
- * Returns null if cancelled.
+ * the wind; with `wind` ({ texture, strength }: the wind's noise, planet/night.js) dust drifts over
+ * it (WIND; `uniforms.uTime` moves it). `bump` is its bump map's strength; `veil` ({ color, range:
+ * [near, far], amount }) lays the night's haze over it with distance — the light it scatters towards
+ * the eye, the land's own fading. With `intro` (the intro's triangles and mosaic textures:
+ * brick-world/intro.js) it can play the hero's intro (glslGroundIntroReveal; `uniforms.uIntro`,
+ * `uIntro2`, `uIntroNear`, `uIntroFar`, all 1 when it's over). With `crystals` the crystals' light
+ * pools on it round each cluster (`uniforms.uCrystals`: up to LAND_CRYSTALS of (x, y, z, size),
+ * `uCrystalColor`); with `footprint` ({ inner, outer, depth }: the gate's piers, bricks.js) the
+ * ground round the piers' feet lies in their shade (`uniforms.uFoot`, its strength, 0 once they've
+ * gone). Its heights are worked out here from `height` — or given, made ahead (`heights`: a
+ * Float32Array per grid, row by row; `relief`, its bump map's texture). Returns null if cancelled.
  */
 export async function createTerrain({
   height = createHeight(),
   grids = HERO_GRIDS,
+  heights = null,
+  relief: madeRelief = null,
   fog = [18, 120],
   color = [0.05, 0.053, 0.064],
+  roughness = 0.94,
   dunes = false,
   wind = null,
   intro = null,
+  crystals = false,
+  footprint = null,
   bump = dunes ? 0.5 : 0.7,
   veil = null,
   small = false,
   signal,
 }) {
-  const relief = await (dunes ? buildRipples(signal) : buildRelief(signal));
+  const relief = madeRelief ?? (await (dunes ? buildRipples(signal) : buildRelief(signal)));
   if (!relief) return null;
   const geometries = [];
-  for (const grid of grids) {
+  for (const [g, grid] of grids.entries()) {
     const counts = small ? grid.count.small : grid.count.large;
-    const geometry = await buildGrid(height, grid, counts, signal, dunes ? DUNES.wind : null);
+    const geometry = await buildGrid(height, grid, counts, signal, dunes ? DUNES.wind : null, heights?.[g]);
     if (!geometry) {
       geometries.forEach((built) => built.dispose());
       relief.dispose();
@@ -458,10 +495,15 @@ export async function createTerrain({
     uIntro2: { value: 1 },
     uIntroNear: { value: 1 },
     uIntroFar: { value: 1 },
+    uCrystals: { value: Array.from({ length: LAND_CRYSTALS }, () => new Vector4(0, 0, 0, 0)) },
+    uCrystalColor: { value: new Color(0, 0, 0) },
+    uFoot: {
+      value: footprint ? new Vector4(footprint.inner, footprint.outer, footprint.depth, 1) : new Vector4(),
+    },
   };
   const material = new MeshStandardMaterial({
     color: new Color(...color),
-    roughness: 0.94,
+    roughness,
     metalness: 0,
     bumpMap: relief,
     bumpScale: bump,
@@ -471,10 +513,17 @@ export async function createTerrain({
     ...(wind && { DUST_WIND: "" }),
     ...(intro && { GROUND_INTRO: "" }),
     ...(veil && { LAND_VEIL: "" }),
+    ...(crystals && { LAND_CRYSTALS: LAND_CRYSTALS }),
+    ...(footprint && { LAND_FOOT: "" }),
   };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWorld = uniforms.uWorld;
     shader.uniforms.uFogRange = { value: uniforms.uFog.value };
+    if (crystals) {
+      shader.uniforms.uCrystals = uniforms.uCrystals;
+      shader.uniforms.uCrystalColor = uniforms.uCrystalColor;
+    }
+    if (footprint) shader.uniforms.uFoot = uniforms.uFoot;
     if (veil) {
       Object.assign(shader.uniforms, {
         uVeilColor: { value: new Color(...veil.color) },
@@ -492,7 +541,7 @@ export async function createTerrain({
         tIntroMosaic: { value: intro.mosaic },
       });
     }
-    if (wind || intro) {
+    if (wind || intro || crystals || footprint) {
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vDustPosition;")
         .replace(
@@ -503,12 +552,12 @@ export async function createTerrain({
     if (wind) {
       Object.assign(shader.uniforms, {
         uTime: uniforms.uTime,
-        tWind: { value: wind },
+        tWind: { value: wind.texture },
         uWindUnit: { value: WIND.unit },
         uWindScale: { value: new Vector2(...WIND.layers.map((layer) => layer.scale)) },
         uWindDrift: { value: WIND.layers.map((layer) => new Vector2(...layer.drift)) },
         uWindLow: { value: new Vector2(...WIND.low) },
-        uWindStrength: { value: WIND.strength },
+        uWindStrength: { value: WIND.strength * (wind.strength ?? 1) },
         uWindSteep: { value: new Vector2(...WIND.steep) },
         uWindReach: { value: new Vector2(...WIND.reach) },
       });
@@ -524,8 +573,15 @@ export async function createTerrain({
           uniform vec2 uVeilRange;
           uniform float uVeilAmount;
         #endif
-        #if defined(DUST_WIND) || defined(GROUND_INTRO)
+        #if defined(DUST_WIND) || defined(GROUND_INTRO) || defined(LAND_CRYSTALS) || defined(LAND_FOOT)
           varying vec3 vDustPosition;
+        #endif
+        #ifdef LAND_CRYSTALS
+          uniform vec4 uCrystals[LAND_CRYSTALS];
+          uniform vec3 uCrystalColor;
+        #endif
+        #ifdef LAND_FOOT
+          uniform vec4 uFoot;
         #endif
         #ifdef DUST_WIND
           uniform float uTime;
@@ -554,11 +610,34 @@ export async function createTerrain({
       )
       .replace("#include <lights_fragment_begin>", lightsInReach)
       .replace(
+        "#include <lights_fragment_end>",
+        /* glsl */ `#include <lights_fragment_end>
+        #ifdef LAND_CRYSTALS
+          // The crystals' blue pooling on the ground round each cluster, as their light would
+          vec3 crystalLight = vec3(0.0);
+          for (int i = 0; i < LAND_CRYSTALS; i++) {
+            vec4 crystal = uCrystals[i];
+            if (crystal.w <= 0.0) continue;
+            vec3 toward = vDustPosition - crystal.xyz;
+            float near = dot(toward, toward) / (crystal.w * crystal.w);
+            crystalLight += crystal.w * exp(-2.5 * near);
+          }
+          reflectedLight.directDiffuse += diffuseColor.rgb * uCrystalColor * crystalLight;
+        #endif`,
+      )
+      .replace(
         "#include <dithering_fragment>",
         /* glsl */ `#include <dithering_fragment>
+        #ifdef LAND_FOOT
+          // The piers' shade round their feet: the ground darker the nearer it lies to either one
+          vec2 foot = vec2(abs(vDustPosition.x) - 0.5 * (uFoot.x + uFoot.y), vDustPosition.z);
+          vec2 outside = max(abs(foot) - vec2(0.5 * (uFoot.y - uFoot.x), uFoot.z), 0.0);
+          float shade = exp(-length(outside) * 3.5);
+          gl_FragColor.rgb *= 1.0 - 0.6 * uFoot.w * shade;
+        #endif
         #ifdef DUST_WIND
-          // The wind on the ground, the IGLOO clone's: the land in its units, turned as its camera
-          // looks across its land; its two layers of noise drifting over each other, in the low land
+          // The wind on the ground, turned 45° to the view; its two layers of noise drifting over
+          // each other, in the low land
           vec3 windAt = vDustPosition / uWindUnit;
           windAt.xz = vec2(windAt.x - windAt.z, windAt.x + windAt.z) * 0.70710678;
           vec2 windUv = windAt.xz + windAt.xy;
@@ -585,13 +664,16 @@ export async function createTerrain({
       );
   };
 
+  const group = new Group();
   const meshes = geometries.map((geometry) => {
     const mesh = new Mesh(geometry, material);
     mesh.receiveShadow = true;
     mesh.renderOrder = -1;
+    group.add(mesh);
     return mesh;
   });
   return {
+    group,
     meshes,
     material,
     uniforms,

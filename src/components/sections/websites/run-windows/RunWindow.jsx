@@ -23,14 +23,14 @@ const APPS = {
 const FADE = 500;
 
 /**
- * A step's plus in How it usually runs: it opens the step as a window over everything on the page —
- * the header and the sound toggle included (a modal dialog sits in the browser's top layer) — a Mac
+ * A step in How it usually runs that opens: the button covers the whole step (click anywhere on it),
+ * its plus drawn bottom right. It opens the step as a window over everything on the page — the
+ * header and the sound toggle included (a modal dialog sits in the browser's top layer) — a Mac
  * window inset by the page gutter all round, fading in. Its red button, Escape or a click outside it
- * close it. The app inside is mounted while the window is open, so its timers and the camera stop
- * when it closes; the page behind holds still meanwhile (Lenis). `whole`: the button covers the
- * whole step, the plus still drawn bottom right (the phone agenda — tap anywhere on the step).
+ * close it. The app inside is mounted while the window is open, so its timers stop when it closes;
+ * the page behind holds still meanwhile (Lenis).
  */
-export default function RunWindow({ app, label, whole = false }) {
+export default function RunWindow({ app, label }) {
   const dialogRef = useRef(null);
   const timer = useRef(null);
   const [shown, setShown] = useState(false);
@@ -53,33 +53,20 @@ export default function RunWindow({ app, label, whole = false }) {
 
   return (
     <>
-      {whole ? (
-        <button
-          type="button"
-          onClick={open}
-          aria-haspopup="dialog"
-          aria-label={`See it: ${label}`}
-          className="group absolute inset-0 rounded-sm"
-        >
-          <span
-            style={blink(Object.keys(APPS).indexOf(app))}
-            className="absolute right-2.5 bottom-2.5 center size-6 animate-flicker rounded-xs bg-brand text-paper transition-colors duration-300 group-hover:bg-paper group-hover:text-brand"
-          >
-            <RiAddLine className="size-4" />
-          </span>
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={open}
-          aria-haspopup="dialog"
-          aria-label={`See it: ${label}`}
+      <button
+        type="button"
+        onClick={open}
+        aria-haspopup="dialog"
+        aria-label={`See it: ${label}`}
+        className="group absolute inset-0 rounded-sm"
+      >
+        <span
           style={blink(Object.keys(APPS).indexOf(app))}
-          className="absolute right-2.5 bottom-2.5 center size-6 animate-flicker rounded-xs bg-brand text-paper transition-colors duration-300 hover:bg-paper hover:text-brand md:right-3 md:bottom-3 md:size-6.5"
+          className="absolute right-2.5 bottom-2.5 center size-6 animate-flicker rounded-xs bg-brand text-paper transition-colors duration-300 group-hover:bg-paper group-hover:text-brand md:right-3 md:bottom-3 md:size-6.5"
         >
           <RiAddLine className="size-4" />
-        </button>
-      )}
+        </span>
+      </button>
 
       <dialog
         ref={dialogRef}

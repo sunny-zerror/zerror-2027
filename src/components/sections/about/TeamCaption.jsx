@@ -3,7 +3,6 @@
 import { useRef } from "react";
 import ScrambleText from "@/components/ui/ScrambleText";
 import usePrefersReducedMotion from "@/hooks/usePrefersReducedMotion";
-import { siteSound } from "@/lib/audio/site-sound";
 import { useGSAP } from "@/lib/gsap";
 import { createScramble } from "@/lib/text-scramble";
 
@@ -11,10 +10,10 @@ import { createScramble } from "@/lib/text-scramble";
 const HOVER = { delay: 0.12, scale: 1, outScale: 0.6 };
 
 /**
- * A team card's name and role: hidden till the card (its parent) is hovered, then scrambled in as
- * the IGLOO clone's manifesto does (text-scramble.js) with its cue, and out again as the pointer
- * leaves (the user, 2026-12-14). With reduced motion they simply appear and go; where there's no
- * hover (touch) they're simply there.
+ * A team card's name and role: hidden till the card (its parent) is hovered — or focused from the
+ * keyboard — then scrambled in (text-scramble.js), silently (the text sound is for main headings only),
+ * and out again as the pointer (or the focus) leaves (the user, 2026-12-14). With reduced motion they
+ * simply appear and go; where there's no hover (touch) they're simply there.
  */
 export default function TeamCaption({ name, role, className }) {
   const ref = useRef(null);
@@ -33,20 +32,37 @@ export default function TeamCaption({ name, role, className }) {
         return () => both((scramble) => scramble.set(false));
       }
 
-      const enter = () => {
+      const show = () => {
         if (calm) return both((scramble) => scramble.set(true));
-        first.show({ scale: HOVER.scale, onStart: () => siteSound.play("manifesto") });
+        first.show({ scale: HOVER.scale });
         second.show({ scale: HOVER.scale, delay: HOVER.delay });
       };
-      const leave = () => {
+      const hide = () => {
         if (calm) return both((scramble) => scramble.set(false));
         both((scramble) => scramble.hide({ scale: HOVER.outScale }));
       };
-      card.addEventListener("pointerenter", enter);
-      card.addEventListener("pointerleave", leave);
+      // In while the pointer's on the card or the keyboard's focus is (a click's focus doesn't count)
+      const on = { hovered: false, focused: false, shown: false };
+      const update = () => {
+        const wanted = on.hovered || on.focused;
+        if (wanted === on.shown) return;
+        on.shown = wanted;
+        if (wanted) show();
+        else hide();
+      };
+      const set = (key, value) => {
+        on[key] = value;
+        update();
+      };
+      const handlers = {
+        pointerenter: () => set("hovered", true),
+        pointerleave: () => set("hovered", false),
+        focus: () => set("focused", card.matches(":focus-visible")),
+        blur: () => set("focused", false),
+      };
+      Object.entries(handlers).forEach(([type, handler]) => card.addEventListener(type, handler));
       return () => {
-        card.removeEventListener("pointerenter", enter);
-        card.removeEventListener("pointerleave", leave);
+        Object.entries(handlers).forEach(([type, handler]) => card.removeEventListener(type, handler));
         both((scramble) => scramble.set(false));
       };
     },

@@ -1,10 +1,10 @@
 import { HalfFloatType, MathUtils, PerspectiveCamera, Scene, Vector3, WebGLRenderTarget } from "three";
-import { IGLOO_LAND_FILES } from "@/lib/igloo-land";
+import { LAND_FILES } from "@/lib/land-files";
 import { readHex } from "@/lib/webgl/night-gradient";
-import { CLUSTERS, LOOK, RISE, SUNK, VIEW } from "@/lib/webgl/night-world";
+import { CLUSTERS, LIGHT, LOOK, RISE, SUNK, VIEW, WIND } from "@/lib/webgl/night-world";
 import { createCrystals } from "@/lib/webgl/planet/crystals";
-import { createIglooLand } from "@/lib/webgl/planet/igloo-land";
-import { CRYSTALS } from "@/lib/webgl/planet/night";
+import { createLand, LAND_SCALE } from "@/lib/webgl/planet/land";
+import { CRYSTALS, createNightLights, createWindNoise } from "@/lib/webgl/planet/night";
 
 /*
  * Join us, the end of About's world (about-world.js): the planet at night as every page's call has
@@ -38,9 +38,13 @@ export const REST_HEADING = VIEW.target.clone().sub(VIEW.position).setY(0).norma
  * called off (`signal`) meanwhile; rejects if the model won't load
  */
 export async function createCall({ host, signal }) {
-  const small = !window.matchMedia(IGLOO_LAND_FILES.wide).matches;
-  // No gate stands on it: no glow under one either
-  const land = await createIglooLand({ small, glow: false, signal });
+  const small = !window.matchMedia(LAND_FILES.wide).matches;
+  const land = await createLand({
+    small,
+    wind: { texture: createWindNoise(), strength: WIND },
+    scale: LAND_SCALE,
+    signal,
+  });
   if (!land) return null;
   if (signal?.aborted) {
     land.dispose();
@@ -49,6 +53,8 @@ export async function createCall({ host, signal }) {
 
   const scene = new Scene();
   scene.add(land.group);
+  // The planet's night on it (planet/night.js), as the other calls have it
+  createNightLights(scene, { strength: LIGHT });
   const camera = new PerspectiveCamera(VIEW.fov, 1, 0.1, 600);
   // The mouse's turn of the view, eased (night-world.js LOOK)
   const look = { yaw: 0, pitch: 0 };

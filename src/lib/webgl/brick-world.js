@@ -26,32 +26,31 @@ import { createIceCut } from "@/lib/webgl/ice-cut";
 import { aimSky, holdSky, releaseSky } from "@/lib/page-sky";
 import { readHex } from "@/lib/webgl/night-gradient";
 import { createCrystals } from "@/lib/webgl/planet/crystals";
-import { createIglooLand } from "@/lib/webgl/planet/igloo-land";
-import { CRYSTALS, createNightLights, GROUND } from "@/lib/webgl/planet/night";
+import { createLand, LAND_SCALE } from "@/lib/webgl/planet/land";
+import { CRYSTALS, createNightLights } from "@/lib/webgl/planet/night";
 import { BLOOM, createPost } from "@/lib/webgl/planet/post";
-import { createHeight, createTerrain } from "@/lib/webgl/planet/terrain";
 
 /*
  * The Home hero's world (docs/home-r83-storyboard.md): a brick gate on a moonlit planet in deep
- * space — the designer's Portal (portal13.py), live — built of the IGLOO clone's own ice bricks,
- * shaped and laid as real bricks are (brick-world/bricks.js), with three big solid crystals of the
- * brand's blue, cut and polished as the pages' calls' are (HERO_CRYSTALS), standing on the IGLOO clone's own planet surface — the snow the igloo
- * stood on and the mountains round it, its wind blowing streaks of snow over it, at night
- * (planet/igloo-land.js). Over it a pure black sky of twinkling stars (no Milky Way) wheels slowly,
+ * space — the designer's Portal (portal13.py), live — built of stone bricks shaped and laid as real
+ * bricks are (brick-world/bricks.js), with clear quartz crystals lit from within by the brand's blue
+ * (HERO_CRYSTALS), standing on the designer's regolith — its raised crown under the gate, the
+ * cratered land round it and the ranges on the horizon, the moon's shadows on it (planet/land.js;
+ * the design team, 2026-12-18: "closer to our Figma… the clean land, our colours"). Over it a pure
+ * black sky of twinkling stars (no Milky Way) wheels slowly,
  * shooting stars streaking past — the page's one sky (page-sky.js, the user 2026-12-15), drawn behind
  * the hero by the page's backdrop and seen as the hero's camera sees it: the canvas is clear wherever
  * the land and the gate aren't (planet/post.js `skyBehind`).
  *
- * On landing it plays the IGLOO clone's intro (brick-world/intro.js): out of the dark the gate's
- * outline draws itself inside a spreading lattice of flickering lines, the bricks come in behind a
- * front of blue light, a ring of blue triangles races out over the ground and the land comes in
- * behind it, and the camera comes down from high over the gate to the rest view, the hero's words
- * following. At rest the gate stands still: only the pointer moves it, pushing the bricks near it
- * out, their seams lit blue — the igloo's motion, numbers and easing (the IGLOO clone's Igloo.js),
- * its plexus of lines and readouts linking the pushed bricks (brick-world/plexus.js) — and the
- * mouse turns the view a little around the gate. With the site's sound on
- * (src/lib/audio/site-sound.js, the clone's own sounds) the planet has its wind and the pushed
- * bricks the igloo's hum. Scrolling plays the story (hero-story.js BEATS), a touch behind the
+ * On landing it plays its intro (brick-world/intro.js): out of the dark the gate's outline draws
+ * itself inside a spreading lattice of flickering lines, the bricks come in behind a front of blue
+ * light, a ring of blue triangles races out over the ground and the land comes in behind it, and
+ * the camera comes down from high over the gate to the rest view, the hero's words following. At
+ * rest the gate stands still: only the pointer moves it, pushing the bricks near it out, their
+ * seams lit blue, a plexus of lines and readouts linking the pushed bricks
+ * (brick-world/plexus.js) — and the mouse turns the view a little around the gate. With the site's
+ * sound on (src/lib/audio/site-sound.js) the planet has its wind and the pushed bricks their hum.
+ * Scrolling plays the story (hero-story.js BEATS), a touch behind the
  * scroll so each move eases: the view pulls back to a wide angle, far off; the planet falls away
  * into the dark, the gate left standing whole among the stars; then the gate breathes out and comes
  * apart from the keystone down, every one of its bricks gliding to its place in two halves of a
@@ -59,8 +58,8 @@ import { createHeight, createTerrain } from "@/lib/webgl/planet/terrain";
  * pointer, then glide together and lock into one sphere — still while the last caption reads (the
  * page's), then turning slowly — that the pointer (or a finger, sideways) can take hold of and spin.
  *
- * Leaving, it cuts into What we do as the IGLOO clone's scenes cut into each other (setCut: the ice
- * cut, src/lib/ice-cut.js) — its last frame held, cut a little further each frame.
+ * Leaving, it can cut into the next section (setCut: the ice cut, src/lib/ice-cut.js) — its last
+ * frame held, cut a little further each frame.
  *
  * Pages drive it with setProgress(0–1, the pinned hero's scroll) and hear back when it's in
  * (onReady), when its words should come in (onIntro), where the halves hang apart (onApart) and
@@ -72,13 +71,11 @@ import { createHeight, createTerrain } from "@/lib/webgl/planet/terrain";
 const LENS = 35.6;
 
 /**
- * The rest view: the gate on the IGLOO clone's snow, seen as igloo.inc sees its igloo — from a
- * little above, looking down across the ground at its texture and its wind, the mountains behind
- * and the starry sky over them (the user, 2026-12-11: "the camera angle can be changed according to
- * my theme"; it used to stand at the script's eye height, 0.6, looking up at the gate, the snow
- * only glimpsed at a graze) — through a longer lens than the story's, so the snow's grain reads as
- * fine as igloo.inc's does from its further-off camera. Grown with the gate (bricks.js GROW: igloo
- * blocks since 2026-12-11), so it frames it as it did — as far off and as high as igloo.inc's own
+ * The rest view: the gate on its crown of regolith, seen from a little above, looking down across
+ * the ground at its craters, the ranges behind and the starry sky over them (the user, 2026-12-11:
+ * "the camera angle can be changed according to my theme"; it used to stand at the script's eye
+ * height, 0.6, looking up at the gate, the ground only glimpsed at a graze) — through a longer lens
+ * than the story's. Grown with the gate (bricks.js GROW), so it frames it as it did
  */
 const VIEW = {
   position: new Vector3(0.35, 2.5, 12).multiplyScalar(GROW),
@@ -181,14 +178,13 @@ const PATH = [
 const APART_HELD = [PATH.find((key) => key.apart).at, PATH.findLast((key) => key.apart).at];
 
 /**
- * The planet: on until `fade[0]`, faded out by `fade[1]` — as the halves merge into the sphere, gone
- * before it's whole (hero-story.js BEATS.land; the user, 2026-12-16: it stays while the gate comes
- * apart — it used to go before). It fades where it lies (`sink` 0 — the user, 2026-12-15:
- * falling away down the screen it left the gate looking afloat in the air). The piers' shade on its
- * snow goes over `stands`, as the gate comes apart and its bricks leave (else, the land now still
- * there, it lay under the halves where the piers had stood)
+ * The planet stays for the whole story (the user, 2026-12-18, with the storyboard: the gate breaks,
+ * regroups and pulls together into the sphere over the land — "don't fade out my background"):
+ * `fade` lies past the story's end, so it never goes. The piers' shade on the ground goes over
+ * `stands`, as the gate comes apart and its bricks leave (else it lay under the halves where the
+ * piers had stood)
  */
-const WORLD = { fade: BEATS.land, sink: 0, stands: [BEATS.detach, (BEATS.detach + BEATS.apart) / 2] };
+const WORLD = { fade: [2, 3], sink: 0, stands: [BEATS.detach, (BEATS.detach + BEATS.apart) / 2] };
 
 /**
  * The crystals' light on the bricks near them (the planet's night: planet/night.js — the moon, the
@@ -201,49 +197,9 @@ const CRYSTALS_ON_BRICKS = 0.02;
 const CLUSTERS_PIER_DEPTH = 0.275;
 
 /**
- * The crystals' blue lying on the snow under the arch, between the piers: one more of their lights,
- * at the gate's middle, as big as a cluster of `size` 1. Until 2026-12-11 it was there by accident
- * (the land's one unset light defaulted to just this); kept, as the hero has always shown it
+ * The crystals' blue lying on the ground under the arch, between the piers: one more of their
+ * lights, at the gate's middle, as big as a cluster of `size` 1 — as the hero has always shown it
  */
-/**
- * The clone's mountains the hero keeps behind the gate (the user, 2026-12-11: "in the background
- * mountains are too much in count, reduce the number"): the big one behind it, the one to its right
- * and the low one on the left — without it the land ends short there and a band of empty sky shows
- * between the near ground and the far mountains (mountain4 left out; mountain5 lies out of view) —
- * and lower, `height` of their own (later that day: "not too much in high altitude"); and the planet
- * going on under them to the horizon (`horizon`, igloo-land.js: lowered, they no longer hid where the
- * land runs out — the user saw a mountain end in mid-air as the mouse turned the view); and only
- * `fog` of the clone's haze on them (lowered, they sank into it and looked plain — the user wanted their
- * texture back); and `hills`: rings of bigger copies of the land's own ground right round the back to
- * the horizon (the user, 2026-12-11: the flat plain out there "still have that mud type thing… make some
- * mountain type hills there") — `radius`, `scale` and `y` per ring, across `arc` radians either side
- * of straight behind the gate (none near the camera, which they would hide; the farthest reaching wider)
- */
-const HERO_MOUNTAINS = {
-  keep: ["mountain1", "mountain2", "mountain3"],
-  height: 0.5,
-  horizon: { color: [0.03, 0.034, 0.045], y: -2.5 },
-  fog: 0.35,
-  ground: [
-    { position: [-8, -0.8, -20], turn: 0.6, scale: 1.5 },
-    { position: [-22, -0.8, -28], turn: 1.9, scale: 1.6 },
-    { position: [-6, -0.9, -36], turn: 3.1, scale: 1.6 },
-    { position: [-30, -0.7, -10], turn: 4.2, scale: 1.5 },
-    { position: [10, -0.7, -30], turn: 5.3, scale: 1.6 },
-  ],
-  peaks: [
-    { piece: "mountain3", turn: 0.5, scale: 1.5 },
-    { piece: "mountain3", turn: -0.75, scale: 1.6 },
-  ],
-};
-
-/**
- * The wind's streaks of snow over the land (the user, 2026-12-11: "increase the density of fog type
- * movement in all the places… it will also move in back side as well"): `strength` times the
- * clone's, and `spread` of the way from its hollows-only mask to every slope and the far ground
- */
-const LAND_WIND = { strength: 2.2, spread: 0.7 };
-
 const UNDER_ARCH = { position: new Vector3(0, 0, 0), size: 1 };
 
 /**
@@ -252,28 +208,29 @@ const UNDER_ARCH = { position: new Vector3(0, 0, 0), size: 1 };
  * (x, z), how big, how many (`front`: placed from the piers' faces). Since 2026-12-16 only two (the
  * user: "just place only 2 crystals… far from my gate… when I hover on the gate bricks are
  * overlapping it… increase their size with 20% more"): the two that stood at the piers' feet, 1.2×
- * their size, out on the land well clear of the gate either side. Solid and polished as the night
- * world's (crystals.js `solid`), the shine sweeping up through them now and then; each pools its
- * blue on the snow, the first LIT_CRYSTALS on the bricks too
+ * their size, out on the land well clear of the gate either side. Solid and polished (crystals.js `solid`;
+ * the user, 2026-12-18: "properly solid", not translucent), the brand's blue, the shine sweeping up through them now and then; each pools its blue on the
+ * ground, the first LIT_CRYSTALS on the bricks too
  */
 const HERO_CRYSTALS = [
   // The smaller on the left, the bigger on the right — forward of the gate, below the heading, and out
-  // past where the halves hang apart (the land stays while they do: the user, 2026-12-16)
-  { x: -3.3, z: 3.4, size: 1.6 * 1.2, count: 3 },
-  { x: 3.4, z: 2.8, size: 2.1 * 1.2, count: 3 },
+  // past where the halves hang apart (the land stays while they do: the user, 2026-12-16) — on the
+  // crown's flat, where the camera sees them whole
+  { x: -4.1, z: 1.2, size: 1.6 * 1.2, count: 3 },
+  { x: 4.3, z: 0.9, size: 2.1 * 1.2, count: 3 },
 ];
 
-/** How far below the snow they start as they rise in after the intro — more than the tallest is high */
+/** How far below the ground they start as they rise in after the intro — more than the tallest is high */
 const CRYSTAL_RISE = 1.6;
 
 /** How many of them cast light (the first): the bricks' shader has room for three, and each point light is another pass */
 const LIT_CRYSTALS = 3;
 
 /**
- * Their finish: the night world's (crystals.js SOLID), made more of — seen further off than the
- * calls' are, its big facets would read flat. More between facet and facet (`facets`), more of the
- * night mirrored (`mirror`), the lighter blue on more of their edges and rims, broader glints
- * (`sharp` lower), and the shine sweeping up through them oftener, wider and brighter
+ * Their finish: solid and polished (crystals.js SOLID — the user, 2026-12-18: "properly solid", not
+ * translucent), made more of — seen further off than the calls' are, its big facets would read flat:
+ * more between facet and facet, more of the night mirrored, the lighter blue on more of their edges
+ * and rims, broader glints, and the shine sweeping up through them oftener, wider and brighter
  */
 const HERO_CRYSTAL_LOOK = {
   facets: 0.7,
@@ -286,7 +243,7 @@ const HERO_CRYSTAL_LOOK = {
   shine: { every: [3, 5], sweep: 1.1, width: 0.09, strength: 5 },
 };
 
-/** Their blue on the snow: bigger crystals, but no bigger a pool of light than the smaller ones' (× their size) */
+/** Their blue on the ground: bigger crystals, but no bigger a pool of light than the smaller ones' (× their size) */
 const HERO_CRYSTAL_GLOW = 0.65;
 
 /**
@@ -412,28 +369,19 @@ class BrickWorld {
       loaded();
     });
     this.intro.ready.then(loaded);
-    // The IGLOO clone's planet surface (a lighter model on phones), the crystals on it — or, should
-    // it not load, the planet's own dunes built here. Its shaders read the intro's textures as they
-    // compile, on the first frame — after the intro has loaded them
-    createIglooLand({
+    // The planet's land (planet/land.js: made ahead, a lighter one on phones), grown with the gate,
+    // the crystals on it. Its shader reads the intro's textures as it compiles, on the first frame
+    createLand({
       small: this.small,
       intro: this.intro.textures,
       footprint: FOOTPRINT,
-      mountains: HERO_MOUNTAINS.keep,
-      mountainHeight: HERO_MOUNTAINS.height,
-      mountainFade: false,
-      horizon: HERO_MOUNTAINS.horizon,
-      mountainFog: HERO_MOUNTAINS.fog,
-      moreGround: [...HERO_MOUNTAINS.ground, ...HERO_MOUNTAINS.peaks],
-      windAmount: LAND_WIND,
+      scale: GROW * LAND_SCALE,
       signal: this.abort.signal,
     })
       .then((land) => {
         if (!land || this.disposed) return land?.dispose();
         this.land = land;
         this.scene.add(land.group);
-        // The gate in igloo.inc's grade too
-        this.bricks.setFinish(land.uniforms.tLUT.value, land.uniforms.uLUTSize.value);
         this.addCrystals((x, y) => land.heightAt(x, -y));
         land.setCrystals(
           [
@@ -450,22 +398,8 @@ class BrickWorld {
         loaded();
       })
       .catch((error) => {
-        console.warn("The hero's land could not load, so the planet's own is built:", error);
-        const height = createHeight(5, { dunes: true });
-        return createTerrain({
-          height,
-          color: GROUND,
-          dunes: true,
-          intro: this.intro.textures,
-          small: this.small,
-          signal: this.abort.signal,
-        }).then((terrain) => {
-          if (!terrain || this.disposed) return terrain?.dispose();
-          this.terrain = terrain;
-          this.scene.add(...terrain.meshes);
-          this.addCrystals(height);
-          loaded();
-        });
+        console.warn("The hero's land could not be built:", error);
+        loaded();
       });
 
     this.raycaster = new Raycaster();
@@ -505,7 +439,8 @@ class BrickWorld {
     // Not drawn till the intro brings them in (updateWorld), not even for a frame before it starts
     this.crystals.mesh.material.visible = false;
     this.crystals.lights.forEach((light) => (light.intensity = 0));
-    this.scene.add(this.crystals.mesh, ...this.crystals.lights.slice(0, LIT_CRYSTALS));
+    // Their blue on the land is its own (planet/land.js setCrystals), so their lights stay out of the scene
+    this.scene.add(this.crystals.mesh);
     this.crystals.clusters.slice(0, LIT_CRYSTALS).forEach((cluster, index) => {
       const { position } = cluster.light;
       this.bricks.uniforms.uCrystals.value[index].set(
@@ -863,20 +798,6 @@ class BrickWorld {
     const intro = this.intro.state;
     const world = 1 - smooth(WORLD.fade[0], WORLD.fade[1], progress);
     const sink = -WORLD.sink * smooth(WORLD.fade[0] - 0.02, WORLD.fade[1], progress) ** 1.5;
-    if (this.terrain) {
-      const { uniforms } = this.terrain;
-      uniforms.uWorld.value = world;
-      uniforms.uTime.value = this.time;
-      uniforms.uIntro.value = intro.wave;
-      uniforms.uIntro2.value = intro.wave2;
-      uniforms.uIntroNear.value = intro.near;
-      uniforms.uIntroFar.value = intro.far;
-      this.terrain.meshes.forEach((mesh) => {
-        mesh.position.y = sink;
-        mesh.visible = world > 0.001;
-      });
-      this.terrain.material.depthWrite = world > 0.99;
-    }
     // The crystals stand on the gate's ground, but come in last, once the intro's done (intro.js
     // CRYSTALS_IN): they rise out of the snow, `CRYSTAL_RISE` up, as they fade in (drawn all along,
     // unseen till then — so their shader isn't first compiled mid-intro, a hitch)
@@ -894,19 +815,16 @@ class BrickWorld {
     // Their light on the land dies away with it, as the halves merge (low in the crystals,
     // it's a hot spot on the ground that only they hide — and the camera rises above them)
     const glow = ground * (1 - smooth(WORLD.fade[0], WORLD.fade[1], progress));
-    this.crystals.lights.forEach((light) => (light.intensity = light.userData.strength * glow));
     this.bricks.uniforms.uCrystalColor.value.set(...CRYSTALS.light).multiplyScalar(glow);
-    // The IGLOO clone's surface: its time, its intro, the world falling away — the crystals' blue on
-    // its snow dying away with theirs
+    // The land: its time, its intro, the world falling away — the crystals' blue on it dying away
+    // with theirs
     if (this.land) {
       this.land.update({
         time: this.time,
         world,
         sink,
         intro,
-        width: this.buffer.x,
-        height: this.buffer.y,
-        // The piers' shade on the snow goes as their bricks leave (WORLD.stands)
+        // The piers' shade on the ground goes as their bricks leave (WORLD.stands)
         standing: 1 - smooth(WORLD.stands[0], WORLD.stands[1], progress),
       });
       this.land.uniforms.uCrystalColor.value.set(...CRYSTALS.light).multiplyScalar(glow);
@@ -918,7 +836,6 @@ class BrickWorld {
     this.bricks.uniforms.uWorld.value = world;
     this.bricks.uniforms.uStudio.value = 1 - world;
     this.bricks.uniforms.uIntroMaterialize.value = intro.materialize;
-    this.bricks.uniforms.uGrade.value = intro.grade;
 
     this.post.uniforms.uWorld.value = world;
     this.post.uniforms.uFade.value = intro.fade;
@@ -1106,7 +1023,6 @@ class BrickWorld {
     this.quiet();
     this.bricks.dispose();
     this.crystals?.dispose();
-    this.terrain?.dispose();
     this.land?.dispose();
     this.post.dispose();
     this.iceCut.dispose();

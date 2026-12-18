@@ -20,7 +20,7 @@ const STEP_BUTTON =
 /** How long each testimonial stays before the next steps in on its own (ms) */
 const AUTOPLAY = 3000;
 
-/** "Aisha Patel" → "AP" */
+/** "First Last" → "FL" */
 const initials = (name) =>
   name
     .split(" ")
@@ -56,19 +56,29 @@ function ClientLogo({ testimonial }) {
 }
 
 /**
- * What clients say: a white section with one testimonial at a time (src/data/testimonials.js) —
- * the pixel quote mark and what the work brought on the left, the client's logo under them; the
- * quote on the right, over who said it and Prev | Next. Stepping on, the current one lifts away and
- * the next one's lines rise in (from above going back), its figure counts up and the quote mark
- * types itself in, a column of pixels at a time. Every quote sits in the same spot, so the section
- * keeps the height of the longest. It rises in with the page's other reveals as it scrolls into
- * view (data-reveal). While on screen it steps on by itself every AUTOPLAY, holding while the
- * mouse is over the section or focus is inside it; Prev / Next restart the wait. With reduced
- * motion, testimonials simply swap and never on their own. The same on every expertise
- * page, each opening on `first` (a company) — the one its work speaks to most — or else on the
- * first there is.
+ * What clients say, on every expertise page — only once there's a client-approved quote in
+ * src/data/testimonials.js: till then the section isn't there at all (no gap, nothing to scroll
+ * past), and it appears by itself when the first one is added.
  */
 export default function Testimonials({ first }) {
+  if (!testimonials.length) return null;
+  return <TestimonialCarousel first={first} />;
+}
+
+/**
+ * A white section with one testimonial at a time — the pixel quote mark and, when the client has
+ * approved one, the figure the work brought on the left, the client's logo under them; the quote on
+ * the right, over who said it and Prev | Next. Stepping on, the current one lifts away and the next
+ * one's lines rise in (from above going back), its figure counts up and the quote mark types itself
+ * in, a column of pixels at a time. Every quote sits in the same spot, so the section keeps the
+ * height of the longest. It rises in with the page's other reveals as it scrolls into view
+ * (data-reveal). While on screen it steps on by itself every AUTOPLAY, holding while the mouse is
+ * over the section or focus is inside it; Prev / Next restart the wait. With reduced motion,
+ * testimonials simply swap and never on their own; with only one there's nothing to step to, so no
+ * Prev | Next. Each page opens on `first` (a company) — the one its work speaks to most — or else on
+ * the first there is.
+ */
+function TestimonialCarousel({ first }) {
   const sectionRef = useRef(null);
   const scopeRef = useRef(null);
   const countRef = useRef(null);
@@ -82,6 +92,7 @@ export default function Testimonials({ first }) {
     ),
   );
   const current = testimonials[index];
+  const many = testimonials.length > 1;
 
   // The new testimonial comes in
   const { contextSafe } = useGSAP(
@@ -112,7 +123,8 @@ export default function Testimonials({ first }) {
           { clipPath: "inset(0% 0% 0% 0%)", duration: 0.5, ease: "steps(9)" },
         );
 
-        // Written into the text node React keeps, so its next render still lands
+        // Its figure, if it has one, written into the text node React keeps, so its next render still lands
+        if (!current.stat) return;
         const stat = splitStat(current.stat.value);
         const text = countRef.current.firstChild;
         const counter = { value: 0 };
@@ -173,10 +185,10 @@ export default function Testimonials({ first }) {
 
   // A fresh wait for every testimonial, so a click on Prev / Next restarts it too
   useEffect(() => {
-    if (!inView || hovered || focused || prefersReducedMotion()) return;
+    if (!many || !inView || hovered || focused || prefersReducedMotion()) return;
     const timer = setTimeout(() => goRef.current(1), AUTOPLAY);
     return () => clearTimeout(timer);
-  }, [index, inView, hovered, focused]);
+  }, [many, index, inView, hovered, focused]);
 
   // Touch has no hover: a tap mustn't leave autoplay held
   const hover = (value) => (event) => event.pointerType !== "touch" && setHovered(value);
@@ -247,7 +259,7 @@ export default function Testimonials({ first }) {
               aria-hidden="true"
               className="center size-12 shrink-0 rounded-full border border-ink/30 text-caption md:size-16 md:text-body"
             >
-              {initials(current.name)}
+              {current.initials ?? initials(current.name)}
             </span>
             {/* The name, and just under it the role alone (the user, 2026-12-17: no "at company" — the logo says it) */}
             <div data-swap className="flex min-w-0 flex-col justify-center">
@@ -256,24 +268,29 @@ export default function Testimonials({ first }) {
             </div>
             {/* Buttons don't inherit text-transform: each takes uppercase itself. On phones level with
                 the name, off the designation's line, so that has the row's width */}
-            <div className="ml-auto flex items-center gap-2 self-center text-label max-md:absolute max-md:top-5 max-md:right-0">
-              <button type="button" onClick={() => go(-1)} className={STEP_BUTTON}>
-                Prev<span className="sr-only"> testimonial</span>
-              </button>
-              <span aria-hidden="true">|</span>
-              <button type="button" onClick={() => go(1)} className={STEP_BUTTON}>
-                Next<span className="sr-only"> testimonial</span>
-              </button>
-            </div>
+            {many && (
+              <div className="ml-auto flex items-center gap-2 self-center text-label max-md:absolute max-md:top-5 max-md:right-0">
+                <button type="button" onClick={() => go(-1)} className={STEP_BUTTON}>
+                  Prev<span className="sr-only"> testimonial</span>
+                </button>
+                <span aria-hidden="true">|</span>
+                <button type="button" onClick={() => go(1)} className={STEP_BUTTON}>
+                  Next<span className="sr-only"> testimonial</span>
+                </button>
+              </div>
+            )}
           </div>
 
+          {/* The figure, only where the client has approved one — otherwise the cell stays empty */}
           <div className="md:col-start-1 md:row-start-2">
-            <div data-swap>
-              <p className="h5">
-                <span ref={countRef}>{current.stat.value}</span>
-              </p>
-              <p className="mt-1.5 text-label">{current.stat.label}</p>
-            </div>
+            {current.stat && (
+              <div data-swap>
+                <p className="h5">
+                  <span ref={countRef}>{current.stat.value}</span>
+                </p>
+                <p className="mt-1.5 text-label">{current.stat.label}</p>
+              </div>
+            )}
           </div>
 
           {/* The logo, level with who said it */}

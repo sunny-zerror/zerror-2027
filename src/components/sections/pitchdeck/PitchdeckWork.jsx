@@ -27,7 +27,8 @@ const factsOf = (project) =>
   ].filter(Boolean);
 
 /**
- * The work. First a slide listing the projects (deckWork): numbered rows between hairlines, each
+ * The work. First a slide listing the projects (deckWork): its line in mono over the list, then
+ * numbered rows between hairlines, each
  * with its picture at the right, opening the project's page — under the pointer a row's rules
  * darken and its name steps to the right. Then a slide for each project: its line across the top;
  * at the foot its picture on the left (its reel plays over it while the slide is the one in view —
@@ -42,7 +43,8 @@ export default function PitchdeckWork() {
           {deckWork.title}
         </h2>
 
-        <ol className="mt-auto pt-deck-pad">
+        <p className="mt-auto pt-deck-pad font-mono text-deck-label uppercase">{deckWork.line}</p>
+        <ol className="mt-deck-gap">
           {WORK.map((project, index) => (
             <li
               key={project.slug}

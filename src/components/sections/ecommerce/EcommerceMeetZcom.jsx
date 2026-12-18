@@ -12,11 +12,19 @@ import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { cn } from "@/utils/cn";
 import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
+/**
+ * How wide a card's line runs, where it isn't max-w-2xs — clear of the card's art: the tall card's in
+ * two lines, so its tags stay above the zero; the team card's short of its signs (from md up: on
+ * phones the art is under the words)
+ */
+const LINES = { tall: "max-w-xs", team: "max-w-2xs md:max-w-3xs" };
+
 /** Each card's frame on the track (desktop), and how far it sits off the middle — they step up and down */
 const FRAMES = {
   wide: "md:w-160 md:h-104 md:-translate-y-8",
   tall: "md:w-104 md:h-140 md:translate-y-10",
-  ask: "md:w-160 md:h-128 md:-translate-y-6",
+  // Taller since its line came in (2026-12-18), its top where it was: the chat keeps its room
+  ask: "md:w-160 md:h-144 md:translate-y-2",
   chat: "md:w-112 md:h-148 md:translate-y-4",
   team: "md:w-152 md:h-100 md:-translate-y-10",
   square: "md:w-124 md:h-124 md:translate-y-8",
@@ -42,7 +50,7 @@ const DOTS = [0, 0.15, 0.3];
  * A chat with the store, as live text. With `live` it plays on its own, over and over, like a
  * chat going on now: each question is typed into the box and sent, the store's dots bounce while
  * it writes, and its answer comes in; the finished chat rests, clears and starts again — its
- * `tabs`, if it has them, changing hands each round — only while it's on screen, and with motion on. Otherwise it's all there. Opacity and transforms
+ * `tabs`, if it has two, changing hands each round — only while it's on screen, and with motion on. Otherwise it's all there. Opacity and transforms
  * only: every message keeps its place, so nothing is laid out again.
  */
 function Chat({ chat, live }) {
@@ -69,8 +77,8 @@ function Chat({ chat, live }) {
           repeat: -1,
           delay: LIVE.start,
           repeatDelay: LIVE.start,
-          // A chat with tabs changes hands each round
-          onRepeat: () => chat.tabs && root.toggleAttribute("data-turn"),
+          // A chat with two tabs changes hands each round
+          onRepeat: () => chat.tabs?.length > 1 && root.toggleAttribute("data-turn"),
         });
 
         chat.messages.forEach(([who, words], index) => {
@@ -132,14 +140,21 @@ function Chat({ chat, live }) {
   return (
     <div ref={rootRef} className="group/chat">
       {chat.tabs && (
-        // Whose chat it is: the first's, then the other's, turn about (data-turn, as a round starts)
+        // Whose chat it is — with two, the first's, then the other's, turn about (data-turn, as a round starts)
         <p className="mb-2 flex gap-1.5 text-caption">
-          <span className="rounded-full bg-ink px-3 py-1 text-paper transition-colors duration-300 group-data-turn/chat:bg-paper/80 group-data-turn/chat:text-ink">
-            {chat.tabs[0]}
-          </span>
-          <span className="rounded-full bg-paper/80 px-3 py-1 transition-colors duration-300 group-data-turn/chat:bg-ink group-data-turn/chat:text-paper">
-            {chat.tabs[1]}
-          </span>
+          {chat.tabs.map((tab, index) => (
+            <span
+              key={tab}
+              className={cn(
+                "rounded-full px-3 py-1 transition-colors duration-300",
+                index === 0
+                  ? "bg-ink text-paper group-data-turn/chat:bg-paper/80 group-data-turn/chat:text-ink"
+                  : "bg-paper/80 group-data-turn/chat:bg-ink group-data-turn/chat:text-paper",
+              )}
+            >
+              {tab}
+            </span>
+          ))}
         </p>
       )}
       <div className="flex flex-col gap-2 rounded-2xl bg-paper p-3 text-caption text-ink shadow-xl shadow-ink/10">
@@ -324,7 +339,7 @@ function Art({ art, alt }) {
  * One card: its tag, title and line over its art — the light ones with their picture in a corner.
  * Six play on their own, over and over: the puzzle flies apart to the card's corners and fits
  * back together; the zero lifts off its bill as the plan's tags light up, then sets down as they go
- * out; both chats go on live, typed and answered, the AI one changing hands each round (Chat); the
+ * out; both chats go on live, typed and answered, the AI one in Claude's tab (Chat); the
  * two signs keep changing their symbols, both at once, never the same one (MeetZcomSigns); and the
  * coins fly in from outside the card, turn once round in their ring and fly out again.
  * Under the pointer the assistant rises and the claw swings towards it, beside their chats.
@@ -381,9 +396,13 @@ function Card({ card }) {
           {card.tag}
         </p>
         <h3 className="text-subtitle">
-          <ScrambleReveal lines={card.title} />
+          <ScrambleReveal lines={card.title} sound={false} />
         </h3>
-        {card.line && <p className={cn("max-w-2xs text-body", light ? "text-muted" : "text-mist")}>{card.line}</p>}
+        {card.line && (
+          <p className={cn("text-body", LINES[card.size] ?? "max-w-2xs", light ? "text-muted" : "text-mist")}>
+            {card.line}
+          </p>
+        )}
         {card.tags && (
           <ul className="flex flex-wrap gap-1.5">
             {card.tags.map((tag, index) => (
@@ -418,9 +437,11 @@ function Card({ card }) {
  * Meet Zcom (the eCommerce page's white chapter): what Zcom adds, six cards. From md up, with
  * motion, the screen holds while the cards ride past on a track and the cart rides a line through
  * them — the cart a 3D model built of particles, like the hero's (ParticleShape), which trail behind it as it goes; the line
- * behind it filled in the brand blue, the way ahead dotted. On phones (and with
- * reduced motion) the cards are a row to swipe through. Under the pointer each card plays its own
- * small scene (Card) — CSS alone, by transform and opacity. It covers the page's backdrop.
+ * behind it filled in the brand blue, the way ahead dotted. On phones, with motion, the section is
+ * pinned (ScrollTrigger) while the scroll carries the row of cards sideways till the last one is in
+ * the middle, then lets the page go on; with reduced motion the cards are a row to swipe through.
+ * Under the pointer each card plays its own small scene (Card) — CSS alone, by transform and
+ * opacity. It covers the page's backdrop.
  */
 export default function EcommerceMeetZcom() {
   const sectionRef = useRef(null);
@@ -489,22 +510,41 @@ export default function EcommerceMeetZcom() {
         place(trigger.progress);
         return () => setWave(null);
       });
+
+      // Phones, with motion: the section is pinned while the scroll carries the row of cards sideways,
+      // card after card, till the last stands in the middle — then the page carries on down
+      mm.add("(max-width: 47.99rem) and (prefers-reduced-motion: no-preference)", () => {
+        const stage = stageRef.current;
+        const list = listRef.current;
+        const distance = () => Math.max(0, list.offsetWidth - stage.clientWidth);
+        ScrollTrigger.create({
+          trigger: stage,
+          start: "top top",
+          end: () => `+=${distance()}`,
+          pin: true,
+          anticipatePin: 1,
+          scrub: true,
+          invalidateOnRefresh: true,
+          animation: gsap.to(list, { x: () => -distance(), ease: "none" }),
+        });
+      });
     },
     { scope: sectionRef },
   );
 
   return (
     <section ref={sectionRef} className="relative bg-paper text-ink md:motion-safe:h-zcom-track">
+      {/* Phones with motion: a screen of its own, the words and the row centred in it, for the pin */}
       <div
         ref={stageRef}
-        className="relative overflow-hidden py-section md:motion-safe:sticky md:motion-safe:top-0 md:motion-safe:h-screen md:motion-safe:py-0"
+        className="relative overflow-hidden py-section max-md:motion-safe:flex max-md:motion-safe:h-screen max-md:motion-safe:flex-col max-md:motion-safe:justify-center-safe md:motion-safe:sticky md:motion-safe:top-0 md:motion-safe:h-screen md:motion-safe:py-0"
       >
         <div className="container md:motion-safe:absolute md:motion-safe:top-24 md:motion-safe:left-0">
           <h2 className="text-title">
             <ScrambleReveal lines={["Meet Zcom."]} />
           </h2>
           <p className="mt-3 text-body text-muted md:max-w-sm">
-            Every platform gives you the basics. Zcom adds a team and intelligence to help you grow.
+            A store designed only for you, a team that runs it, and AI that helps it sell. One monthly plan.
           </p>
         </div>
 
@@ -548,6 +588,8 @@ export default function EcommerceMeetZcom() {
             ref={listRef}
             className={cn(
               "no-scrollbar flex snap-x snap-mandatory gap-grid overflow-x-auto px-zcom-inset pt-stack md:px-gutter",
+              // Phones with motion: the whole row, carried sideways by the pinned scroll — not swiped
+              "max-md:motion-safe:w-max max-md:motion-safe:snap-none max-md:motion-safe:overflow-visible",
               "md:motion-reduce:flex-wrap md:motion-reduce:overflow-visible",
               "md:motion-safe:pr-zcom-tail md:motion-safe:h-full md:motion-safe:w-max md:motion-safe:snap-none md:motion-safe:items-center md:motion-safe:gap-24 md:motion-safe:overflow-visible md:motion-safe:pt-0 md:motion-safe:pl-zcom-lead",
             )}

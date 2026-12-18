@@ -41,7 +41,9 @@ export default function EcommerceOnePlaceDemo() {
         />
       ) : (
         <div className="absolute inset-0 center bg-void/25 backdrop-blur-poster">
-          <Button onClick={() => setPlaying(true)}>Play video</Button>
+          <Button icon="play" size="sm" tone="dark" onClick={() => setPlaying(true)}>
+            Play video
+          </Button>
         </div>
       )}
     </div>

@@ -1,8 +1,7 @@
-import Image from "next/image";
 import Eyebrow from "@/components/ui/Eyebrow";
 import ScrambleReveal from "@/components/ui/ScrambleReveal";
 import PlusMark from "@/components/ui/PlusMark";
-import TeamCaption from "./TeamCaption";
+import TeamPortrait from "./TeamPortrait";
 import { teamGrid } from "@/data/team";
 import { cn } from "@/utils/cn";
 
@@ -66,8 +65,9 @@ function cardPluses(person, index) {
  * the top line, then the portraits edge to edge, four across, the stars showing in the cells between
  * them, a white/30 hairline along every cell, a white plus on each card's corners as in the Home's
  * Clients (the reveal moves the portraits, the pluses stay on the grid) — on phones, two across and
- * the people only. A stretch of stars before it, while the camera climbs. It simply scrolls up out of
- * the walk, no transition, and the call to join scrolls up after it
+ * the people only. Each card 4:5, as the portraits are: the particle portrait at rest, the photo on
+ * hover, focus or tap (TeamPortrait). A stretch of stars before it, while the camera climbs. It
+ * simply scrolls up out of the walk, no transition, and the call to join scrolls up after it
  */
 export default function AboutTeam() {
   return (
@@ -75,7 +75,7 @@ export default function AboutTeam() {
       <div aria-hidden="true" className="h-[20vh]" />
       <div className="relative container flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
         <Eyebrow data-reveal="fade">The team</Eyebrow>
-        <h2 id="team-title" className="text-title max-w-md md:text-right">
+        <h2 id="team-title" className="max-w-md text-title md:text-right">
           <ScrambleReveal lines={["The people behind the brands."]} />
         </h2>
       </div>
@@ -90,24 +90,7 @@ export default function AboutTeam() {
               {cardPluses(person, index).map(({ corner, shown }) => (
                 <PlusMark key={corner} weight={2} className={cn("size-4 text-white", CORNERS[corner], shown)} />
               ))}
-              <figure data-reveal-item className="group relative aspect-4/5 overflow-hidden bg-brand">
-                <Image
-                  src={`/images/about/team/${person.photo}.jpg`}
-                  alt={`${person.name}, ${person.role}`}
-                  fill
-                  sizes="(min-width: 48rem) 25vw, 50vw"
-                  className="object-cover object-top"
-                />
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-2/5 bg-linear-to-t from-void/90 to-transparent transition-opacity duration-500 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"
-                />
-                <TeamCaption
-                  name={person.name}
-                  role={person.role}
-                  className="absolute inset-x-3 bottom-3 md:inset-x-6 md:bottom-6"
-                />
-              </figure>
+              <TeamPortrait {...person} />
             </li>
           ) : (
             <li

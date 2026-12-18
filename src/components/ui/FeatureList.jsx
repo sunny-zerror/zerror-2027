@@ -80,7 +80,7 @@ function FeaturePart({ side = "left", eyebrow, title, intro, features, ...props 
               >
                 <span
                   className={cn(
-                    "tabular-nums text-mist transition-colors duration-300 lg:py-4",
+                    "text-mist tabular-nums transition-colors duration-300 lg:py-4",
                     outer,
                     current && "lg:text-paper",
                   )}

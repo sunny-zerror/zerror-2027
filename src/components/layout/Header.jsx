@@ -354,24 +354,23 @@ export default function Header() {
               </ul>
             </nav>
 
-            <div className="flex flex-col gap-1.5 px-5 pt-3 pb-5">
+            {/* The buttons one under another, full width, their corner marks clear of each other */}
+            <div className="flex flex-col gap-4 px-5 pt-4 pb-5">
               {pitchDeck && (
                 <Button href={pitchDeck} size="sm" delay={CLOSE_DELAY} onClick={closeMenu}>
                   Pitch deck
                 </Button>
               )}
-              <div className="flex gap-1 *:flex-1">
-                {bookCall && (
-                  <Button href={bookCall} size="sm" delay={CLOSE_DELAY} onClick={closeMenu}>
-                    Schedule a call
-                  </Button>
-                )}
-                {startProject && (
-                  <Button href={startProject} size="sm" delay={CLOSE_DELAY} onClick={closeMenu}>
-                    Start a project
-                  </Button>
-                )}
-              </div>
+              {bookCall && (
+                <Button href={bookCall} size="sm" delay={CLOSE_DELAY} onClick={closeMenu}>
+                  Schedule a call
+                </Button>
+              )}
+              {startProject && (
+                <Button href={startProject} size="sm" delay={CLOSE_DELAY} onClick={closeMenu}>
+                  Start a project
+                </Button>
+              )}
             </div>
           </div>
         </div>

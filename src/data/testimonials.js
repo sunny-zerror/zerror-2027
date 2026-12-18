@@ -1,71 +1,27 @@
 /**
- * What clients say on the expertise pages — the testimonials on zerrorstudios.com, the same on each.
- * `logo`: the client's white SVG from public/images/software-and-tools/clients/ (shown black
- * here), with where its mark sits across the logo's 288-unit square (`x`, `width`) so it lines up
- * on the left. Without a logo, the company's name stands in for it. `stat.value` counts up as a
- * testimonial opens: a sign, a number, a unit.
+ * What clients say on the expertise pages — the same on each. Real quotes only, each approved by
+ * the client (the website copy, 2026-12-18: the ones shown before were placeholders). While this
+ * list is empty the section isn't on any page (Testimonials renders nothing). Each quote:
+ *
+ *   quote     the words, as the client approved them
+ *   name      who said it
+ *   role      their designation alone — the logo names the company
+ *   initials  optional, for the circle beside the name (else from the name: "First Last" → "FL")
+ *   company   the client. `logo`: its white SVG, a 288-unit square with its mark in the band 60 tall,
+ *             114 down (shown black here), with where its mark sits across it (`x`, `width`) so it
+ *             lines up on the left — the clients' old SVGs of this kind are in git history
+ *             (public/images/software-and-tools/clients/, removed 2026-12-18 while unused). Without
+ *             a logo, the company's name stands in.
+ *   stat      optional — only once the client approves the number: `value` (a sign, a number, a
+ *             unit, e.g. "+45%"), which counts up as the quote opens, and its `label`
+ *
+ * e.g. {
+ *   quote: "…",
+ *   name: "…",
+ *   role: "Head of Digital",
+ *   company: "…",
+ *   logo: { src: "/images/testimonials/rpsg.svg", x: 44, width: 200 },
+ *   stat: { value: "+45%", label: "…" },
+ * }
  */
-export const testimonials = [
-  {
-    quote:
-      "The strategic digital approach streamlined our diverse operations. We've seen remarkable improvement in inter-departmental synergy and resource management.",
-    name: "Vikram Sharma",
-    role: "Head of Digital",
-    company: "RPSG Group",
-    logo: { src: "/images/software-and-tools/clients/rpsg.svg", x: 44, width: 200 },
-    stat: { value: "+45%", label: "Operational efficiency" },
-  },
-  {
-    quote:
-      "Our transition to a modern web platform completely redefined our audience engagement. The sleek design perfectly complements our premium editorial content.",
-    name: "Arjun Mehta",
-    role: "Digital Director",
-    company: "Esquire India",
-    logo: { src: "/images/software-and-tools/clients/esquire.svg", x: 17, width: 248 },
-    stat: { value: "+120%", label: "Online readership" },
-  },
-  {
-    quote:
-      "Their strategic insight and creative execution helped us cut through the noise. We finally have a brand narrative that truly resonates with our target audience.",
-    name: "Aisha Patel",
-    role: "Marketing Director",
-    company: "Disrptve",
-    logo: { src: "/images/software-and-tools/clients/disrptve.svg", x: 35, width: 218 },
-    stat: { value: "+85%", label: "Campaign reach" },
-  },
-  {
-    quote:
-      "The website perfectly captures our design philosophy. It's clean, functional, and has become our strongest asset for showcasing our portfolio to prospective clients.",
-    name: "Rohan Desai",
-    role: "Principal Architect",
-    company: "Studio Akto",
-    logo: { src: "/images/software-and-tools/clients/akto.svg", x: 98, width: 93 },
-    stat: { value: "+60%", label: "Client inquiries" },
-  },
-  {
-    quote:
-      "Our online presence finally matches the quality of our magazine. The interactive features and visual storytelling have significantly boosted our reader retention.",
-    name: "Priya Kapoor",
-    role: "Creative Director",
-    company: "Manifest India",
-    logo: { src: "/images/software-and-tools/clients/manifest.svg", x: 56, width: 176 },
-    stat: { value: "+300%", label: "Social engagement" },
-  },
-  {
-    quote:
-      "The new digital hub gives our fans unprecedented access to our projects. It's dynamic, engaging, and handles massive traffic spikes during our movie launches flawlessly.",
-    name: "Sameer Singh",
-    role: "Head of Production",
-    company: "Salman Khan Films",
-    logo: { src: "/images/software-and-tools/clients/skf.svg", x: 76, width: 137 },
-    stat: { value: "+200%", label: "Fan interactions" },
-  },
-  {
-    quote:
-      "Working with them transformed our visual identity. Our portfolio now speaks for itself, and we've successfully positioned ourselves as a premium creative agency.",
-    name: "Ramkrishna Tripathi",
-    role: "Founder",
-    company: "WineeMedia",
-    stat: { value: "+3x", label: "Brand partnerships" },
-  },
-];
+export const testimonials = [];

@@ -18,7 +18,9 @@ function List({ children }) {
 
 /**
  * The privacy policy, word for word from zerrorstudios.com/privacy (the Zerror-2026 site's page,
- * last updated 19 October 2026). The forms link here.
+ * last updated 19 October 2026), with the host changed from AWS to Vercel on 18 December 2026.
+ * "A partnership firm" stays until the LLP is registered: then its registered name goes there.
+ * The forms link here.
  */
 export default function PrivacyPolicy() {
   const email = siteConfig.contact.email;
@@ -33,7 +35,7 @@ export default function PrivacyPolicy() {
       <div className="container flex max-w-3xl flex-col gap-stack">
         <header className="flex flex-col gap-4">
           <h1 data-heading-effect>Privacy policy</h1>
-          <p className="text-caption text-mist">Last updated: 19 October 2026</p>
+          <p className="text-caption text-mist">Last updated: 18 December 2026</p>
         </header>
 
         <div className="flex flex-col gap-10 text-body text-mist">
@@ -73,9 +75,9 @@ export default function PrivacyPolicy() {
 
           <Part title="Who we share it with">
             <p>
-              Only the services that help us run the site and reply to you: our hosting provider (Amazon Web Services),
-              our email provider (Google Workspace) and our analytics provider (Google Analytics). They handle your
-              information on our behalf. We may also share it if the law requires us to.
+              Only the services that help us run the site and reply to you: our hosting provider (Vercel), our email
+              provider (Google Workspace) and our analytics provider (Google Analytics). They handle your information on
+              our behalf. We may also share it if the law requires us to.
             </p>
           </Part>
 

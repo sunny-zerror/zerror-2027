@@ -34,19 +34,18 @@ const MARKS = {
 const CARD = { follow: 0.15, offset: 24 };
 
 /**
- * The hero's words — the heading and its line — come in as igloo.inc's manifesto does
- * (text-scramble.js): once the world's intro reaches them (as the IGLOO clone's brings in its words,
- * 4.5 s in, the camera coming down), each scrambles in at the clone's manifesto timings (× `scale`,
- * its title's and text's 1.75), the line `kicker` s after the heading, the clone's manifesto cue as
- * the heading starts; as the story starts they scramble out with its short blip (its scroll hint's
- * hide) and come again at the top. Never a fade, never a rise (the user, 2026-12-14)
+ * The hero's words — the heading and its line — scramble in (text-scramble.js): once the world's
+ * intro reaches them (4.5 s in, the camera coming down), each at the scramble's timings × `scale`,
+ * the line `kicker` s after the heading, the site's scramble cue as the heading starts; as the story
+ * starts they scramble out with its short blip and come again at the top. Never a fade, never a rise
+ * (the user, 2026-12-14)
  */
 const WORDS = { scale: 1.75, kicker: 0.2 };
 
 /**
- * The captions at the bottom centre, in one place: a new one scrambles in — fast, the clone's
+ * The captions at the bottom centre, in one place: a new one scrambles in — fast, the scramble's
  * timings × `scale` — `after` s behind the one it replaces scrambling out (× `outScale`), so the
- * words change into the next; the clone's manifesto cue with each (the user, 2026-12-14: no rise,
+ * words change into the next; the site's scramble cue with each (the user, 2026-12-14: no rise,
  * no fade — only the scramble)
  */
 const CAPTIONS = { scale: 0.8, outScale: 0.6, after: 0.12, line: 0.1 };
@@ -55,19 +54,15 @@ const CAPTIONS = { scale: 0.8, outScale: 0.6, after: 0.12, line: 0.1 };
  * The captions' steps (heroStory.js `captions`, each line by its caption and its place in it): from
  * `at` in the story the lines in `lines` show — the first caption as the view pulls back; the
  * second's first line ("Few can do both,") as the gate starts coming apart, its second ("fewer
- * still do it fast.") joining it once the halves have formed (the user, 2026-12-16); the third the
- * same way — its first line ("When design and tech move as one,") once the halves are merging
- * (BEATS.merging, a little after their bricks start flying — the user, 2026-12-16: "delay… with one
- * second of scroll"; the land starts fading there too), its second ("ideas don't just survive, they
- * shine.") once they've locked into one sphere (the user, 2026-12-16); none once it turns. A line
- * coming in with another scrambles in `line` s after it
+ * still do it fast.") joining it once the halves have formed (the user, 2026-12-16), both held while
+ * the halves merge into the sphere (the copy deck, 2026-12-18: no third caption — the statement
+ * after the hero follows); none once it turns. A line coming in with another scrambles in `line` s
+ * after it
  */
 const CAPTION_STEPS = [
   { at: BEATS.wide, lines: ["0-0", "0-1"] },
   { at: BEATS.detach, lines: ["1-0"] },
   { at: BEATS.apart, lines: ["1-0", "1-1"] },
-  { at: BEATS.merging, lines: ["2-0"] },
-  { at: BEATS.one, lines: ["2-0", "2-1"] },
   { at: BEATS.spin, lines: [] },
 ];
 
@@ -115,9 +110,7 @@ function HalfCard({ half }) {
         <span aria-hidden="true" className="size-1.5 shrink-0 bg-brand" />
         {content.label}
       </p>
-      <p className="mt-4 text-body-lg">
-        {content.title} {content.line}
-      </p>
+      <p className="mt-4 text-body-lg">{content.line}</p>
     </div>
   );
 }
@@ -382,7 +375,10 @@ export default function HeroStage() {
               captions take over), clear of the sound toggle */}
           <div className="pointer-events-none absolute inset-x-0 bottom-12 flex flex-col gap-4 px-gutter md:top-1/2 md:bottom-auto md:-translate-y-1/2 md:flex-row md:items-center md:justify-between md:gap-12">
             <h1 ref={headingRef} id="hero-title" className="h3 md:max-w-md">
-              <span className="sr-only">{siteConfig.name}: </span>
+              {/* Its search phrase for screen readers and search (the SEO handover, 2026-12-18) */}
+              <span className="sr-only">
+                {siteConfig.name}, {siteConfig.address.city}:{" "}
+              </span>
               <ScrambleText lines={hero.statement} className="block" />
             </h1>
             <p ref={kickerRef} className="text-body md:text-right">
@@ -466,7 +462,7 @@ export default function HeroStage() {
               )}
             >
               <span className="sr-only">
-                {sphereHalves[half].label}: {sphereHalves[half].title} {sphereHalves[half].line}
+                {sphereHalves[half].label}: {sphereHalves[half].line}
               </span>
             </button>
           ))}

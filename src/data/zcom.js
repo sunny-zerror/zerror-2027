@@ -1,9 +1,11 @@
 /*
- * The eCommerce page's Zcom chapters: the three problems every store has (each with the `key` of
- * its picture — EcommerceProblemsArt draws it, from public/images/ecommerce/problems/ — `alt`,
- * what that shows, and the problem in a `title` and a line of `text`), and Meet Zcom's six cards — what Zcom
- * adds, each with its art (public/images/ecommerce/meet-zcom/), and for two of them the chat they
- * show, as live text.
+ * The eCommerce page's Zcom chapters, one story (the website copy, 2026-12-18): the three problems
+ * every store has (each with the `key` of its picture — EcommerceProblemsArt draws it, from
+ * public/images/ecommerce/problems/ — `alt`, what that shows, and the problem in a `title` and a
+ * line of `text`, or for the second a short `receipt`), then Meet Zcom's six cards answering them in
+ * order — "Made only for you" the first; "₹0 until you go live" and "Your team, built in" the second;
+ * "Ask your store anything" and "Run it by chat" the third — each with its art
+ * (public/images/ecommerce/meet-zcom/), and for two of them the chat they show, as live text.
  */
 
 export const storeProblems = [
@@ -11,19 +13,29 @@ export const storeProblems = [
     key: "same",
     alt: "One store between identical boxes, built from the same template",
     title: "Every store looks the same.",
-    text: "Same themes, same layouts.",
+    text: "Same themes. Same layouts. Different logo.",
   },
   {
     key: "upfront",
-    alt: "A card held to a terminal, and the long bill it prints",
-    title: "You pay before you sell.",
-    text: "Theme, apps, developer, upfront.",
+    alt: "A card held to a terminal, and the bill it prints",
+    title: "Five bills before your first order.",
+    // What's paid and how often, then the total that matters
+    receipt: {
+      bills: [
+        ["Platform plan", "every month"],
+        ["Premium theme", "once"],
+        ["Apps", "each, monthly"],
+        ["Developer", "once"],
+        ["Each change", "every time"],
+      ],
+      total: ["Orders so far", "0"],
+    },
   },
   {
     key: "unread",
     alt: "An assistant over its pedestal, waiting to be asked",
-    title: "Nobody acts on your data.",
-    text: "The numbers sit there, unread.",
+    title: "Your store knows. It just can't tell you.",
+    text: "What's selling, what's stuck, who left at checkout. It's all in there, buried in reports nobody has time for.",
   },
 ];
 
@@ -65,9 +77,9 @@ export const zcomCards = [
     },
   },
   {
-    tag: "Zero upfront",
-    title: ["₹0 to start."],
-    line: "One monthly plan covers the rest. Nothing to pay before you sell.",
+    tag: "Nothing upfront",
+    title: ["₹0 until you go live."],
+    line: "Design, build, hosting and updates in one monthly plan that starts on launch day.",
     tags: ["Design", "Build", "Hosting", "Updates"],
     alt: "A glossy blue zero standing on a long receipt",
     size: "tall",
@@ -82,6 +94,7 @@ export const zcomCards = [
   {
     tag: "Ask Zcom",
     title: ["Ask your store", "anything."],
+    line: "What's selling, what isn't, and what to do next.",
     orb: true,
     alt: "Zcom's assistant: a dotted blue sphere with two glowing eyes",
     size: "ask",
@@ -91,7 +104,8 @@ export const zcomCards = [
       note: "sees your store",
       messages: [
         ["you", "How did sales go this week?"],
-        ["store", "₹2.4L, up 18% on last week. Linen shirts led, mostly from Instagram."],
+        // Money written in full (₹2,40,000), never shortened (2.4L)
+        ["store", "₹2,40,000, up 18% on last week. Linen shirts led, mostly from Instagram."],
         ["you", "Anything running low?"],
         ["store", "Linen shirt (S) and the tote bag: 4 left each. Want a restock list?"],
       ],
@@ -101,13 +115,14 @@ export const zcomCards = [
   {
     tag: "Works with your AI",
     title: ["Run it", "by chat."],
-    line: "Add products and launch a sale from Claude or ChatGPT.",
+    line: "Add products, start a sale or update stock, just by asking.",
     claw: true,
-    alt: "A claw holding two tiles: Claude's mark and ChatGPT's",
+    alt: "A claw holding two tiles: Claude's mark and a plain silver one",
     size: "chat",
     light: true,
     chat: {
-      tabs: ["Claude", "ChatGPT"],
+      // Claude alone: its connector is the one confirmed (a second tab would take turns with it)
+      tabs: ["Claude"],
       messages: [
         ["you", "Start a 20% sale on summer dresses this weekend."],
         ["store", "Set for Saturday and Sunday. 18 products updated."],
@@ -118,7 +133,7 @@ export const zcomCards = [
   {
     tag: "Your team",
     title: ["Your team,", "built in."],
-    line: "Ask for a change. Our designers and developers ship it.",
+    line: "Need a change? Our designers and developers ship it.",
     alt: "Two pixel signs on a pole, their symbols changing: a pencil, code brackets, a plus, an arrow, a smile",
     size: "team",
     art: {
@@ -144,7 +159,7 @@ export const zcomCards = [
   {
     tag: "Everything connected",
     title: ["The essentials,", "built in."],
-    line: "Reviews, search and support chat are included. Payment and shipping apps connect for free.",
+    line: "Reviews, search and support chat included. Payments and shipping connect free.",
     alt: "Coins with a star, a tag, a bag and a search glass, flying in to turn in a ring",
     size: "square",
     art: {

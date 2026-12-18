@@ -20,9 +20,6 @@ const PLACES = {
   behind: { left: 0, width: 1, scale: 0.3, turn: 0, presence: 0, land: 0 },
   // No gear, only the backdrop: the footer, Selected work
   none: { left: 0, width: 1, scale: 0.3, turn: 0, presence: 0, land: 0 },
-  // Other services: whole in the middle, a little smaller — it fits the section there — from where
-  // it splits into the shapes of the section's data-split-target elements (SPLIT_RANGE, SPLIT_PLAY)
-  split: { left: 0, width: 1, scale: 0.55, turn: 0, presence: 1, land: 0 },
   // A landing (every expertise hero, ExpertiseHero): turned three-quarters to face the screen's
   // right, at its landing size, standing in its room on the hero's platform and riding it away
   // (particle-volume.js, updateLanding)
@@ -30,14 +27,15 @@ const PLACES = {
 };
 
 /**
- * How the shape lands (particle-volume.js LAND, as view.landing): in the same room as Home's What we
- * do (its LANDING) — the IGLOO clone's footer floor (`platform`) at its own size (`podium` 1), its
- * forcefield and ring of light (`room`), seen face level (`tilt` 0) through the clone's lens (`fov`
- * 30°), the floor under the shape's middle as the clone has it — and, as the hero cuts away to its
- * reel, the camera pulling away with the cut as the clone's does out of its links room (`pull`,
- * view.pull: the user, 2026-12-14). On phones (`phone`) the shape spans `phoneWidth` of the screen's
- * width, the room scaled with it — 20% more than the default 0.55 (the user, 2026-12-17: "more
- * bigger") — and stands `at` a little lower, so its ring of light clears the hero's intro line
+ * How the shape lands (particle-volume.js LAND, as view.landing): on the same stage as Home's What we
+ * do (its LANDING) — the stage (`platform`, stage-floor.js) at its own size (`podium` 1) and the air
+ * over it (`room`, stage-room.js), seen face level (`tilt` 0) through a 30° lens (`fov`), the floor
+ * under the shape's middle — and, as the hero goes on to its reel, the camera pulling away (`pull`,
+ * view.pull: the user, 2026-12-14). It rides its box (`ride`): landed from the first, it never waits
+ * in the middle of the screen for its stage to come up (on phones that wait, then a jolt as it landed,
+ * was the hero "moving up in a glitchy way"). On phones (`phone`) its box is the room under the
+ * hero's words (ExpertiseHero), so the words never stand over it: the shape no more than
+ * `phoneWidth` of the screen's width or `height` of that room's, its middle `at` of the way down it
  */
 const ROOM_LANDING = {
   fov: 30,
@@ -46,7 +44,8 @@ const ROOM_LANDING = {
   platform: "floor",
   room: true,
   pull: true,
-  phone: { phoneWidth: 0.66, at: 0.53 },
+  ride: true,
+  phone: { phoneWidth: 0.62, height: 0.5, at: 0.4 },
 };
 
 /**
@@ -80,28 +79,19 @@ const EXIT = 0.65;
 const offScreen = (place) => ({ ...place, left: place.left + (place.left + place.width / 2 < 0.5 ? -EXIT : EXIT) });
 
 /**
- * Phones: once the hero has scrolled off the screen (its foot at the screen's top), the stage is
- * switched off — nothing simulated or drawn, the canvas hidden over the night's CSS haze — till the
- * hero comes back (the user, 2026-12-17: on phones the particles aren't wanted behind the sections
- * after the hero, and drawing them there lagged)
+ * Phones: the stage's canvas isn't fixed behind the page there but scrolls away with the hero (the
+ * hero is the page's first screen, the canvas that screen at the top of the stage), so the shape and
+ * its stage move exactly as the page does — a fixed canvas redrawn to follow a phone's own scrolling
+ * lagged it a frame (the manager, 2026-12-18: "glitchy") — its foot fading into the night behind
+ * (globals' mask) where the hero's does. Once the hero has scrolled off the screen (its foot at the
+ * screen's top) the stage is switched off — nothing simulated or drawn, the canvas hidden — till the
+ * hero comes back; the canvas is off the screen by then, so nothing pops (the user, 2026-12-17: on
+ * phones the particles aren't wanted behind the sections after the hero, and drawing them there lagged)
  */
 const PHONE_OFF = { start: "bottom top", end: "max" };
 
 /** Seconds the gear takes to catch up with the scroll — what makes its glide soft */
 const CATCH_UP = 1.2;
-
-/**
- * The split section's way in (ScrollTrigger positions): the shape comes back to the middle as the
- * section's top rises from `appear` to `whole` — clear of what covered the screen above it by then
- * — and there it parts into its targets (SPLIT_PLAY)
- */
-const SPLIT_RANGE = { appear: "top 60%", whole: "clamp(top 30%)" };
-
-/** The split plays out on its own once triggered, not with the scroll: this long, eased so */
-const SPLIT_PLAY = { duration: 2.2, ease: "power1.inOut" };
-
-/** How the night goes black under the split section as it comes in, and back as it leaves */
-const BLACKOUT = { duration: 0.6, ease: "power1.out" };
 
 /** Whether anything comes between two see-through sections — then, for a while, it covers the backdrop */
 const apart = (above, below) => below.getBoundingClientRect().top - above.getBoundingClientRect().bottom > 1;
@@ -114,23 +104,15 @@ const apart = (above, below) => below.getBoundingClientRect().top - above.getBou
  * globals.css). From md up the gear glides and turns to each section's place as it scrolls in,
  * fading in or out where it comes or goes (with reduced motion it jumps there) — from beside a
  * section's words into one with no shape, it slides out past its own edge instead (EXIT); phones
- * keep it centred. While only covering sections fill the screen, it pauses.
+ * keep it centred. While only covering sections fill the screen, it pauses. (Other services, black,
+ * covers it: each of its cards forms its own shape — OtherServices.)
  *
- * data-shape="split" (Other services) brings it back to the middle as that section scrolls in, and
- * once the section's far enough in, parts it into the shapes of its data-split-target elements (the
- * cards' pictures) — played out on its own, not with the scroll, and back the other way when the
- * page is scrolled back above that: each particle flies to one of them, and they stay with their
- * cards as the page scrolls on. The section is black: under it the backdrop's night goes black
- * outside the cards' pictures (BLACKOUT). With reduced motion it doesn't split — the cards draw
- * their own shapes (OtherServices) on that black.
- *
- * data-shape="land" (every expertise hero, ExpertiseHero) brings it down onto a platform in Home's
- * What we do room (ROOM_LANDING, unless `landing` asks for another) — standing in the section's box
- * marked data-land-target, or in the section's own: it shrinks and turns as that section scrolls in
- * (landed from the first when it opens the page), waits in the middle while the platform comes up
- * with it, lands, and leaves with it; sections after it only fade it out, till one sends it away
- * (data-shape="none") — after that it's back, unlanded, as on any other page. With reduced motion
- * it's landed at once.
+ * data-shape="land" (every expertise hero, ExpertiseHero) brings it down onto Home's What we do stage
+ * (ROOM_LANDING, unless `landing` asks for another) — standing in the section's box marked
+ * data-land-target, or in the section's own: it shrinks and turns as that section scrolls in (landed
+ * from the first when it opens the page) and leaves with it; sections after it only fade it out,
+ * till one sends it away (data-shape="none") — after that it's back, unlanded, as on any other page.
+ * With reduced motion it's landed at once.
  *
  * A section can direct the shape itself (useStage): what it sets holds for the frame.
  */
@@ -145,9 +127,6 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
     ...PLACES.center,
     landing,
     hidden: false,
-    split: 0,
-    targets: [],
-    blackout: 0,
     edges: EDGES,
     headAt: -1,
     footAt: 2,
@@ -176,14 +155,6 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
       const sections = [...document.querySelectorAll("[data-shape]")];
       const ease = gsap.parseEase("power2.inOut");
 
-      // The section the shape splits in, and what it splits into: each target's shape and scale
-      const splitSection = sections.find((section) => section.dataset.shape === "split");
-      const targets = [...(splitSection?.querySelectorAll("[data-split-target]") ?? [])].map((element) => ({
-        shape: element.dataset.splitTarget,
-        scale: Number(element.dataset.splitScale) || 1,
-        element,
-      }));
-
       // The section it lands in: the platform comes up with it — with its box marked
       // data-land-target if it has one (the hero's, held while it cuts away)
       const landIndex = sections.findIndex((section) => section.dataset.shape === "land");
@@ -203,18 +174,6 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
         });
       });
 
-      // The split section is black (the user, 2026-12-14) but see-through, for the split: as it comes
-      // in, the backdrop's night outside its cards' pictures goes black under it (view.blackout)
-      if (splitSection) {
-        ScrollTrigger.create({
-          trigger: splitSection,
-          start: "top bottom",
-          end: "max",
-          animation: gsap.to(view, { blackout: 1, ...BLACKOUT, paused: true }),
-          toggleActions: "play none none reverse",
-        });
-      }
-
       // The page's own shape, level with the middle — then whatever a section directing it wants (useStage)
       const direct = () => {
         view.drop = 0;
@@ -233,18 +192,15 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
         },
         ({ conditions }) => {
           view.landTarget = landTarget;
-          // With reduced motion, or on phones, there's no split: its section shows the backdrop alone
-          // and the cards draw their own shapes (OtherServices). Phones and tablets have no shape
-          // beside a section's words (FeatureList stacks there): the backdrop alone
+          // Phones and tablets have no shape beside a section's words (FeatureList stacks there): the backdrop alone
           const kind = ({ dataset: { shape } }) => {
-            if (shape === "split" && (conditions.reduce || conditions.phone)) return "none";
             if ((shape === "left" || shape === "right") && conditions.compact) return "none";
             return shape;
           };
           // Past a landing the shape has gone with its platform: what comes next only fades it out,
           // up to the first section that wants it elsewhere — one that sends it away (presence 0),
-          // where it's unlanded unseen, or one with a place of its own (beside its words, the split),
-          // which it fades in at afresh — after that it's back as on any other page
+          // where it's unlanded unseen, or one with a place of its own (beside its words), which it
+          // fades in at afresh — after that it's back as on any other page
           const sentAway = sections.findIndex(
             (section, index) => landIndex >= 0 && index > landIndex && kind(section) !== "center",
           );
@@ -258,22 +214,7 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
             const at = PLACES[kind(section)] ?? PLACES.center;
             return pastLanding(section) ? { ...PLACES.land, presence: at.presence } : at;
           };
-          const reset = () => Object.assign(view, PLACES.center, { split: 0, targets: [], drop: 0 });
-          // With motion, the split plays once its section is far enough in — and back the other way
-          // when it's scrolled back above that
-          if (splitSection && !conditions.reduce && !conditions.phone) {
-            view.targets = targets;
-            ScrollTrigger.create({
-              trigger: splitSection,
-              start: SPLIT_RANGE.whole,
-              end: "max",
-              animation: gsap.to(view, { split: 1, ...SPLIT_PLAY, paused: true }),
-              toggleActions: "play none none reverse",
-            });
-          }
-
-          // Split, the shape's in the cards: it leaves with them, so what comes next doesn't send it away
-          const afterSplit = (index) => index > 0 && kind(sections[index - 1]) === "split";
+          const reset = () => Object.assign(view, PLACES.center, { drop: 0 });
 
           // Phones keep it centred — only the footer sends it away, while it's in view — but still
           // land it: it shrinks and turns over the landing section's way in (with reduced motion, at
@@ -290,7 +231,7 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
             });
             const base = { presence: 1 };
             sections
-              .filter((section, index) => kind(section) === "none" && !afterSplit(index))
+              .filter((section) => kind(section) === "none")
               .forEach((section) =>
                 ScrollTrigger.create({
                   trigger: section,
@@ -334,7 +275,7 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
           // ScrollTriggers only keep where in the scroll that happens
           const stops = sections.slice(1).map((section, index) => {
             const previous = sections[index];
-            const placed = afterSplit(index + 1) ? { ...place(section), presence: 1 } : place(section);
+            const placed = place(section);
             // Gone with its landing's platform, into a place of its own: it fades in there
             const from = pastLanding(previous) && !pastLanding(section) ? { ...placed, presence: 0 } : place(previous);
             // From a side into no shape: out past that side, whole till it's off the screen (EXIT)
@@ -346,17 +287,15 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
             // section's way in (with reduced motion, it jumps halfway): into the backdrop alone,
             // done by the time the section's top is halfway up — the footer's text would sit over it
             // all the way in — and by the end of the page at the latest (clamp). ("behind" glides
-            // on: the gear tucks itself away behind that one.) Into the split, over SPLIT_RANGE's
-            // appear → whole, before it parts. Into a landing, by the time the section's top is
-            // halfway up too: shrunk and turned before its platform comes into view. Sliding out
-            // (exit), over the whole way in, as the section comes up over it.
+            // on: the gear tucks itself away behind that one.) Into a landing, by the time the
+            // section's top is halfway up too: shrunk and turned before its platform comes into view.
+            // Sliding out (exit), over the whole way in, as the section comes up over it.
             const away = kind(section) === "none" && from.presence !== 0 && apart(previous, section);
-            const split = kind(section) === "split";
             const halfway = !exit && (kind(section) === "none" || kind(section) === "land");
             const range = ScrollTrigger.create({
               trigger: section,
-              start: split ? SPLIT_RANGE.appear : away || conditions.glide ? "top bottom" : "clamp(top center)",
-              end: split ? SPLIT_RANGE.whole : halfway ? "clamp(top center)" : "clamp(top top)",
+              start: away || conditions.glide ? "top bottom" : "clamp(top center)",
+              end: halfway ? "clamp(top center)" : "clamp(top top)",
             });
             return { from, to, range, exit, instant: away || !conditions.glide };
           });
@@ -413,12 +352,16 @@ export default function ParticleStage({ shape = "gear", landing = ROOM_LANDING, 
 
   return (
     <div ref={stageRef} data-stage className="relative overflow-clip">
-      {/* Fixed behind the whole page, taking no room: every section runs over it */}
-      {/* 100vh, not inset-0: a phone's address bar coming and going never resizes the canvas (that redrew it — a flicker) */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-screen bg-night-haze">
-        <div ref={canvasRef} className="absolute inset-0">
-          <ParticleVolume shape={shape} view={view} surfaceRef={stageRef} className="absolute inset-0" />
-        </div>
+      {/* The page's night, fixed behind the whole page, taking no room: every section runs over it */}
+      {/* 100vh, not inset-0: a phone's address bar coming and going never resizes it (or the canvas: a flicker) */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-screen bg-night-haze" />
+      {/* The stage's canvas over it: fixed with it from md up; on phones the hero's screen, scrolling away
+          with it, its foot fading into the night there (PHONE_OFF) */}
+      <div
+        ref={canvasRef}
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-screen max-md:mask-b-from-70% md:fixed"
+      >
+        <ParticleVolume shape={shape} view={view} surfaceRef={stageRef} className="absolute inset-0" />
       </div>
       <StageContext value={stage}>{children}</StageContext>
     </div>

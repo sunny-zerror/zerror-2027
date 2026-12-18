@@ -6,23 +6,19 @@ import {
   PitchdeckStudio,
   PitchdeckWork,
 } from "@/components/sections/pitchdeck";
-import JsonLd from "@/components/seo/JsonLd";
-import { pageSchema } from "@/lib/schema";
 import { createPageMetadata } from "@/lib/seo";
 
+// noindex, nofollow and no JSON-LD: the SEO plan keeps the deck out of search (siteRoutes)
 export const metadata = createPageMetadata("/pitchdeck");
 
 export default function PitchdeckPage() {
   return (
-    <>
-      <JsonLd data={pageSchema("/pitchdeck")} />
-      <PitchdeckDeck>
-        <PitchdeckCover />
-        <PitchdeckStudio />
-        <PitchdeckCapabilities />
-        <PitchdeckWork />
-        <PitchdeckContact />
-      </PitchdeckDeck>
-    </>
+    <PitchdeckDeck>
+      <PitchdeckCover />
+      <PitchdeckStudio />
+      <PitchdeckCapabilities />
+      <PitchdeckWork />
+      <PitchdeckContact />
+    </PitchdeckDeck>
   );
 }

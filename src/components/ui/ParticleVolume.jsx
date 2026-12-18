@@ -11,8 +11,7 @@ import { useEffect, useRef } from "react";
  * z-10 — so no particle meets an edge there. Moving over anywhere in the section stirs the
  * particles, or over `surfaceRef`'s element when given. `view` ({ left, width, scale }, a mutable
  * object the page keeps) puts the shape in part of the box instead — see updateView() in
- * src/lib/webgl/particle-volume.js — and `view.hidden` pauses it while something covers it;
- * `view.targets` and `view.split` split it into other shapes, at elements on the page (ParticleStage).
+ * src/lib/webgl/particle-volume.js — and `view.hidden` pauses it while something covers it.
  * `morph` turns the running shape into another (its particles scatter and gather again) — the way
  * the page went to it `direction` (1 on, −1 back), which a landing's floor spins by — and
  * `landRef`'s element is where it lands when `view.land` is on — its platform stands in it.

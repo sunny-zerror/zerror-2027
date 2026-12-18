@@ -5,7 +5,7 @@
 
 /**
  * Signed distances are stored in the alpha byte as ±DISTANCE_RANGE, in widths of the volume —
- * the encoding of the Igloo footer's volumes (decoded in the shader as (a * 2 - 1) * 2)
+ * the particles' volume encoding (decoded in the shader as (a * 2 - 1) * 2)
  */
 export const DISTANCE_RANGE = 2;
 
@@ -76,7 +76,7 @@ function transformLine(f, n, result, sites, bounds) {
 
 /**
  * Bakes a pixel-art voxel shape (see shapes.js) into the bytes of its two 3D textures (resolution³
- * texels). `field` (RGBA) is what the particles settle onto, in the format of the Igloo footer's
+ * texels). `field` (RGBA) is what the particles settle onto, in the particles' volume format
  * volume textures: rgb is the outward surface normal (the gradient of the signed distance), a the
  * signed distance itself, negative inside. `tone` (a byte a texel, TONES) is the stone of the part
  * nearest each texel, what the particles there are drawn in. The shape fills `fill` of the cube (the
@@ -98,7 +98,9 @@ export function bakeVoxelField({ rows, depth, tone = {} }, { resolution = 64, fi
     const inside = new Uint8Array(plane);
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
-        inside[i + j * n] = chars.includes(charAt(Math.floor(height / 2 - at(j)), Math.floor(width / 2 - at(i)))) ? 1 : 0;
+        inside[i + j * n] = chars.includes(charAt(Math.floor(height / 2 - at(j)), Math.floor(width / 2 - at(i))))
+          ? 1
+          : 0;
       }
     }
     return inside;
@@ -119,7 +121,8 @@ export function bakeVoxelField({ rows, depth, tone = {} }, { resolution = 64, fi
   // Each depth is a layer: its characters' 2D field, extruded to that depth below — characters as
   // deep as each other one solid, so parting a face into tones leaves no seam in it. And the layer's
   // tones, texel by texel: the stone of whichever of its parts is nearest (inside one, that one)
-  const toneByte = (char) => Math.round((Math.max(TONES.indexOf(tone[char] ?? DEFAULT_TONE), 0) / (TONES.length - 1)) * 255);
+  const toneByte = (char) =>
+    Math.round((Math.max(TONES.indexOf(tone[char] ?? DEFAULT_TONE), 0) / (TONES.length - 1)) * 255);
   const charsAt = new Map();
   Object.entries(depth).forEach(([char, voxels]) => charsAt.set(voxels, [...(charsAt.get(voxels) ?? []), char]));
   const layers = [...charsAt].map(([voxels, chars]) => {

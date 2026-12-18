@@ -14,8 +14,8 @@ export const runPhases = [
 export const runDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /**
- * What happens, by phase (its index above) and day. `window`: the plus that opens it in the app
- * it happens in (runWindows.js, components/sections/websites/run-windows/)
+ * What happens, by phase (its index above) and day. `window`: the app it opens in, clicked
+ * (runWindows.js, components/sections/websites/run-windows/)
  */
 export const runEvents = [
   { phase: 0, day: "Mon", text: "We learn the brand", window: "meet" },

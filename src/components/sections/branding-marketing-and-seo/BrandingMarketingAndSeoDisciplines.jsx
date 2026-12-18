@@ -51,18 +51,15 @@ export default function BrandingMarketingAndSeoDisciplines() {
           {disciplines.map((discipline, index) => {
             const open = index === active;
             return (
-              <li key={discipline.title} className="grid h-step-tight content-center md:h-step gap-2 md:gap-3">
+              <li key={discipline.title} className="grid h-step-tight content-center gap-2 md:h-step md:gap-3">
                 <h3
-                  className={cn(
-                    "text-subtitle transition-colors duration-500",
-                    open ? "text-paper" : "text-paper/40",
-                  )}
+                  className={cn("text-subtitle transition-colors duration-500", open ? "text-paper" : "text-paper/40")}
                 >
-                  <ScrambleReveal lines={[discipline.title]} />
+                  <ScrambleReveal lines={[discipline.title]} sound={false} />
                 </h3>
                 <p
                   className={cn(
-                    "text-body md:max-w-md text-mist transition-opacity duration-500",
+                    "text-body text-mist transition-opacity duration-500 md:max-w-md",
                     !open && "md:opacity-0",
                   )}
                 >

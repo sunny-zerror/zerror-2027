@@ -9,10 +9,11 @@ import { cn } from "@/utils/cn";
 const SWING = { turn: 9, drift: 14 };
 
 /**
- * Meet Zcom's Works with your AI card: the claw holding Claude's and ChatGPT's tags, cut out of its
- * background (public/images/ecommerce/meet-zcom/chat-claw.png). Under the pointer it swings from its
- * rod, the tags following the pointer left and right across the card, and settles back when the
- * pointer leaves (the user, 2026-12-16). Still for touch and reduced motion.
+ * Meet Zcom's Works with your AI card: the claw holding Claude's tag and a blank silver one, cut out
+ * of its background (public/images/ecommerce/meet-zcom/chat-claw-claude.png — the second tag's mark
+ * taken off, 2026-12-18: only Claude's connector is confirmed). Under the pointer it
+ * swings from its rod, the tags following the pointer left and right across the card, and settles
+ * back when the pointer leaves (the user, 2026-12-16). Still for touch and reduced motion.
  */
 export default function EcommerceMeetZcomClaw({ alt, className }) {
   const clawRef = useRef(null);
@@ -51,7 +52,7 @@ export default function EcommerceMeetZcomClaw({ alt, className }) {
   return (
     <Image
       ref={clawRef}
-      src="/images/ecommerce/meet-zcom/chat-claw.png"
+      src="/images/ecommerce/meet-zcom/chat-claw-claude.png"
       alt={alt}
       width={539}
       height={769}

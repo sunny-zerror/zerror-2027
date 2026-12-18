@@ -60,6 +60,15 @@ const glslNightGrade = /* glsl */ `
     return c / 255.0;
   }
 
+  // After the grade, the hero's finish as the script runs it over the graded frame (post_cine.py):
+  // deeper shadows, a gentle S-curve, its black
+  vec3 cineFinish(vec3 c) {
+    const vec3 black = vec3(11.0, 10.0, 15.0) / 255.0;
+    c = pow(clamp(c, 0.0, 1.0), vec3(1.08));
+    c = c * c * (3.0 - 2.0 * c) * 0.35 + c * 0.65;
+    return black + c * (1.0 - black);
+  }
+
   // On display values, as the script works on the rendered image
   vec3 nightGrade(vec3 display) {
     const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
@@ -67,7 +76,7 @@ const glslNightGrade = /* glsl */ `
     vec3 graded = mix(cool, paletteAt(dot(cool, luma)), uGradeMix);
     float spread = max(display.r, max(display.g, display.b)) - min(display.r, min(display.g, display.b));
     float hot = clamp((dot(display, luma) - 0.82) / 0.12, 0.0, 1.0) * step(spread, 0.1);
-    return mix(graded, clamp(display * vec3(0.93, 0.96, 1.0), 0.0, 1.0), hot);
+    return cineFinish(mix(graded, clamp(display * vec3(0.93, 0.96, 1.0), 0.0, 1.0), hot));
   }
 `;
 

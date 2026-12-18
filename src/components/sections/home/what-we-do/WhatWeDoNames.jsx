@@ -26,8 +26,7 @@ const ROW = "absolute inset-0 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] 
 const MIDDLE = "grid min-w-ticker-frame justify-items-center px-ticker-pad";
 
 /**
- * What we do's names at the foot of the room, as the IGLOO clone shows its links' titles (LinkTexts,
- * in its VisitButton's frame): the current service in the middle, framed by four corner marks with
+ * What we do's names at the foot of the room: the current service in the middle, framed by four corner marks with
  * room either side of it, the one before and the one after beside the frame, fading out towards the
  * edges — all in IBM Plex Mono (text-ticker). As the room's controls come on (`on`) the frame
  * glitches in and the names decode in letter by letter (DecodeSwap — the clone scrambles its in); as

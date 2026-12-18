@@ -1,226 +1,174 @@
 "use client";
 
-import { RiCheckboxCircleFill, RiLoader4Line, RiRestartLine } from "@remixicon/react";
+import { RiCheckLine, RiComputerLine, RiSmartphoneLine } from "@remixicon/react";
 import { useEffect, useState } from "react";
 import { runWindows } from "@/data/runWindows";
-import { cn } from "@/utils/cn";
-import { AddressBar, KilnSite } from "./parts";
+import { AddressBar, Fit } from "./parts";
+import { ShopHome } from "./Shop";
 
-const { url, steps, scores, metrics, search, result } = runWindows.lighthouse;
+const { summary, url, captured, scores, metrics, filmstrip, checks, result } = runWindows.lighthouse;
 
-/** How long each step of the run shows (ms), and how long the scores take to count up */
-const STEP_TIME = 800;
-const COUNT_TIME = 1000;
+/** How long the scores take to count up (ms) */
+const COUNT_TIME = 1400;
 
-const DEVTOOLS = ["Elements", "Console", "Sources", "Network", "Lighthouse"];
+/** A gauge's ring: its radius and length (the SVG's units) */
+const RADIUS = 36;
+const RING = 2 * Math.PI * RADIUS;
 
-/** A score's colour, as Lighthouse marks it */
-const tone = (value) => (value >= 90 ? "text-score-good" : value >= 50 ? "text-score-average" : "text-score-poor");
-
-/** A score's ring, filled as far as `shown` (0–1) of the way to its value */
-function Gauge({ name, value, shown }) {
-  const now = Math.round(value * shown);
+/** A score in its green ring, filled as far as it has counted */
+function Gauge({ name, value }) {
   return (
-    <div className="flex flex-col items-center gap-2 text-center">
-      <div className={cn("relative size-18 md:size-20", tone(value))}>
-        <svg viewBox="0 0 64 64" aria-hidden="true" className="size-full -rotate-90">
-          <circle cx="32" cy="32" r="28" fill="currentColor" opacity="0.1" />
-          <circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" strokeWidth="5" opacity="0.2" />
+    <div className="flex flex-col items-center gap-2">
+      <span className="relative center size-14 md:size-24">
+        <svg viewBox="0 0 80 80" className="absolute inset-0 -rotate-90">
+          <circle cx="40" cy="40" r={RADIUS} fill="none" strokeWidth="5" className="stroke-score-good/15" />
           <circle
-            cx="32"
-            cy="32"
-            r="28"
+            cx="40"
+            cy="40"
+            r={RADIUS}
             fill="none"
-            stroke="currentColor"
             strokeWidth="5"
             strokeLinecap="round"
-            pathLength="100"
-            strokeDasharray={`${now} 100`}
+            strokeDasharray={RING}
+            strokeDashoffset={RING * (1 - value / 100)}
+            className="stroke-score-good"
           />
         </svg>
-        <span className="absolute inset-0 center font-mono text-h6">{now}</span>
-      </div>
-      <p className="text-ui">{name}</p>
+        <span className="text-ui text-score-good md:text-h6">{value}</span>
+      </span>
+      <span className="text-center text-ui-sm">{name}</span>
     </div>
   );
 }
 
+/** A heading in the report */
+function Heading({ children }) {
+  return <p className="border-b border-line pb-2 text-ui-sm tracking-wide text-muted uppercase">{children}</p>;
+}
+
 /**
- * Wed, weeks 5–6 — tested and set up for search: Chrome with the finished site on the left (from md
- * up) and DevTools' Lighthouse beside it. "Analyze page load" runs it step by step; the scores count
- * up, then the lab metrics, what's set up for search, and how the page shows in a search result.
+ * Wed, weeks 5–6 — tested and set up for search: a Lighthouse report on the finished site, fitted
+ * whole into the window — its four scores counting up, the speed metrics, the page loading frame by
+ * frame, the search checks passed, and how it shows on Google.
  */
 export default function LighthouseApp() {
-  const [phase, setPhase] = useState("idle"); // idle | running | done
-  const [step, setStep] = useState(0);
-  const [shown, setShown] = useState(0);
+  const [progress, setProgress] = useState(0);
 
-  // The run: a step at a time, then the report
   useEffect(() => {
-    if (phase !== "running") return;
-    const id = setTimeout(() => {
-      if (step < steps.length - 1) setStep(step + 1);
-      else setPhase("done");
-    }, STEP_TIME);
-    return () => clearTimeout(id);
-  }, [phase, step]);
-
-  // The scores count up
-  useEffect(() => {
-    if (phase !== "done") return;
+    // With reduced motion the scores are simply there, on the first frame
+    const length = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : COUNT_TIME;
     let frame;
     const start = performance.now();
     const tick = (now) => {
-      const t = Math.min(1, (now - start) / COUNT_TIME);
-      setShown(1 - (1 - t) ** 3);
-      if (t < 1) frame = requestAnimationFrame(tick);
+      const time = length ? Math.min((now - start) / length, 1) : 1;
+      setProgress(1 - (1 - time) ** 3);
+      if (time < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [phase]);
-
-  const run = () => {
-    setStep(0);
-    setShown(0);
-    setPhase("running");
-  };
+  }, []);
 
   return (
     <div className="flex h-full flex-col bg-paper text-ink">
-      <AddressBar url={url} />
-
-      <div className="flex min-h-0 flex-1">
-        <div className="relative no-scrollbar hidden min-w-0 flex-1 overflow-y-auto overscroll-contain md:block">
-          <KilnSite />
-          {phase === "running" && <div aria-hidden="true" className="absolute inset-0 animate-fade bg-brand/8" />}
-        </div>
-
-        <div className="flex w-full min-w-0 flex-col border-line md:w-1/2 md:border-l lg:w-3/5">
-          <div className="no-scrollbar flex h-9 shrink-0 items-end gap-1 overflow-x-auto border-b border-line bg-surface px-2">
-            {DEVTOOLS.map((tab) => (
-              <span
-                key={tab}
-                className={cn(
-                  "shrink-0 border-b-2 px-3 pb-2 text-ui",
-                  tab === "Lighthouse" ? "border-brand text-ink" : "border-transparent text-muted max-md:hidden",
-                )}
-              >
-                {tab}
+      <p className="sr-only">{summary}</p>
+      <div aria-hidden="true" className="flex min-h-0 flex-1 flex-col">
+        <AddressBar url={url}>
+          <span className="shrink-0 rounded-md border border-line bg-paper px-2.5 py-1 text-ui-sm max-md:hidden">
+            DevTools · Lighthouse
+          </span>
+        </AddressBar>
+        <Fit className="flex-1">
+          <div className="flex w-88 flex-col gap-6 p-5 md:w-240 md:gap-8 md:p-8">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-h6">Lighthouse report</p>
+                <p className="mt-1 text-ui-sm text-muted">https://{url}</p>
+                <p className="text-ui-sm text-muted max-md:hidden">{captured}</p>
+              </div>
+              <span className="flex rounded-md border border-line p-0.5 text-ui-sm">
+                <span className="flex items-center gap-1.5 rounded-sm bg-surface px-2.5 py-1">
+                  <RiSmartphoneLine className="size-3.5" />
+                  Mobile
+                </span>
+                <span className="flex items-center gap-1.5 px-2.5 py-1 text-muted">
+                  <RiComputerLine className="size-3.5" />
+                  Desktop
+                </span>
               </span>
-            ))}
-          </div>
+            </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {phase === "idle" && (
-              <div className="mx-auto flex max-w-md animate-fade flex-col gap-6 p-6 md:p-10">
+            <div className="grid grid-cols-4 gap-3 border-y border-line py-5 md:gap-6 md:py-6">
+              {scores.map((score) => (
+                <Gauge key={score.name} name={score.name} value={Math.round(score.value * progress)} />
+              ))}
+            </div>
+
+            <div className="grid gap-6 md:grid-cols-5 md:gap-10">
+              <div className="flex flex-col gap-6 md:col-span-3">
                 <div>
-                  <p className="h5">Lighthouse</p>
-                  <p className="mt-2 text-body text-muted">
-                    Test how fast {url} loads, how easy it is to use, and how well it&apos;s set up for search.
-                  </p>
-                </div>
-                <ul className="grid grid-cols-2 gap-3">
-                  {scores.map((score) => (
-                    <li key={score.name} className="flex items-center gap-2 text-ui">
-                      <RiCheckboxCircleFill aria-hidden="true" className="size-4 text-brand" />
-                      {score.name}
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-ui text-muted">Mode: Navigation · Device: Mobile</p>
-                <button
-                  type="button"
-                  onClick={run}
-                  className="h-11 rounded-lg bg-brand px-6 text-ui font-medium text-paper transition-opacity hover:opacity-90"
-                >
-                  Analyze page load
-                </button>
-              </div>
-            )}
-
-            {phase === "running" && (
-              <div className="flex h-full flex-col items-center justify-center gap-5 p-6 text-center" role="status">
-                <RiLoader4Line aria-hidden="true" className="size-8 animate-spin text-brand" />
-                <p key={step} className="animate-fade text-body">
-                  {steps[step]}…
-                </p>
-                <div className="h-1 w-56 overflow-hidden rounded-full bg-line">
-                  <div
-                    className="h-full rounded-full bg-brand transition-[width] duration-700 ease-out"
-                    style={{ width: `${((step + 1) / steps.length) * 100}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {phase === "done" && (
-              <div className="flex animate-fade flex-col gap-8 p-5 md:p-8">
-                <div className="flex items-center justify-between gap-4">
-                  <p className="text-ui text-muted">{url} · just now</p>
-                  <button
-                    type="button"
-                    onClick={run}
-                    className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-ui transition-colors hover:bg-surface"
-                  >
-                    <RiRestartLine className="size-4" /> Run again
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-                  {scores.map((score) => (
-                    <Gauge key={score.name} {...score} shown={shown} />
-                  ))}
-                </div>
-
-                <section aria-label="Metrics">
-                  <p className="text-label text-muted">Metrics</p>
-                  <ul className="mt-3 grid gap-x-8 border-t border-line lg:grid-cols-2">
+                  <Heading>Metrics</Heading>
+                  <dl className="mt-3 grid gap-x-8 gap-y-2.5 md:grid-cols-2 md:gap-y-4">
                     {metrics.map((metric) => (
-                      <li key={metric.name} className="flex items-center gap-3 border-b border-line py-3 text-ui">
-                        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-score-good" />
-                        <span className="flex-1">{metric.name}</span>
-                        <span className="font-mono text-score-good">{metric.value}</span>
+                      <div key={metric.name} className="flex items-center justify-between gap-3 md:block">
+                        <dt className="flex items-center gap-2 text-ui-sm">
+                          <span className="size-2 shrink-0 rounded-full bg-score-good" />
+                          {metric.name}
+                        </dt>
+                        <dd className="text-ui-sm md:mt-1 md:ml-4 md:text-h6">{metric.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+                <div>
+                  <Heading>Loading, frame by frame</Heading>
+                  <ul className="mt-3 flex gap-1.5 md:gap-3">
+                    {filmstrip.map((frame) => (
+                      <li key={frame.time} className="flex-1">
+                        <div className="relative aspect-phone overflow-hidden border border-line">
+                          {frame.shown > 0 && <ShopHome phone sizes="4rem" />}
+                          <span
+                            style={{ height: `${(1 - frame.shown) * 100}%` }}
+                            className="absolute inset-x-0 bottom-0 bg-paper"
+                          />
+                        </div>
+                        <p className="mt-1 text-center text-ui-sm text-muted">{frame.time}</p>
                       </li>
                     ))}
                   </ul>
-                </section>
-
-                <section aria-label="Set up for search">
-                  <p className="text-label text-muted">Set up for search</p>
-                  <ul className="mt-3 flex flex-col gap-2.5">
-                    {search.map((item, index) => (
-                      <li
-                        key={item}
-                        className="flex animate-rise items-start gap-2.5 text-ui"
-                        style={{ animationDelay: `${400 + index * 90}ms` }}
-                      >
-                        <RiCheckboxCircleFill aria-hidden="true" className="mt-px size-4 shrink-0 text-score-good" />
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-
-                <section aria-label="In a search result">
-                  <p className="text-label text-muted">In a search result</p>
-                  <div className="mt-3 rounded-xl border border-line p-4 md:p-5">
-                    <p className="flex items-center gap-2.5 text-ui">
-                      <span className="center size-7 rounded-full bg-surface text-ui-sm font-medium">
-                        {result.site[0]}
-                      </span>
-                      <span>
-                        {result.site}
-                        <span className="block text-ui-sm text-muted">{result.url}</span>
-                      </span>
-                    </p>
-                    <p className="mt-2 text-body-lg text-brand">{result.title}</p>
-                    <p className="mt-1 text-ui text-ink/70">{result.text}</p>
-                  </div>
-                </section>
+                </div>
               </div>
-            )}
+
+              <div className="flex flex-col gap-6 md:col-span-2">
+                <div>
+                  <Heading>On Google</Heading>
+                  <div className="mt-3 rounded-lg border border-line p-4">
+                    <p className="truncate text-ui-sm">
+                      {result.site} <span className="text-muted">· {result.url}</span>
+                    </p>
+                    <p className="mt-1 text-ui text-brand md:text-h6">{result.title}</p>
+                    <p className="mt-1 text-ui-sm text-muted">{result.text}</p>
+                    <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-ui-sm text-brand">
+                      {result.links.map((link) => (
+                        <span key={link}>{link}</span>
+                      ))}
+                    </p>
+                  </div>
+                </div>
+                <div className="max-md:hidden">
+                  <Heading>SEO checks passed</Heading>
+                  <ul className="mt-3 flex flex-col gap-2.5">
+                    {checks.map((check) => (
+                      <li key={check} className="flex items-center gap-2 text-ui-sm">
+                        <RiCheckLine className="size-4 shrink-0 text-score-good" />
+                        {check}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
+        </Fit>
       </div>
     </div>
   );

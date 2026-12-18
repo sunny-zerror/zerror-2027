@@ -199,9 +199,9 @@ function Dial({ filled, from, colors }) {
 }
 
 /** A pixel icon on its grid of faint dots; switching icons, its pixels flip one by one in a scattered order */
-function Glyph({ rows, colors }) {
+function Glyph({ rows, colors, className = "relative w-2/5" }) {
   return (
-    <svg viewBox={`0 0 ${GRID} ${GRID}`} aria-hidden="true" className="relative w-2/5">
+    <svg viewBox={`0 0 ${GRID} ${GRID}`} aria-hidden="true" className={className}>
       {rows.flatMap((row, r) =>
         [...row].map((char, c) => {
           const index = r * GRID + c;
@@ -226,6 +226,11 @@ function Glyph({ rows, colors }) {
       )}
     </svg>
   );
+}
+
+/** An `icon` (ICONS) on its own, without the dial — sized with `className` (Six things' list for reduced motion) */
+export function PixelGlyph({ icon, tone = "ink", className }) {
+  return <Glyph rows={ICONS[icon]} colors={TONES[tone]} className={cn("block shrink-0", className)} />;
 }
 
 /**

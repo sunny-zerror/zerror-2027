@@ -149,7 +149,7 @@ export default function JoinForm() {
               Thanks{firstName ? `, ${firstName}` : ""}. We read every application. If there is a fit, we write back
               with next steps.
             </p>
-            <Button onClick={close} className="mt-2">
+            <Button onClick={close} tone="dark" className="mt-2">
               Back to the page
             </Button>
           </div>
@@ -294,7 +294,7 @@ export default function JoinForm() {
               )}
 
               <div className="flex flex-col gap-4 md:col-span-2">
-                <Button type="submit" disabled={status === "sending"} className="self-start">
+                <Button type="submit" tone="dark" disabled={status === "sending"} className="self-start">
                   {status === "sending" ? "Sending…" : "Send"}
                 </Button>
                 <p className="text-caption text-muted md:hidden">

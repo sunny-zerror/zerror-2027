@@ -5,7 +5,6 @@ import { Link } from "next-view-transitions";
 import Image from "next/image";
 import { useState } from "react";
 import DecodeSwap from "@/components/ui/DecodeSwap";
-import { siteSound } from "@/lib/audio/site-sound";
 
 /**
  * One More work card: the still, the name, what the client does — a link to its page. Hovered or
@@ -15,7 +14,6 @@ export default function ProjectMoreWorkCard({ project }) {
   const [replay, setReplay] = useState(0);
   const decode = () => {
     setReplay((count) => count + 1);
-    siteSound.play("manifesto");
   };
 
   return (

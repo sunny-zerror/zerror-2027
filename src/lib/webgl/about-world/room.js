@@ -1,12 +1,16 @@
 import {
+  AddEquation,
   BoxGeometry,
-  Euler,
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   Color,
+  CustomBlending,
   CylinderGeometry,
   DataTexture,
   DirectionalLight,
+  DoubleSide,
+  Euler,
   ExtrudeGeometry,
   Group,
   InstancedMesh,
@@ -17,6 +21,7 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
+  OneFactor,
   PlaneGeometry,
   PointLight,
   RectAreaLight,
@@ -30,6 +35,7 @@ import {
   TorusGeometry,
   Vector2,
   Vector3,
+  ZeroFactor,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -72,27 +78,78 @@ const SET = {
   pouf: { x: -1.45, y: 7.95, radius: 0.23, height: 0.4, base: 0.04 },
 };
 
-/** The sign: the logo this wide, its middle this high and this far left, standing off the wall, this deep; its halo's light */
-const SIGN = { width: 2.6, h: 2.55, x: -0.5, off: 0.05, depth: 0.035, halo: 0.065 };
-
-/** Plaster and fin tones (V4_WALL_V and V5Fin), linear */
-const TONES = { plaster: 0.12, fin: [0.2, 0.2, 0.206], floor: [0.018, 0.018, 0.022] };
+/**
+ * The sign: the logo this wide, its middle this high and this far left, standing off the wall, this
+ * deep. Crisp letters, lit from inside: their faces white (`face`, shown as they are — no glow of the
+ * finish's bloom smearing them, the user 2026-12-18: "the logo is too bright"), their sides a paler
+ * blue-grey (`side`). Their light on the wall right round them (`glow`, a halo like the designer's
+ * render's): the logo's shape blurred `tight` and `wide` (σ, m), that much (linear) of `color`,
+ * reaching `pad` m past the letters, drawn `px` pixels across
+ */
+const SIGN = {
+  width: 2.6,
+  h: 2.55,
+  x: -0.5,
+  off: 0.05,
+  depth: 0.035,
+  face: [0.93, 0.95, 1.0],
+  side: [0.34, 0.39, 0.54],
+  glow: { color: [0.62, 0.7, 1.0], tight: 0.022, wide: 0.11, strength: [0.9, 0.16], pad: 0.4, px: 1024 },
+};
 
 /**
- * The lights (room_v5.py, with the render scripts' V5_MOON 4.5 and V4_FRONT 700): the moon streaming
- * in from the left through the fins, a large soft light from the open front, moonlight in through
- * the arched door, the halo behind the sign, the lamp. Blender's watts in three's units: a sun's
- * strength is its illuminance, an area light's power over π × its area its radiance, a point's
- * over 4π its intensity (the door's area light is a spot here, so the wall can shade it). The open
- * front's is under half of its 700 W's: at full strength it flattened the room against the frames.
+ * Plaster and fin tones (V4_WALL_V and V5Fin, the fins paler, as the designer's render has them), the
+ * door's reveal this much of the plaster's, linear
+ */
+const TONES = { plaster: 0.12, reveal: 0.12, fin: [0.3, 0.3, 0.31], floor: [0.016, 0.016, 0.02] };
+
+/**
+ * Soft contact shadows (ambient occlusion) where the set stands on the stage — under the pouf, the
+ * table and the chair (`under`: x, y, size m, how dark) — and along the foot of the back wall, up it
+ * `tall` m and out over the ground `deep` m
+ */
+const CONTACT = {
+  under: [
+    ["pouf", 0.78, 0.8],
+    ["table", 1.25, 0.7],
+    ["chair", 1.35, 0.75],
+  ],
+  wall: { tall: 0.55, deep: 0.3, dark: 0.55 },
+};
+
+/**
+ * The lights, after the designer's night render of the room (assets/about/planet/ai_edit/
+ * room1_night@2x.jpg; the user, 2026-12-18: "the graphics are missing the shadows and depth that would
+ * make them look realistic"): the moon the room's one strong light, low from the left and a touch
+ * toward the camera, streaming through the fins — sharp stripes of light and shadow across the stage
+ * and the floor (its shadow map's `size`, its PCF `radius` in texels), none on the back wall — and
+ * `outside` as strong out at the lake (about-world.js eases it as the camera goes through the door); a
+ * soft light from the open front (room_v5.py's V4_FRONT, about what it was), moonlight in through the
+ * arched door (a spot, so the wall can shade it); the lamp. Three's units: a sun's strength its
+ * illuminance, an area light's its radiance, a point's its intensity. The sign lights the wall
+ * itself (SIGN.glow), no light of its own
  */
 const ROOM_LIGHTS = {
-  moon: { color: [0.72, 0.8, 1.0], intensity: 4.5, toward: [1, 0.25, -0.95] },
-  front: { color: [0.86, 0.89, 1.0], intensity: 6.5, size: [5, 2.5], from: [-1.2, 2.2, 4.2], to: [-0.4, 8.6, 0.4] },
-  door: { color: [0.62, 0.72, 1.0], intensity: 44, from: [3.9, 11.4, 2.3], to: [2.6, 7.3, 0], angle: 0.75 },
-  halo: { color: [0.78, 0.84, 1.0], intensity: 4.5 },
-  lamp: { color: [0.72, 0.8, 1.0], intensity: 0.8, distance: 2.4 },
+  moon: {
+    color: [0.74, 0.81, 1.0],
+    intensity: 26,
+    outside: 4.5,
+    toward: [1, -0.62, -0.5],
+    size: 2048,
+    small: 1024,
+    radius: 1.5,
+  },
+  front: { color: [0.86, 0.89, 1.0], intensity: 6, size: [5, 2.5], from: [-1.2, 2.2, 4.2], to: [-0.4, 8.6, 0.4] },
+  door: { color: [0.62, 0.72, 1.0], intensity: 12, from: [3.9, 11.4, 2.3], to: [2.6, 7.3, 0], angle: 0.75 },
+  lamp: { color: [0.72, 0.8, 1.0], intensity: 0.5, distance: 1.6 },
 };
+
+/**
+ * The fins' faces turned to the room and to the camera, lit by the moonlight the stage and the floor
+ * throw back up (the designer's render has them bright): its colour, linear, fading in over the first
+ * `low` m from the floor and out from `high` to the fins' tops
+ */
+const BOUNCE = { color: [0.05, 0.056, 0.075], low: 0.25, high: [3.2, 5.2] };
 
 /** A tiling grain for a bump map: fine noise, `scale` cells across the tile */
 function grainTexture(seed, scale, size = 128) {
@@ -122,7 +179,7 @@ function grainTexture(seed, scale, size = 128) {
   return texture;
 }
 
-/** A soft round shadow for under the furniture (the front light's contact shadows) */
+/** A soft round shadow for under the furniture (its contact shadow) */
 function blobTexture(size = 64) {
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
@@ -135,6 +192,149 @@ function blobTexture(size = 64) {
   const texture = new DataTexture(data, size, size, RGBAFormat);
   texture.needsUpdate = true;
   return texture;
+}
+
+/** A shadow darkest at its foot, gone at its top (the back wall's foot) */
+function footTexture(size = 64) {
+  const data = new Uint8Array(size * 4);
+  for (let y = 0; y < size; y++) data.set([0, 0, 0, Math.round((1 - y / (size - 1)) ** 2.2 * 255)], y * 4);
+  const texture = new DataTexture(data, 1, size, RGBAFormat);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * The sign's light on the wall (SIGN.glow): the logo at `url` drawn into a canvas `px` across with
+ * `pad` m round it, blurred tight into the red channel and wide into the green — drawn off the canvas
+ * with its shadow on it, the one blur every browser's canvas has (shadowBlur: twice the Gaussian's σ)
+ */
+async function glowTexture(url) {
+  const { tight, wide, pad, px } = SIGN.glow;
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const perMetre = px / (SIGN.width + pad * 2);
+  const logo = [SIGN.width * perMetre, (SIGN.width * perMetre * image.naturalHeight) / image.naturalWidth];
+  const canvas = document.createElement("canvas");
+  canvas.width = px;
+  canvas.height = Math.round(logo[1] + pad * 2 * perMetre);
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#000";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.globalCompositeOperation = "lighter";
+  const away = canvas.width * 2;
+  for (const [color, sigma] of [
+    ["#f00", tight],
+    ["#0f0", wide],
+  ]) {
+    context.shadowColor = color;
+    context.shadowBlur = sigma * 2 * perMetre;
+    context.shadowOffsetX = away;
+    context.drawImage(image, pad * perMetre - away, pad * perMetre, ...logo);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.minFilter = LinearMipmapLinearFilter;
+  return { texture, size: [canvas.width / perMetre, canvas.height / perMetre] };
+}
+
+/**
+ * The glow on the wall: added to what's drawn there (its alpha left alone — post.js reads the scene's
+ * alpha), so much of SIGN.glow's colour as its strengths say of the tight and the wide blur
+ */
+function glowMaterial(texture) {
+  const { color, strength } = SIGN.glow;
+  return new ShaderMaterial({
+    uniforms: {
+      tGlow: { value: texture },
+      uColor: { value: new Color(...color) },
+      uStrength: { value: new Vector2(...strength) },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tGlow;
+      uniform vec3 uColor;
+      uniform vec2 uStrength;
+      varying vec2 vUv;
+      void main() {
+        vec2 glow = texture2D(tGlow, vUv).rg;
+        gl_FragColor = vec4(uColor * dot(glow * glow, uStrength), 0.0);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: CustomBlending,
+    blendEquation: AddEquation,
+    blendSrc: OneFactor,
+    blendDst: OneFactor,
+    blendSrcAlpha: ZeroFactor,
+    blendDstAlpha: OneFactor,
+  });
+}
+
+/**
+ * The letters, lit from inside: the faces (turned out of the wall) white, the sides a paler blue-grey —
+ * drawn with an alpha over 1, which the finish (post.js) shows as it is, past its tone mapping: a clean
+ * white, not a bright light smeared by the bloom
+ */
+function signMaterial() {
+  return new ShaderMaterial({
+    uniforms: { uFace: { value: new Color(...SIGN.face) }, uSide: { value: new Color(...SIGN.side) } },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorld;
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.0);
+        vWorld = world.xyz;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uFace;
+      uniform vec3 uSide;
+      varying vec3 vWorld;
+      void main() {
+        vec3 across = cross(dFdx(vWorld), dFdy(vWorld));
+        float area = length(across);
+        vec3 normal = area > 1e-12 ? across / area : vec3(0.0, 0.0, 1.0);
+        float face = smoothstep(0.7, 0.95, abs(normal.z));
+        // The sides catch a little more of the face's light the more they turn down, to the room
+        vec3 side = uSide * (0.85 + 0.3 * max(-normal.y, 0.0));
+        gl_FragColor = vec4(mix(side, uFace, face), 2.0);
+      }
+    `,
+  });
+}
+
+/**
+ * The fins' faces turned to the room and to the camera lit by the moonlight thrown back up off the
+ * stage and the floor (BOUNCE): added to their glow, by how much they face that way and their height
+ */
+function addBounce(material) {
+  const [from, to] = BOUNCE.high;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uBounce = { value: new Color(...BOUNCE.color) };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vBounceHeight;")
+      .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvBounceHeight = worldPosition.y;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uBounce;\nvarying float vBounceHeight;")
+      .replace(
+        "#include <emissivemap_fragment>",
+        /* glsl */ `#include <emissivemap_fragment>
+        {
+          vec3 facing = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+          float toward = max(facing.x, 0.0) * 0.65 + max(facing.z, 0.0) * 0.35;
+          float height = smoothstep(0.0, ${BOUNCE.low.toFixed(2)}, vBounceHeight) * (1.0 - smoothstep(${from.toFixed(2)}, ${to.toFixed(2)}, vBounceHeight));
+          totalEmissiveRadiance += uBounce * toward * height;
+        }`,
+      );
+  };
+  material.customProgramCacheKey = () => "about-fin-bounce";
 }
 
 /** The back wall's outline, the door notched up out of its foot, the head a half circle */
@@ -237,7 +437,7 @@ function lampGeometry(random) {
 /** Clear quartz lit from inside, brightest low down (the lamp): cut-glass facets, a cool rim */
 function lampMaterial() {
   return new ShaderMaterial({
-    uniforms: { uGlow: { value: 1 } },
+    uniforms: { uGlow: { value: 0.25 } },
     vertexShader: /* glsl */ `
       attribute float aHeight;
       varying vec3 vWorld;
@@ -297,8 +497,9 @@ export function createRoom({ logo, small = false }) {
     }),
   );
   const finMaterial = keep(new MeshStandardMaterial({ color: new Color(...TONES.fin), roughness: 0.6 }));
+  addBounce(finMaterial);
   const floorMaterial = keep(
-    new MeshStandardMaterial({ color: new Color(...TONES.floor), roughness: 0.18, metalness: 0 }),
+    new MeshStandardMaterial({ color: new Color(...TONES.floor), roughness: 0.3, metalness: 0 }),
   );
 
   const add = (geometry, material, position, { cast = true, receive = true } = {}) => {
@@ -320,7 +521,14 @@ export function createRoom({ logo, small = false }) {
     bevelEnabled: false,
     curveSegments: 48,
   });
-  add(wallGeometry, plaster, at(0, WALL.y + WALL.thickness, 0));
+  // Its sides — the door's jambs and arch — in shade, as the designer's render has them. Both its faces
+  // cast the moon's shadow, the outside one too: from the room's alone the moonlight leaked along the
+  // foot of the wall, a line of light where the stage meets it
+  const face = keep(plaster.clone());
+  face.shadowSide = DoubleSide;
+  const reveal = keep(plaster.clone());
+  reveal.color.setScalar(TONES.plaster * TONES.reveal);
+  add(wallGeometry, [face, reveal], at(0, WALL.y + WALL.thickness, 0));
 
   // The fins and the beam along their tops
   const [finThick, finTall, finDeep] = FINS.size;
@@ -378,37 +586,71 @@ export function createRoom({ logo, small = false }) {
   );
   piping.rotation.x = Math.PI / 2;
 
-  // Soft contact shadows under the set
+  // Soft contact shadows under the set (CONTACT)
   const blob = keep(blobTexture());
-  const blobMaterial = keep(
-    new MeshBasicMaterial({ color: 0x000000, alphaMap: blob, transparent: true, opacity: 0.55, depthWrite: false }),
-  );
-  for (const [x, y, size] of [
-    [pouf.x, pouf.y, 0.75],
-    [SET.table.x, SET.table.y, 1.25],
-    [SET.chair.x, SET.chair.y, 1.3],
-  ]) {
-    const shadow = add(new PlaneGeometry(size, size), blobMaterial, at(x, y, top + 0.002), {
+  for (const [name, size, dark] of CONTACT.under) {
+    const material = keep(
+      new MeshBasicMaterial({ color: 0x000000, alphaMap: blob, transparent: true, opacity: dark, depthWrite: false }),
+    );
+    const shadow = add(new PlaneGeometry(size, size), material, at(SET[name].x, SET[name].y, top + 0.002), {
       cast: false,
       receive: false,
     });
     shadow.rotation.x = -Math.PI / 2;
   }
+  // …and along the back wall's foot: on the stage, and on the floor either side of it (not in the door)
+  const foot = keep(
+    new MeshBasicMaterial({
+      color: 0x000000,
+      alphaMap: keep(footTexture()),
+      transparent: true,
+      opacity: CONTACT.wall.dark,
+      depthWrite: false,
+    }),
+  );
+  const floorFoot = keep(foot.clone());
+  floorFoot.side = DoubleSide;
+  const half = DOOR.width / 2;
+  for (const [from, to, h] of [
+    [WALL.x[0], sx0, 0],
+    [sx0, sx1, top],
+    [sx1, DOOR.x - half, 0],
+    [DOOR.x + half, WALL.x[1], 0],
+  ]) {
+    add(
+      new PlaneGeometry(to - from, CONTACT.wall.tall),
+      foot,
+      at((from + to) / 2, WALL.y - 0.004, h + CONTACT.wall.tall / 2),
+      {
+        cast: false,
+        receive: false,
+      },
+    );
+    // …and on the ground there, along the wall (seen from above: both faces)
+    const along = add(
+      new PlaneGeometry(to - from, CONTACT.wall.deep),
+      floorFoot,
+      at((from + to) / 2, WALL.y - CONTACT.wall.deep / 2, h + 0.003),
+      { cast: false, receive: false },
+    );
+    along.rotation.x = Math.PI / 2;
+  }
 
   // Lights
+  const moonLight = ROOM_LIGHTS.moon;
   const moon = new DirectionalLight();
-  moon.color.setRGB(...ROOM_LIGHTS.moon.color);
-  moon.intensity = ROOM_LIGHTS.moon.intensity;
-  const [tx, ty, th] = ROOM_LIGHTS.moon.toward;
-  const travel = at(tx, ty, th).normalize();
+  moon.color.setRGB(...moonLight.color);
+  moon.intensity = moonLight.intensity;
+  moon.userData = { inside: moonLight.intensity, outside: moonLight.outside };
+  const travel = at(...moonLight.toward).normalize();
   moon.target.position.copy(at(-0.5, 5, 0));
   moon.position.copy(moon.target.position).addScaledVector(travel, -14);
   moon.castShadow = true;
-  moon.shadow.mapSize.setScalar(small ? 1024 : 2048);
-  Object.assign(moon.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 2, far: 30 });
-  moon.shadow.bias = -0.0003;
-  moon.shadow.normalBias = 0.02;
-  moon.shadow.radius = 2;
+  moon.shadow.mapSize.setScalar(small ? moonLight.small : moonLight.size);
+  Object.assign(moon.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 2, far: 32 });
+  moon.shadow.bias = -0.0002;
+  moon.shadow.normalBias = 0.01;
+  moon.shadow.radius = moonLight.radius;
 
   const front = new RectAreaLight(0xffffff, ROOM_LIGHTS.front.intensity, ...ROOM_LIGHTS.front.size);
   front.color.setRGB(...ROOM_LIGHTS.front.color);
@@ -425,14 +667,11 @@ export function createRoom({ logo, small = false }) {
   door.shadow.camera.near = 0.5;
   door.shadow.camera.far = 14;
 
-  const signWidth = SIGN.width;
-  const halo = new RectAreaLight(0xffffff, ROOM_LIGHTS.halo.intensity, signWidth * 0.95, signWidth * 0.2);
-  halo.color.setRGB(...ROOM_LIGHTS.halo.color);
-  halo.position.copy(at(SIGN.x, WALL.y - SIGN.halo, SIGN.h));
-  halo.lookAt(at(SIGN.x, WALL.y + 1, SIGN.h));
-
-  for (const light of [moon, front, door, halo]) group.add(light);
+  for (const light of [moon, front, door]) group.add(light);
   group.add(moon.target, door.target);
+
+  // What the floor's mirror leaves out (the sign: the designer's render has no sign in the floor), once in
+  const unmirrored = [];
 
   // The set's models, the laptop and lamp on the table, and the sign: loaded, then placed
   const ready = (async () => {
@@ -481,7 +720,7 @@ export function createRoom({ logo, small = false }) {
         color: 0x000000,
         emissive: 0xffffff,
         emissiveMap: screenTexture,
-        emissiveIntensity: 0.9,
+        emissiveIntensity: 0.55,
         roughness: 0.15,
       }),
     );
@@ -521,8 +760,9 @@ export function createRoom({ logo, small = false }) {
     lamp.position.copy(lampAt).add(new Vector3(0, 0.12, 0));
     group.add(lamp);
 
-    // The sign: the logo's letters, extruded, standing off the wall, glowing white
-    const svg = await new SVGLoader().loadAsync(logo);
+    // The sign: the logo's letters, extruded, standing off the wall, lit white from inside — and their
+    // light on the wall round them
+    const [svg, glow] = await Promise.all([new SVGLoader().loadAsync(logo), glowTexture(logo)]);
     const shapes = svg.paths.flatMap((path) => path.toShapes(true));
     const letters = keep(
       new ExtrudeGeometry(shapes, {
@@ -537,16 +777,7 @@ export function createRoom({ logo, small = false }) {
     letters.computeBoundingBox();
     const box = letters.boundingBox;
     const scale = SIGN.width / (box.max.x - box.min.x);
-    const signMaterial = keep(
-      new MeshStandardMaterial({
-        color: new Color(0.62, 0.64, 0.68),
-        roughness: 0.3,
-        metalness: 0.6,
-        emissive: new Color(0.85, 0.88, 0.95),
-        emissiveIntensity: 1.8,
-      }),
-    );
-    const sign = new Mesh(letters, signMaterial);
+    const sign = new Mesh(letters, keep(signMaterial()));
     // The SVG runs down the page: flipped upright, centred on its spot
     sign.scale.set(scale, -scale, 1);
     sign.position.copy(at(SIGN.x, WALL.y - SIGN.off, SIGN.h));
@@ -554,12 +785,22 @@ export function createRoom({ logo, small = false }) {
     sign.position.y += ((box.min.y + box.max.y) / 2) * scale;
     sign.castShadow = true;
     group.add(sign);
+
+    // Its light on the wall: just off the plaster, behind the letters
+    keep(glow.texture);
+    const halo = new Mesh(keep(new PlaneGeometry(...glow.size)), keep(glowMaterial(glow.texture)));
+    halo.position.copy(at(SIGN.x, WALL.y - 0.003, SIGN.h));
+    halo.renderOrder = 1;
+    group.add(halo);
+    unmirrored.push(sign, halo);
   })();
 
   return {
     group,
     floor,
     ready,
+    unmirrored,
+    moon,
     dispose() {
       disposables.forEach((item) => item?.dispose?.());
     },

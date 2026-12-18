@@ -16,9 +16,13 @@ export default function Error({ error, reset }) {
           Something went wrong
         </h1>
         <p className="mt-6 max-w-md text-body-lg text-muted">Please try again — if it keeps happening, let us know.</p>
-        <div className="mt-stack flex flex-wrap gap-3">
-          <Button onClick={reset}>Try again</Button>
-          <Button href="/">Back home</Button>
+        <div className="mt-stack flex flex-wrap gap-6">
+          <Button onClick={reset} tone="dark">
+            Try again
+          </Button>
+          <Button href="/" tone="dark">
+            Back home
+          </Button>
         </div>
       </div>
     </section>

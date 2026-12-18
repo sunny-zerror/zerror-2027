@@ -1,8 +1,8 @@
 "use client";
 
-import { Link } from "next-view-transitions";
 import { useEffect, useRef, useState } from "react";
 import { useMenu } from "@/components/providers/MenuProvider";
+import Button from "@/components/ui/Button";
 import { siteConfig } from "@/config/site";
 import { deckSlides } from "@/data/pitchDeck";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
@@ -432,10 +432,10 @@ export default function PitchdeckDeck({ children }) {
       </nav>
 
       {/* From md up: the overview, on the deck's last screen — a place on the grid for every card to
-          fly to, which then takes the pointer for it, and the way out underneath */}
+          fly to, which then takes the pointer for it, and the way out underneath, centred together */}
       <div
         data-deck-board
-        className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-screen items-center justify-center pb-32 md:flex"
+        className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-screen flex-col items-center justify-center gap-10 pt-header md:flex"
       >
         <ol className="grid w-deck-grid grid-cols-4">
           {deckSlides.map((slide, index) => (
@@ -458,27 +458,17 @@ export default function PitchdeckDeck({ children }) {
 
         <p
           className={cn(
-            "absolute bottom-10 flex gap-8 font-mono text-label opacity-0 transition-opacity duration-300",
+            "flex gap-4 opacity-0 transition-opacity duration-300",
             overview && "pointer-events-auto opacity-100",
           )}
         >
-          <Link
-            href="/"
-            tabIndex={overview ? 0 : -1}
-            className="opacity-50 transition-opacity duration-300 hover:opacity-100"
-          >
+          <Button href="/" tabIndex={overview ? 0 : -1}>
             Back to website
-          </Link>
+          </Button>
           {siteConfig.pitchDeckPdf && (
-            <a
-              href={siteConfig.pitchDeckPdf}
-              target="_blank"
-              rel="noopener noreferrer"
-              tabIndex={overview ? 0 : -1}
-              className="opacity-50 transition-opacity duration-300 hover:opacity-100"
-            >
+            <Button href={siteConfig.pitchDeckPdf} tabIndex={overview ? 0 : -1}>
               Download PDF
-            </a>
+            </Button>
           )}
         </p>
       </div>

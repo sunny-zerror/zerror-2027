@@ -1,28 +1,14 @@
+/** The line under the name of the RPSG Lifestyle Media titles and Manifest (the website copy, 2026-12-18) */
+const CREDIT = "Design led by Rohit Tiwari. Built by the team behind Zerror.";
+
 /**
  * Selected work on /expertise/websites: the 3D slider, front card first. Covers from
  * zerrorstudios.com, in public/images/websites/work/. `facts` are the two figures under the slider:
  * the ones already shown for these clients on software-and-tools (caseStudies.js); for the rest —
- * no figures until a client signs them off — the year it launched and the industry.
+ * no figures until a client signs them off — the year it launched and the industry. `credit`, where
+ * there is one, is a small line under the name.
  */
 export const websiteWork = [
-  {
-    title: "The Hollywood Reporter India",
-    image: "/images/websites/work/thr.webp",
-    alt: "The Hollywood Reporter India's site on a tablet",
-    facts: [
-      { value: "3M+", label: "Readers a month" },
-      { value: "500+", label: "Editors on the platform" },
-    ],
-  },
-  {
-    title: "Manifest",
-    image: "/images/websites/work/manifest.webp",
-    alt: "Manifest's site on a tablet",
-    facts: [
-      { value: "200%", label: "More traffic after launch" },
-      { value: "0", label: "Minutes of downtime" },
-    ],
-  },
   {
     title: "Salman Khan Films",
     image: "/images/websites/work/salman-khan-films.jpg",
@@ -30,24 +16,6 @@ export const websiteWork = [
     facts: [
       { value: "2026", label: "Launched" },
       { value: "Film production", label: "Industry" },
-    ],
-  },
-  {
-    title: "Esquire India",
-    image: "/images/websites/work/esquire.jpg",
-    alt: "An Esquire India cover shoot",
-    facts: [
-      { value: "150%", label: "More organic traffic" },
-      { value: "+52%", label: "Subscriber growth" },
-    ],
-  },
-  {
-    title: "Robb Report India",
-    image: "/images/websites/work/robb-report.jpg",
-    alt: "A Robb Report India cover",
-    facts: [
-      { value: "1M+", label: "Readers a month" },
-      { value: "2x", label: "Faster pages" },
     ],
   },
   {
@@ -66,15 +34,6 @@ export const websiteWork = [
     facts: [
       { value: "2025", label: "Launched" },
       { value: "Interior design", label: "Industry" },
-    ],
-  },
-  {
-    title: "Point Of",
-    image: "/images/websites/work/point-of.webp",
-    alt: "The Point Of logo",
-    facts: [
-      { value: "2025", label: "Launched" },
-      { value: "Brand consultancy", label: "Industry" },
     ],
   },
   {
@@ -102,6 +61,46 @@ export const websiteWork = [
     facts: [
       { value: "2022", label: "Launched" },
       { value: "Art studio", label: "Industry" },
+    ],
+  },
+  {
+    title: "The Hollywood Reporter India",
+    image: "/images/websites/work/thr.webp",
+    alt: "The Hollywood Reporter India's site on a tablet",
+    credit: CREDIT,
+    facts: [
+      { value: "3M+", label: "Readers a month" },
+      { value: "500+", label: "Editors on the platform" },
+    ],
+  },
+  {
+    title: "Esquire India",
+    image: "/images/websites/work/esquire.jpg",
+    alt: "An Esquire India cover shoot",
+    credit: CREDIT,
+    facts: [
+      { value: "150%", label: "More organic traffic" },
+      { value: "+52%", label: "Subscriber growth" },
+    ],
+  },
+  {
+    title: "Robb Report India",
+    image: "/images/websites/work/robb-report.jpg",
+    alt: "A Robb Report India cover",
+    credit: CREDIT,
+    facts: [
+      { value: "1M+", label: "Readers a month" },
+      { value: "2x", label: "Faster pages" },
+    ],
+  },
+  {
+    title: "Manifest",
+    image: "/images/websites/work/manifest.webp",
+    alt: "Manifest's site on a tablet",
+    credit: CREDIT,
+    facts: [
+      { value: "200%", label: "More traffic after launch" },
+      { value: "0", label: "Minutes of downtime" },
     ],
   },
 ];

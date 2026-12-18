@@ -1,117 +1,146 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import Button from "@/components/ui/Button";
 import ScrambleText from "@/components/ui/ScrambleText";
-import { siteConfig } from "@/config/site";
 import { siteSound } from "@/lib/audio/site-sound";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { createScramble } from "@/lib/text-scramble";
 import { cn } from "@/utils/cn";
 import { ENTER_FADE, enterSite } from "@/utils/entry";
 
-/** The footer's letter SVGs (public/images/common/footer/) and their drawn sizes */
-const LETTERS = { z: [313, 313], e: [331, 332], r: [66, 109], o: [90, 109] };
+/**
+ * The name's definition (the copy deck, 2026-12-18), one line at a time in the same place: the
+ * headword with its part of speech, then the four lines of it
+ */
+const LINES = [
+  "zerror",
+  "zero + error.",
+  "A studio that starts every project at zero.",
+  "No themes. No kits. Nothing borrowed.",
+  "The only error you'll find is in our name.",
+];
 
-/** The word on the loading screen, spelt with the footer's letter SVGs */
-const WORD = "zerror";
-
-/** Out-of-step delays (s) so no two letters flicker together */
-const DELAYS = [0, 0.7, 0.25, 1.1, 0.45, 0.9];
-
-/** How long the screen takes to fade away once the visitor has entered (ms) */
-const FADE = ENTER_FADE;
-
-/** Its button's words */
-const LABEL = "Enter the experience";
-
-/** The words scramble in (text-scramble.js) as the button comes: `delay` (s) after, the clone's timings × `scale` */
-const SCRAMBLE = { delay: 0.15, scale: 1.75 };
-
-/** …and again, quicker, each time it's hovered */
-const HOVER_SCRAMBLE = { scale: 1 };
+/** The button under the lines (the copy deck: "Start from zero") */
+const LABEL = "Start from zero";
 
 /**
- * The loading screen, and the site's door: a full black screen with "zerror" in white — the
- * footer's letter SVGs in a row — each letter flickering, for as long as it's up. Once the window
- * has loaded (every image, font and script of the first page) its door comes in at the foot of the
- * screen — "Enter the experience", scrambling in, in a near-square black box with a still 1px
- * border; on hover the words scramble again and the brand's blue glows round all four sides, the
- * box staying black (no shine across it, no light running round the border): its own button rather
- * than the site's one (the user, 2026-12-16); the site only opens when the visitor presses it — the screen fades away and the page
- * plays what it opens with (src/utils/entry.js) — and the site's sound comes on with it (the user,
- * 2026-12-12: the press is the click a browser needs before it lets sound start; Sound: On / Off,
- * bottom right, turns it off again). Until then the word just goes on flickering.
+ * One line at a time (the user, 2026-12-18: "only one single line… its words scrambled into the
+ * next"): the first `start` (s) in, each next `step` after the one before — the line on screen
+ * scrambles out (× `outScale`) and the next scrambles in over it `after` s later (× `scale`,
+ * text-scramble.js: its glyphs settle in 0.75 s × scale); the last one stays, and the button comes
+ */
+const TYPE = { start: 0.35, step: 1.6, scale: 1.2, outScale: 0.6, after: 0.15 };
+
+/** How long the last line takes to settle once it starts (s) */
+const SETTLE = TYPE.after + 0.75 * TYPE.scale;
+
+/**
+ * The loading screen, and the site's first words (the copy deck, 2026-12-18): on black, everything
+ * centred, the name's definition in one big line, each phrase scrambling into the next in the same
+ * place — "zerror (n.)", then "zero + error." and the three lines after it — and under it the site's button, "Start from zero" (the user,
+ * 2026-12-18), once the last line is in and the window has loaded (every image, font and script of
+ * the first page). Pressing it opens the site — the screen fades and the page plays what it opens
+ * with (src/utils/entry.js) — and turns the music on (the press is the gesture a browser needs before
+ * sound may start; Sound: On / Off, bottom right, turns it off). A tap, click or key press while the
+ * lines change skips to the last. Every load plays it from the first line.
  *
- * Server-rendered, so it covers the page from the first paint. Till the visitor enters, the page
- * behind it is out of reach (inert) and Lenis is held still.
+ * Server-rendered, so it covers the page from the first paint. Till it goes, the page behind it is
+ * out of reach (inert) and Lenis is held still.
  */
 export default function Loader() {
   const rootRef = useRef(null);
-  const labelRef = useRef(null);
-  const scrambleRef = useRef(null); // the words' scramble, while motion is allowed
-  const [state, setState] = useState("loading"); // loading → ready → leaving → gone
-  const closed = state === "loading" || state === "ready";
-  const loaded = state !== "loading";
+  const linesRef = useRef([]);
+  const skipRef = useRef(null);
+  const [read, setRead] = useState(false); // every line in
+  const [loaded, setLoaded] = useState(false);
+  const [state, setState] = useState("open"); // open → leaving → gone
+  const closed = state === "open";
 
-  // The button's words: hidden till it comes, then scrambled in (at once with reduced motion)
+  // The lines: typed in one by one — or there at once (seen this visit, reduced motion)
   useGSAP(
     () => {
-      if (!loaded) return;
-      const scramble = createScramble(labelRef.current);
+      const scrambles = linesRef.current.map((line) => createScramble(line));
+      const last = scrambles.length - 1;
+      const all = () => {
+        scrambles.forEach((scramble, i) => scramble.set(i === last));
+        setRead(true);
+      };
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        scramble.show(SCRAMBLE);
-        scrambleRef.current = scramble;
-        return () => (scrambleRef.current = null);
+        // Each line in, the one before it going as it comes — the same place, one line on screen
+        const typing = scrambles.map((scramble, i) =>
+          gsap.delayedCall(TYPE.start + i * TYPE.step, () => {
+            scrambles[i - 1]?.hide({ scale: TYPE.outScale });
+            scramble.show({ delay: i ? TYPE.after : 0, scale: TYPE.scale });
+          }),
+        );
+        const done = gsap.delayedCall(TYPE.start + last * TYPE.step + SETTLE, () => setRead(true));
+        skipRef.current = () => {
+          typing.forEach((call) => call.kill());
+          done.kill();
+          all();
+        };
+        return () => (skipRef.current = null);
       });
-      mm.add("(prefers-reduced-motion: reduce)", () => {
-        scramble.set(true);
-      });
+      mm.add("(prefers-reduced-motion: reduce)", () => all());
       return () => mm.revert();
     },
-    { scope: labelRef, dependencies: [loaded] },
+    { scope: rootRef },
   );
 
-  // Hovered: the words scramble again
-  function rescramble() {
-    scrambleRef.current?.show(HOVER_SCRAMBLE);
-  }
+  // A tap, a click or a key skips to the last line
+  useEffect(() => {
+    if (read) return undefined;
+    const skip = () => skipRef.current?.();
+    window.addEventListener("pointerdown", skip);
+    window.addEventListener("keydown", skip);
+    return () => {
+      window.removeEventListener("pointerdown", skip);
+      window.removeEventListener("keydown", skip);
+    };
+  }, [read]);
 
-  // The page behind it: out of reach, and still, till the visitor enters
+  // The page behind it: out of reach, and still, till the screen goes — all but the sound toggle,
+  // which sits above it meanwhile (the while-loading variant)
   useEffect(() => {
     if (!closed) return undefined;
     const root = rootRef.current;
-    const behind = [...root.parentElement.children].filter((element) => element !== root && !element.inert);
+    const behind = [...root.parentElement.children].filter(
+      (element) => element !== root && !element.inert && !element.hasAttribute("data-sound-toggle"),
+    );
     behind.forEach((element) => (element.inert = true));
+    document.documentElement.setAttribute("data-loading", "");
     window.lenis?.stop();
     return () => {
       behind.forEach((element) => (element.inert = false));
+      document.documentElement.removeAttribute("data-loading");
       window.lenis?.start();
     };
   }, [closed]);
 
-  // Its button comes once the window has loaded
+  // The window has loaded
   useEffect(() => {
-    const ready = () => setState((current) => (current === "loading" ? "ready" : current));
+    const ready = () => setLoaded(true);
     if (document.readyState === "complete") ready();
     else window.addEventListener("load", ready, { once: true });
     return () => window.removeEventListener("load", ready);
   }, []);
 
-  // Entered: the screen fades away, then goes
-  useEffect(() => {
-    if (state !== "leaving") return undefined;
-    const timer = setTimeout(() => setState("gone"), FADE);
-    return () => clearTimeout(timer);
-  }, [state]);
-
+  // Pressed: the music on (in the press itself — a browser only lets sound start from one), the
+  // screen fades — the site opens — then goes
   function enter() {
-    // In the press itself: a browser only lets sound start from a click
     siteSound.setOn(true);
     enterSite();
     setState("leaving");
   }
+  const ready = read && loaded;
+
+  useEffect(() => {
+    if (state !== "leaving") return undefined;
+    const timer = setTimeout(() => setState("gone"), ENTER_FADE);
+    return () => clearTimeout(timer);
+  }, [state]);
 
   if (state === "gone") return null;
 
@@ -120,48 +149,30 @@ export default function Loader() {
       ref={rootRef}
       data-lenis-prevent
       className={cn(
-        "fixed inset-0 z-100 center bg-void transition-opacity duration-600",
+        "fixed inset-0 z-100 flex flex-col items-center justify-center bg-void px-gutter text-center transition-opacity duration-600",
         state === "leaving" && "pointer-events-none opacity-0",
       )}
     >
       <p role="status" className="sr-only">
-        {state === "loading" ? "Loading" : ""}
+        {loaded ? "" : "Loading"}
       </p>
-      <div role="img" aria-label={siteConfig.name} className="flex items-center gap-2">
-        {[...WORD].map((letter, i) => (
-          <Image
-            key={i}
-            src={`/images/common/footer/${letter}.svg`}
-            alt=""
-            width={LETTERS[letter][0]}
-            height={LETTERS[letter][1]}
-            unoptimized
-            priority
-            style={{ animationDelay: `${DELAYS[i % DELAYS.length]}s` }}
-            className="h-10 w-auto animate-loader-flicker motion-reduce:animate-none"
-          />
+      {/* Every line in the same place (one grid cell), one shown at a time */}
+      <p className="grid max-w-4xl text-title text-paper md:text-h3">
+        {LINES.map((line, i) => (
+          <span key={line} ref={(element) => (linesRef.current[i] = element)} className="[grid-area:1/1]">
+            <ScrambleText lines={[line]} />
+          </span>
         ))}
-      </div>
-
-      {/* Below the word, in the middle: in once the site has loaded */}
+      </p>
       <div
         className={cn(
-          "absolute bottom-24 left-1/2 -translate-x-1/2 transition duration-700 ease-out-expo md:bottom-32",
-          state === "loading" && "invisible translate-y-3 opacity-0",
+          "mt-10 transition duration-700 ease-out-expo md:mt-12",
+          !ready && "invisible translate-y-3 opacity-0",
         )}
       >
-        <button
-          type="button"
-          onClick={enter}
-          onMouseEnter={rescramble}
-          onFocus={rescramble}
-          disabled={state === "loading"}
-          className="group inline-flex rounded-sm bg-paper/20 p-px font-mono text-eyebrow tracking-widest whitespace-nowrap text-paper transition duration-500 ease-out-expo hover:bg-paper/40 hover:shadow-brand-glow focus-visible:bg-paper/40 focus-visible:shadow-brand-glow focus-visible:outline-none active:scale-97 disabled:pointer-events-none"
-        >
-          <span ref={labelRef} className="relative rounded-xs bg-void px-3.5 py-1.5 md:px-4 md:py-2">
-            <ScrambleText lines={[LABEL]} />
-          </span>
-        </button>
+        <Button onClick={enter} disabled={!ready}>
+          {LABEL}
+        </Button>
       </div>
     </div>
   );

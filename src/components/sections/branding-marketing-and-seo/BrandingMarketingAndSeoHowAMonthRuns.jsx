@@ -67,8 +67,13 @@ export default function BrandingMarketingAndSeoHowAMonthRuns() {
                   >
                     {String(index + 1).padStart(2, "0")}
                   </span>
-                  <h3 className={cn("text-subtitle mt-3 transition-colors duration-500", open ? "text-ink" : "text-ink/25")}>
-                    <ScrambleReveal lines={[step.title]} />
+                  <h3
+                    className={cn(
+                      "mt-3 text-subtitle transition-colors duration-500",
+                      open ? "text-ink" : "text-ink/25",
+                    )}
+                  >
+                    <ScrambleReveal lines={[step.title]} sound={false} />
                   </h3>
                   <p
                     className={cn(

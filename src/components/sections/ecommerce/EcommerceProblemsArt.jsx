@@ -65,6 +65,26 @@ const UPFRONT = {
   line: { x: 378, y: 607, w: 4, h: 228 },
 };
 
+/**
+ * The bill the terminal prints (Bill), drawn on the paper's own plane in its box's units
+ * (UPFRONT.bill): laid out flat — `width` across, its top torn into teeth `tooth` wide between
+ * `torn` (tips, notches), down to the slot at `bottom` — then sheared down to the right like the
+ * art's other faces (`shear`). Its bills from `top`, a `row` apart; the barcode's bars `bars` wide,
+ * a `bar` apart.
+ */
+const BILL = {
+  shear: "matrix(1 0.5 0 1 0 0)",
+  left: 1,
+  width: 86,
+  tooth: 6,
+  torn: [3, 9],
+  bottom: 274,
+  top: 48,
+  row: 14,
+  bars: [1.2, 0.6, 0.6, 1.8, 0.6, 1.2, 0.6, 0.6, 1.8, 1.2, 0.6, 1.2, 0.6, 1.8, 0.6, 0.6, 1.2, 0.6, 1.8, 0.6, 1.2],
+  bar: 1.1,
+};
+
 const UNREAD = {
   halo: { x: 180, y: 92, w: 400, h: 400 },
   pedestal: { x: 90, y: 300, w: 580, h: 332 },
@@ -111,7 +131,7 @@ function Part({ name, at, depth, className, style, children }) {
   );
 }
 
-/** The dotted line a picture hands on to the next one, down the middle */
+/** The dotted line a picture hands on to the next one, down the middle — from md up (on phones it would run into the words under the picture) */
 function Line({ at }) {
   return (
     <svg
@@ -120,7 +140,7 @@ function Line({ at }) {
       viewBox={`0 0 ${at.w} ${at.h}`}
       preserveAspectRatio="none"
       style={place(at)}
-      className="absolute origin-top overflow-visible text-paper/35"
+      className="absolute origin-top overflow-visible text-paper/35 max-md:hidden"
     >
       <line
         x1={at.w / 2}
@@ -194,20 +214,95 @@ function Same() {
   );
 }
 
-/** You pay before you sell: the card is held to the terminal, and the bill feeds out of it */
-function Upfront() {
+/**
+ * The bill: paper torn off at the top, "Bills" over the problem's receipt (storeProblems) — each bill
+ * and how often it's paid — then, under a dashed rule, orders so far: 0 in the brand blue, and a
+ * barcode. Drawn rather than cut from the art, so its words are the page's.
+ */
+function Bill({ receipt: { bills, total } }) {
+  const { left, width, tooth, torn, bottom, top, row, bars, bar } = BILL;
+  const right = left + width;
+  const teeth = Array.from(
+    { length: Math.floor(width / tooth) + 1 },
+    (_, i) => `L${left + i * tooth} ${torn[(i + 1) % 2]}`,
+  );
+  const paper = `M${left} ${torn[1]} ${teeth.join(" ")} L${right} ${torn[0] + 3} L${right} ${bottom} L${left} ${bottom}Z`;
+  const rule = (y) => (
+    <line
+      x1={left + 5}
+      y1={y}
+      x2={right - 6}
+      y2={y}
+      strokeWidth="0.6"
+      strokeDasharray="2 1.5"
+      className="stroke-ink/25"
+    />
+  );
+  const end = top + bills.length * row;
+  // Each bar's left edge, the code centred across the paper
+  const code = bars.reduce((sum, w) => sum + w + bar, -bar);
+  const starts = bars.map((_, index) =>
+    bars.slice(0, index).reduce((sum, w) => sum + w + bar, left + (width - code) / 2),
+  );
+  return (
+    <svg viewBox={`0 0 ${UPFRONT.bill.w} ${UPFRONT.bill.h}`} className="block size-full overflow-visible">
+      <g transform={BILL.shear}>
+        <path d={paper} className="fill-paper" />
+        <text
+          x={left + width / 2}
+          y="23"
+          textAnchor="middle"
+          fontSize="7"
+          fontWeight="700"
+          letterSpacing="1.2"
+          className="fill-ink"
+        >
+          BILLS
+        </text>
+        <text x={left + width / 2} y="31" textAnchor="middle" fontSize="3.8" className="fill-ink/50">
+          before your first order
+        </text>
+        {rule(37)}
+        {bills.map(([bill, when], index) => (
+          <g key={bill} fontSize="5">
+            <text x={left + 6} y={top + index * row} className="fill-ink">
+              {bill}
+            </text>
+            <text x={right - 6} y={top + index * row} textAnchor="end" fontSize="4.2" className="fill-ink/50">
+              {when}
+            </text>
+          </g>
+        ))}
+        {rule(end - 3)}
+        <text x={left + 6} y={end + 9} fontSize="5" fontWeight="700" className="fill-ink">
+          {total[0]}
+        </text>
+        <text x={right - 6} y={end + 12} textAnchor="end" fontSize="12" fontWeight="700" className="fill-brand">
+          {total[1]}
+        </text>
+        {rule(end + 18)}
+        {bars.map((w, index) => (
+          <rect key={starts[index]} x={starts[index]} y={end + 25} width={w} height="17" className="fill-ink" />
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+/** Five bills before your first order: the card is held to the terminal, and the bill feeds out of it */
+function Upfront({ problem }) {
   return (
     <>
       <div data-part="machine" data-depth={0.5} className="absolute inset-0">
         <Part name="terminal" at={UPFRONT.terminal}>
-          <Cut file="terminal" w={UPFRONT.terminal.w} h={UPFRONT.terminal.h} />
+          <Cut file="terminal-plain" w={UPFRONT.terminal.w} h={UPFRONT.terminal.h} />
         </Part>
         <Part name="screen" at={UPFRONT.screen} style={{ clipPath: UPFRONT.screenShape }}>
           <span className={cn("block size-full bg-glint", LIVE.breathe)} />
         </Part>
         <div style={{ ...place(UPFRONT.bill), clipPath: UPFRONT.slot }} className="absolute">
           <div data-part="bill" className="size-full">
-            <Cut file="bill" w={UPFRONT.bill.w} h={UPFRONT.bill.h} />
+            <Bill receipt={problem.receipt} />
           </div>
         </div>
       </div>
@@ -255,7 +350,7 @@ function Orb({ ref }) {
   return <canvas ref={canvasRef} className="block size-full" />;
 }
 
-/** Nobody acts on your data: the assistant waits over its pedestal, asking to be asked */
+/** Your store knows, it just can't tell you: the assistant waits over its pedestal, asking to be asked */
 function Unread({ orbRef }) {
   return (
     <>
@@ -291,7 +386,7 @@ const SCENES = { same: Same, upfront: Upfront, unread: Unread };
 /** A problem's picture (storeProblems' `key`), filling the canvas it's given */
 export default function EcommerceProblemsArt({ problem, orbRef }) {
   const Scene = SCENES[problem.key];
-  return <Scene orbRef={orbRef} />;
+  return <Scene problem={problem} orbRef={orbRef} />;
 }
 
 /**

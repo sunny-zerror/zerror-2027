@@ -22,7 +22,7 @@ function CaseStudy({ study, number }) {
       data-case-card
       className="relative flex flex-col gap-stack overflow-hidden border border-line bg-paper p-grid md:h-full"
     >
-      {/* Number and title on the left, the summary on the right */}
+      {/* Number and title on the left — the credit, where there is one, under the title — the summary on the right */}
       <div className="flex flex-col gap-grid md:flex-row md:items-start md:justify-between">
         <div className="flex items-start gap-4">
           <span
@@ -31,14 +31,17 @@ function CaseStudy({ study, number }) {
           >
             {number}
           </span>
-          <h3 className="text-subtitle max-w-2xs">
-            <ScrambleReveal lines={[study.title]} />
-          </h3>
+          <div className="max-w-2xs">
+            <h3 className="text-subtitle">
+              <ScrambleReveal lines={[study.title]} sound={false} />
+            </h3>
+            {study.credit && <p className="mt-2 text-caption text-muted">{study.credit}</p>}
+          </div>
         </div>
         <p className="text-body text-muted md:max-w-2xs">{study.summary}</p>
       </div>
 
-      {/* The cover down in the left corner, the figures in the right */}
+      {/* The cover down in the left corner, the figures (where there are any) in the right */}
       <div className="flex flex-col gap-stack md:min-h-0 md:flex-1 md:flex-row md:items-end md:justify-between">
         <div className="relative aspect-3/4 md:aspect-auto md:h-full md:w-3/8 md:shrink-0">
           <Image
@@ -49,14 +52,16 @@ function CaseStudy({ study, number }) {
             className="object-cover md:object-contain md:object-left-bottom"
           />
         </div>
-        <dl className="flex flex-wrap gap-x-10 gap-y-4">
-          {study.stats.map((stat) => (
-            <div key={stat.label} className="flex flex-col-reverse">
-              <dt className="mt-1 text-label text-muted">{stat.label}</dt>
-              <dd className="h4 secondary-font">{stat.value}</dd>
-            </div>
-          ))}
-        </dl>
+        {study.stats?.length > 0 && (
+          <dl className="flex flex-wrap gap-x-10 gap-y-4">
+            {study.stats.map((stat) => (
+              <div key={stat.label} className="flex flex-col-reverse">
+                <dt className="mt-1 text-label text-muted">{stat.label}</dt>
+                <dd className="h4 secondary-font">{stat.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </div>
 
       {/* Darkens the card as others land on it */}
@@ -66,7 +71,8 @@ function CaseStudy({ study, number }) {
 }
 
 /**
- * Selected work: a white section. From md up the intro holds on the left while the case studies
+ * Selected work: a white section — Zcom, our own platform, first (zcom.js), then the client case
+ * studies (caseStudies.js). From md up the intro holds on the left while the cards
  * stack on the right — each card is held under the header, the next rises out of the depth (leaning
  * back, standing up as it lands) and the ones beneath shrink, tip back and darken, their top edges
  * left showing. With reduced motion the cards still stack, without the 3D. On phones they're a column.
@@ -139,9 +145,7 @@ export default function SoftwareAndToolsWork() {
           <h2 className="text-title md:w-min">
             <ScrambleReveal lines={["Selected", "work"]} />
           </h2>
-          <p className="flex gap-4 text-body text-muted md:max-w-xs">
-            Off-the-shelf tools are fine, until your business stops being off-the-shelf.
-          </p>
+          <p className="flex gap-4 text-body text-muted md:max-w-xs">Platforms, dashboards and tools. Built to last.</p>
         </div>
 
         <ol ref={listRef} className="mx-gutter flex flex-col gap-grid md:mx-0 md:flex-1 md:gap-case-hold">

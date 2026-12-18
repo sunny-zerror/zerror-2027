@@ -5,7 +5,7 @@
  *   1. Tokens   colours, spacing rhythm, container, easing — each one is also a Tailwind utility
  *   2. Base     page defaults
  *   3. Layout   container · section · padding · center · cover · no-scrollbar · bg-night-haze
- *   4. Motion   marquee, scroll-animation pre-hide, reduced motion
+ *   4. Motion   marquee, scroll-animation pre-hide, reduced motion.
  */
 @import "tailwindcss";
 @import "./fonts.css";
@@ -35,6 +35,13 @@
  */
 @custom-variant on-footerless (body:has([data-no-footer]) &);
 
+/*
+ * while-loading:… applies while the loading screen is up (components/layout/Loader.jsx marks <html>
+ * data-loading) — the sound toggle sits above it then, so the sound can be turned on as the name's
+ * definition types in
+ */
+@custom-variant while-loading (html[data-loading] &);
+
 /* ---------- 1. Tokens ------------------------------------------------------------------ */
 /*
  * --color-ink → text-ink, bg-ink, border-ink …   --spacing-section → py-section, mt-section …
@@ -54,6 +61,17 @@
   /* The brand book's red, used sparingly: the live dot on Meet Zcom's card tags (eCommerce) → bg-signal */
   --color-signal: #ea4f3d;
   --color-caution: #b54708; /* warnings, e.g. the sample dashboard's "to verify" flags */
+  /* The site's button (Button.jsx), as the designer's component sheet has it: the dark one's fill
+     hovered and pressed → bg-button-ink-hover, bg-button-ink-press; the light one's fill hovered and
+     pressed → bg-button-paper-hover, bg-button-paper-press, and its edge at rest, hovered and pressed →
+     border-button-edge, border-button-edge-hover, border-button-edge-press */
+  --color-button-ink-hover: #2e2e33;
+  --color-button-ink-press: #47474c;
+  --color-button-paper-hover: #f1f1f1;
+  --color-button-paper-press: #e7e7e8;
+  --color-button-edge: #9d9d9f;
+  --color-button-edge-hover: #39383c;
+  --color-button-edge-press: #8f8f91;
 
   /* The sample dashboard's window buttons (software-and-tools: SoftwareAndToolsInAction) */
   --color-window-close: #ff5f57;
@@ -62,7 +80,7 @@
 
   /* How it usually runs' windows (Websites, websites/run-windows/): a dark app's body, its panels,
      what's raised on them and their rules → bg-app, bg-app-panel, bg-app-raised, border-app-line; the
-     code editor's syntax → text-code-*; and Lighthouse's scores, good / middling / poor → text-score-* */
+     code editor's syntax → text-code-*; and a passing score or step (Lighthouse, Amplify) → text-score-good */
   --color-app: #0e1014;
   --color-app-panel: #16191f;
   --color-app-raised: #21252d;
@@ -71,10 +89,11 @@
   --color-code-string: #c3e88d;
   --color-code-tag: #82aaff;
   --color-code-attr: #ffcb6b;
-  --color-code-comment: #676e95;
   --color-score-good: #0cce6b;
-  --color-score-average: #ffa400;
-  --color-score-poor: #ff4e42;
+  /* …and the made-up shop's live site there (run-windows/LiveSite): its cream page and clay accent →
+     bg-shop-cream, text-shop-clay … */
+  --color-shop-cream: #efe9df;
+  --color-shop-clay: #b85c38;
 
   /* The Home hero's black (zerror_post.py: 11/10/15), every dark Home, About and Contact section's
      background → bg-void; and its pale blue (glow-200), a decoding label's scramble (DecodeSwap) → text-glint */
@@ -152,12 +171,12 @@
      side of the name → px-ticker-pad, and the gap to the names beside it → gap-x-ticker-gap (the user, 2026-12-11). The room held on screen while the scroll goes
      through the services — a screen of it for each of src/data/homeServices.js's four → h-what-we-do */
   --spacing-what-we-do: 400vh;
-  /* …and the room it keeps from the statement above it, so the room's ring and forcefield come up
-     clear of its words (the user, 2026-12-15: "add spacing between them") → mt-what-we-do-gap */
+  /* …and the room it keeps from the statement above it, so the room comes up clear of its words
+     (the user, 2026-12-15: "add spacing between them") → mt-what-we-do-gap */
   --spacing-what-we-do-gap: 25vh;
   /* (on phones the shape is HomeWhatWeDo LANDING.phone's 0.443 of the screen's height, no wider than
-     the screen, so the room fills it top to foot — its arrows then in the gutters, its names smaller,
-     over the floor — the user, 2026-12-16) */
+     the screen, centred on it — its arrows then in the gutters, its names smaller, over the stage —
+     the user, 2026-12-16; centred, the manager, 2026-12-18) */
   --spacing-service-shape: min(100vw, 44.3vh);
   --spacing-service-arrow-at: calc(var(--spacing-service-shape) * 0.633);
   --spacing-service-arrow: calc(var(--spacing-service-shape) * 0.137);
@@ -166,9 +185,18 @@
   --spacing-ticker-frame-height: 2.5rem;
   --spacing-ticker-pad: 1rem;
   --spacing-ticker-gap: 1rem;
-  /* The same 3 problems (eCommerce) on phones: the pictures' band, held under the header as the
-     problems scroll up under it → h-problems-band */
-  --spacing-problems-band: 40vh;
+  /* Phones' pinned stories (Six things on Websites, the same 3 problems on eCommerce): one screen held
+     while the scroll moves it on a thing at a time, this much scroll each → h-pin-step */
+  --spacing-pin-step: 60vh;
+  /* Six things on phones: the dial → size-six-dial (smaller on short screens, below); a thing's words,
+     the screen less 20px a side, their lines 300px at most → w-six-words */
+  --spacing-six-dial: min(calc(100vw - 100px), 290px);
+  --container-six-words: min(calc(100vw - 40px), 300px);
+  /* The same 3 problems (eCommerce) on phones: the pictures' canvas, its widest picture across the
+     screen less 10px a side → w-problems-stage (92% of that on short screens, below); and between it
+     and the problem's words → gap-problems-gap */
+  --spacing-problems-stage: calc(100vw - 20px);
+  --spacing-problems-gap: 1.5rem;
   /* Meet Zcom (eCommerce, from md up): the screen held while the cards ride past → h-zcom-track; the
      room before the first card, clear of the heading → pl-zcom-lead; and after the last, where the
      cart comes to rest → pr-zcom-tail */
@@ -185,11 +213,19 @@
   --spacing-walk: 890vh;
   /* How a month runs on phones: the phone's card, held under the header as the steps scroll up under it → h-phone-card */
   --spacing-phone-card: 45vh;
-  /* Selected work (WebsitesWork): a card's width → w-work-card; and the room kept under the cards
-     for the front project's name, place and figures, set in it out of the flow → h-work-info —
-     enough for a two-line name over the place and figures (phones), or beside them */
-  --spacing-work-card: 16rem;
+  /* Selected work (WorkSlider): a card's width → w-work-card — on phones the screen less 90px (the
+     designer's phone frame, 2026-12-18) — and from md up the room kept under the cards for the front
+     project's name, place and figures, set in it out of the flow → h-work-info.
+     Phones only: the band that takes the swipes, round the ring's middle → h-work-track; where that
+     middle sits down the section → top-work-ring; the counter's gap from the section's foot →
+     bottom-work-foot; and the name and figures' gap above the counter → mb-work-lift (all tighter
+     on screens under 700px tall, below) */
+  --spacing-work-card: calc(100vw - 90px);
   --spacing-work-info: 13rem;
+  --spacing-work-track: calc(var(--spacing-work-card) * 10 / 16 + 4rem);
+  --spacing-work-ring: 46%;
+  --spacing-work-foot: 36px;
+  --spacing-work-lift: 40px;
   /* Selected work on software-and-tools (SoftwareAndToolsWork): from md up its case studies stack under
      the header, each a little lower than the one before so the top edges of those behind it show →
      case-peek; a card this tall → h-case; and this much scroll between one card landing and the next
@@ -222,10 +258,22 @@
   --spacing-deck-bars: 1.75rem;
   --spacing-deck-top: calc(var(--spacing-header) + var(--spacing-deck-bars));
   --spacing-deck-foot: 4rem;
-  /* The site's button (Button.jsx): the pixels of its fill, a third of its brick (size-9, md up size-10) → auto-cols-(--spacing-button-pixel) */
-  --spacing-button-pixel: 0.75rem;
-  /* …and the small one's, the default (size-7, md up size-8) → auto-cols-(--spacing-button-pixel-sm) */
-  --spacing-button-pixel-sm: calc(1.75rem / 3);
+  /* The site's button (Button.jsx, the designer's component sheet, 2026-12-18): its height → h-button
+     (the small one's → h-button-sm); its corner marks just outside its corners — an arm this long →
+     size-button-mark (hovered, size-button-mark-hover), this far out → -top-button-mark-gap …, pushed
+     out this much more when hovered → button-mark-out, drawn in this much when pressed → button-mark-in,
+     their line → border-(length:--spacing-button-mark-line); and the ring round it when it's focused from
+     the keyboard, this far out → -inset-button-ring-gap */
+  /* Made smaller all round on the user's word, 2026-12-18 ("too big"): was 3.5rem / 2.5rem, marks 0.625 / 0.875rem */
+  --spacing-button: 2.75rem;
+  --spacing-button-sm: 2.25rem;
+  --spacing-button-mark: 0.5rem;
+  --spacing-button-mark-hover: 0.6875rem;
+  --spacing-button-mark-gap: 0.25rem;
+  --spacing-button-mark-out: 0.1875rem;
+  --spacing-button-mark-in: 0.125rem;
+  --spacing-button-mark-line: 1.5px;
+  --spacing-button-ring-gap: 0.75rem;
 
   /* Layout */
   /* A colour flooding out of a box to fill whatever clips it, the box itself left clear → shadow-flood,
@@ -237,19 +285,10 @@
   --container-demo-phone: 24rem; /* the sample dashboard's phone screen below md → max-w-demo-phone */
   --container-demo-wide: 72rem; /* a dashboard in its window: Zcom's (eCommerce, One place) and, from md up, the sample dashboard's (See one in action); the Join form's pop-up (About) matches them → max-w-demo-wide */
   --blur-poster: 0.125rem; /* …the picture there, just out of focus under its play button → backdrop-blur-poster */
-  /* How it usually runs (Websites): the window a step's plus opens (websites/run-windows/RunWindow): the screen less the page
+  /* How it usually runs (Websites): the window a step opens (websites/run-windows/RunWindow): the screen less the page
      gutter all round → w-run-window, h-run-window-height */
   --container-run-window: calc(100vw - var(--spacing-gutter) * 2);
   --spacing-run-window-height: calc(100svh - var(--spacing-gutter) * 2);
-  /* …the sample site inside those windows (run-windows/KilnSite), spaced by its own frame as its type
-     is (fonts.css, text-sample-*): its side and block padding → p-sample-pad, and the gaps between
-     its blocks → gap-sample-gap, mt-sample-gap */
-  --spacing-sample-pad: clamp(1rem, 5cqi, 4rem);
-  --spacing-sample-gap: clamp(0.75rem, 2.5cqi, 2rem);
-  /* …and its wireframes on the Figma canvas (run-windows/WireframesApp): a desktop frame's width and
-     a phone's → w-wire-frame, w-wire-phone */
-  --spacing-wire-frame: min(32rem, 76vw);
-  --spacing-wire-phone: min(14rem, 52vw);
   --container-contact: 36rem; /* the contact page's centred question, form and calendar → max-w-contact */
 
   /* The phone in How a month runs: an iPhone's screen (393 × 852 points) → aspect-phone, its
@@ -258,8 +297,9 @@
   --radius-phone-screen: 3.125rem;
   --radius-phone: 3.75rem;
 
-  /* 3D: how far away Selected work's curve of cards is seen from — its radius too (src/lib/webgl/work-carousel.js) */
-  --perspective-work: 75rem;
+  /* 3D: how far away Selected work's curve of cards is seen from — its radius too (src/lib/webgl/work-carousel.js):
+     75rem on desktop, and the same ring zoomed with the card on phones */
+  --perspective-work: calc(var(--spacing-work-card) * 75 / 21);
 
   /* Motion */
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1); /* → ease-out-expo */
@@ -291,8 +331,19 @@
     --spacing-deck-gap: 2cqw;
     --spacing-deck-row: 1.5cqw;
     --spacing-deck-thumb: 7.5cqw;
-    --spacing-button-pixel: calc(2.5rem / 3);
-    --spacing-button-pixel-sm: calc(2rem / 3);
+  }
+}
+
+/* Short phones (under 700px tall): the pinned stories' pictures smaller, closer to their words */
+@media (height < 700px) {
+  :root {
+    --spacing-six-dial: 190px;
+    --spacing-problems-stage: calc((100vw - 20px) * 0.92);
+    --spacing-problems-gap: 1rem;
+    /* Selected work's ring higher, its counter and name closer to the foot */
+    --spacing-work-ring: 40%;
+    --spacing-work-foot: 28px;
+    --spacing-work-lift: 28px;
   }
 }
 
@@ -380,6 +431,31 @@
 }
 
 /*
+ * The sample shop in How it usually runs' windows (Websites: run-windows/Shop), drawn to its frame:
+ * inside shop-frame (a 1280px desktop page) or shop-frame-phone (a 375px phone) Tailwind's spacing
+ * unit is a quarter of that page's pixel, so p-12 is its 48px whatever size the frame is drawn at
+ * (its type: text-shop-*, fonts.css). Nothing inside may be a container itself, and the frame takes
+ * no spacing of its own (its cqw would be its parent's).
+ */
+@utility shop-frame {
+  container-type: inline-size;
+  --spacing: calc(100cqw / 320);
+}
+
+@utility shop-frame-phone {
+  container-type: inline-size;
+  --spacing: calc(100cqw / 93.75);
+}
+
+/*
+ * …and the live site in the Care window (run-windows/LiveSite), scrolling inside it: its scroller is a
+ * size container, so its hero can be one screen of it tall → h-site-screen
+ */
+@utility h-site-screen {
+  height: 100cqh;
+}
+
+/*
  * Dark hero backdrop: night, with a blue haze rising from the bottom edge. Behind ParticleVolume
  * it's the stand-in until WebGL draws its moving version.
  */
@@ -441,46 +517,6 @@
   }
 
   /*
-   * The loading screen's letters (components/layout/Loader.jsx): each one flickers like a failing
-   * tube, out of step with the others — stagger them with an inline animation-delay
-   */
-  --animate-loader-flicker: loader-flicker 1.6s steps(1, end) infinite;
-  /* Its door, hovered: the brand's blue glowing evenly round all four sides of it → shadow-brand-glow */
-  --shadow-brand-glow:
-    0 0 1rem 0 var(--color-brand), 0 0 3rem 0.25rem color-mix(in oklab, var(--color-brand) 55%, transparent);
-
-  @keyframes loader-flicker {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    8% {
-      opacity: 0.15;
-    }
-    12% {
-      opacity: 1;
-    }
-    18% {
-      opacity: 0.4;
-    }
-    22% {
-      opacity: 1;
-    }
-    55% {
-      opacity: 0.1;
-    }
-    60% {
-      opacity: 0.8;
-    }
-    63% {
-      opacity: 0.2;
-    }
-    68% {
-      opacity: 1;
-    }
-  }
-
-  /*
    * The sample dashboard (SoftwareAndToolsInAction): what a screen shows rises in as it opens —
    * stagger the pieces with an inline animation-delay; its dialog pops, its backdrop fades, the
    * bars that show it's listening rise and fall. Transforms, so they never fight translate-* / scale-*.
@@ -517,18 +553,12 @@
   }
 
   /*
-   * The sample site in How it usually runs' windows (run-windows/KilnSite) opening, as its motion is
-   * set out in the Motion window: words rise in, the bag settles from a little larger, the stamp
-   * rolls in — stagger with an inline animation-delay; and that window's playhead crossing its
-   * timeline (the track is a container: 100cqw is its width; its length an inline animation-duration).
-   * Then a teammate's cursor drifting over the wireframes. `translate`, `scale`, `rotate` and
-   * `opacity` only — nothing is laid out again.
+   * The sample shop in How it usually runs' Motion window (run-windows/Shop, `play`) opening as its
+   * motion is planned: words rise in, photos settle from a little larger — stagger with an inline
+   * animation-delay. `translate`, `scale` and `opacity` only — nothing is laid out again.
    */
   --animate-site-rise: site-rise 0.9s var(--ease-out-expo) both;
   --animate-site-settle: site-settle 1.2s var(--ease-out-expo) both;
-  --animate-site-roll: site-roll 1.4s var(--ease-out-expo) both;
-  --animate-playhead: playhead 2s linear both;
-  --animate-wander: wander 14s ease-in-out infinite;
 
   @keyframes site-rise {
     from {
@@ -541,57 +571,6 @@
     from {
       opacity: 0;
       scale: 1.12;
-    }
-  }
-
-  @keyframes site-roll {
-    from {
-      opacity: 0;
-      rotate: -90deg;
-      scale: 0.6;
-    }
-  }
-
-  @keyframes playhead {
-    from {
-      translate: 0 0;
-    }
-    to {
-      translate: 100cqw 0;
-    }
-  }
-
-  @keyframes wander {
-    0%,
-    100% {
-      translate: 0 0;
-    }
-    25% {
-      translate: 14rem 6rem;
-    }
-    50% {
-      translate: 6rem 14rem;
-    }
-    75% {
-      translate: -4rem 8rem;
-    }
-  }
-
-  /* A reaction sent in How it usually runs' kickoff call (run-windows/MeetApp): it pops up and drifts off the top */
-  --animate-float-up: float-up 2.6s var(--ease-out-expo) forwards;
-
-  @keyframes float-up {
-    0% {
-      opacity: 0;
-      transform: translateY(0) scale(0.6);
-    }
-    12% {
-      opacity: 1;
-      transform: translateY(-1.5rem) scale(1.15);
-    }
-    100% {
-      opacity: 0;
-      transform: translateY(-14rem) scale(1);
     }
   }
 
@@ -919,15 +898,10 @@
 
 /*
  * On a page whose intro holds the site's chrome back (data-holds-chrome — the Home hero; see
- * src/utils/chrome.js), the sound toggle and the header bar stay out of sight from the first paint
- * till their scripts take over — and show anyway after 10s
+ * src/utils/chrome.js), the header bar stays out of sight from the first paint till its script takes
+ * over — and shows anyway after 10s
  */
 @media (scripting: enabled) {
-  html:not([data-chrome-in]):has([data-holds-chrome]) [data-sound-toggle]:not([data-animated]) {
-    visibility: hidden;
-    animation: reveal-fallback 0s 10s forwards;
-  }
-
   html:not([data-chrome-in]):has([data-holds-chrome]) [data-header-intro]:not([data-animated]) {
     visibility: hidden;
     animation:
@@ -957,6 +931,17 @@
   to {
     visibility: visible;
   }
+}
+
+/*
+ * Scrambled text's italic accent words (components/ui/ScrambleText.jsx): each character is a
+ * positioned box of its own, and an italic glyph overhangs its box — the "g" of Home's "gap." swings
+ * well left of it — which a browser may clip to that box (the manager's phone, 2026-12-18). Each
+ * italic character's box is widened by its overhang on both sides, the layout taken back by as much
+ */
+[data-scramble] em [data-scramble-char] {
+  padding-inline: 0.15em;
+  margin-inline: -0.15em;
 }
 
 @media (prefers-reduced-motion: reduce) {

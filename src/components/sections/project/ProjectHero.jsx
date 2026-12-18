@@ -32,7 +32,7 @@ export default function ProjectHero({ project }) {
           <ScrambleReveal lines={[project.title]} />
         </h1>
         <p className="mt-4 max-w-md text-body-lg text-paper/80">
-          <ScrambleReveal lines={[project.tagline]} />
+          <ScrambleReveal lines={[project.tagline]} sound={false} />
         </p>
       </div>
     </section>

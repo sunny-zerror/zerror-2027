@@ -2,9 +2,9 @@ import { siteConfig } from "@/config/site";
 import { projects } from "@/data/projects";
 
 /**
- * The pitch deck (/pitchdeck), slide by slide. The copy is DUMMY TEXT for now (lorem ipsum): the
- * layouts are final, the words are to come. What isn't dummy is read from elsewhere: the brand's
- * name and contact details (siteConfig) and the projects (src/data/projects.js, by slug).
+ * The pitch deck (/pitchdeck), slide by slide, in the Website copy PDF's words (18 December 2026).
+ * What isn't written here is read from elsewhere: the brand's name and contact details (siteConfig)
+ * and the projects (src/data/projects.js, by slug).
  */
 
 /** The cover's year, set in its first cell */
@@ -13,7 +13,8 @@ const DECK_YEAR = "2027";
 /**
  * The cover: a grid of cells over the brand's blue — twelve across and three down from md up, three
  * by three on phones (the cells without `wide`) — a few of them holding a word or two, which read
- * across the grid as one line. A cell may have:
+ * across the grid as one line: "Pitch deck 2027 — Design and technology studio — Bombay, since 2022".
+ * The words sit in cells both grids show, so phones read the whole line too. A cell may have:
  *
  *   lines  its words, a line each
  *   foot   set at the cell's foot instead of its head (hovered, they change ends)
@@ -23,15 +24,12 @@ const DECK_YEAR = "2027";
  */
 const COVER_CELLS = {
   0: { lines: ["Pitch deck", `${DECK_YEAR} —`], foot: true },
-  2: { lines: ["Lorem", "ipsum"] },
-  7: { lines: ["dolor"], right: true },
+  2: { lines: ["Design and", "technology"] },
+  7: { lines: ["studio"], right: true },
   8: { mark: true },
-  11: { lines: ["sit amet", "deck."] },
+  11: { lines: ["Bombay,", "since 2022"] },
   23: { mark: true },
   26: { mark: true },
-  27: { lines: ["Tempor"], foot: true },
-  31: { lines: ["sed do", "eiusmod"], right: true },
-  33: { lines: ["labore."], right: true, foot: true },
   35: { mark: true, foot: true },
 };
 
@@ -47,82 +45,69 @@ export const deckCover = {
 };
 
 /**
- * The studio, a slide each: a `title` across the top; at the foot an `eyebrow` on the left and, on
- * the right, either `paragraphs` or a ruled list of `points`.
+ * The studio, a slide each: a `title` across the top; at the foot an `eyebrow` on the left (optional)
+ * and, on the right, either `paragraphs` or a ruled list of `points`.
  */
 export const deckStatements = [
   {
     id: "hello",
     label: "Hello",
     title: `Hello, we are ${siteConfig.name}.`,
-    eyebrow: "Lorem ipsum dolor sit amet",
+    eyebrow: "A design and technology studio.",
     paragraphs: [
-      "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
-      "Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo.",
+      "We design and build one-of-a-kind websites, online stores and custom software.",
+      "One team, from the first sketch to launch, and long after.",
     ],
   },
   {
-    id: "approach",
-    label: "Approach",
-    title: "Lorem ipsum dolor sit.",
-    eyebrow: "Consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.",
+    id: "gap",
+    label: "The gap",
+    title: "Great ideas often get lost between design and development.",
+    eyebrow: "Few can do both. Fewer still do it fast.",
     points: [
-      "Duis aute irure dolor in reprehenderit",
-      "Excepteur sint occaecat cupidatat non proident",
-      "Sunt in culpa qui officia deserunt",
-      "Mollit anim id est laborum sed ut perspiciatis",
+      "Designed for you, never a template",
+      "Built by the people who designed it",
+      "Live in weeks, not months",
+      "Looked after every month",
     ],
   },
   {
-    id: "experience",
-    label: "Experience",
-    title: "Consectetur adipiscing elit sed do eiusmod",
-    eyebrow: "Ut enim ad minim veniam quis nostrud exercitation",
-    paragraphs: [
-      "Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.",
-    ],
+    id: "statement",
+    label: "Statement",
+    title: "We built Zerror to erase that gap.",
+    paragraphs: ["Every project starts at zero: a blank page, a real brief and one team that sees it through."],
   },
 ];
 
 /** What the studio does: four groups, side by side */
 export const deckCapabilities = {
   id: "capabilities",
-  label: "Capabilities",
-  title: "Ut enim ad minim",
+  label: "What we do",
+  title: "What we do",
   groups: [
-    { name: "Lorem ipsum", items: ["Dolor sit amet", "Consectetur adipiscing", "Sed do eiusmod"] },
-    { name: "Tempor", items: ["Incididunt ut labore", "Dolore magna", "Aliqua ut enim", "Minim veniam"] },
-    {
-      name: "Quis nostrud",
-      items: [
-        "Exercitation",
-        "Ullamco laboris",
-        "Nisi ut aliquip",
-        "Ex ea commodo consequat",
-        "Duis aute irure",
-        "Reprehenderit",
-        "Voluptate velit",
-      ],
-    },
-    { name: "Esse cillum", items: ["Fugiat nulla", "Pariatur", "Excepteur sint"] },
+    { name: "Websites", items: ["Design", "GSAP motion", "Three.js moments", "Next.js", "SEO and AI search"] },
+    { name: "eCommerce", items: ["Zcom", "Shopify", "Payments", "Shipping", "Ask Zcom"] },
+    { name: "Software and tools", items: ["Custom CMS", "Dashboards", "Internal tools", "AI features", "Consulting"] },
+    { name: "Branding, marketing and SEO", items: ["Identity", "Social", "Campaigns", "Search", "Reporting"] },
   ],
 };
 
 /**
- * The work: a slide listing the projects, then a slide for each. `project` is its slug in
- * src/data/projects.js — its name, pictures, reel, industry, services, year and page come from
- * there; `title` is the slide's line about it (dummy for now).
+ * The work: a slide listing the projects (its title, and a `line` over the list), then a slide for
+ * each. `project` is its slug in src/data/projects.js — its name, pictures, reel, industry, services,
+ * year and page come from there; `title` is the slide's line about it.
  */
 export const deckWork = {
   id: "work",
   label: "Selected work",
-  title: "Duis aute irure dolor",
+  title: "Selected work",
+  line: "A few brands we've built for.",
   projects: [
-    { project: "disrptve", title: "Lorem ipsum dolor sit amet consectetur adipiscing elit sed do" },
-    { project: "salman-khan-films", title: "Ut enim ad minim veniam quis nostrud exercitation ullamco." },
-    { project: "nahara", title: "Duis aute irure dolor in reprehenderit" },
-    { project: "label-nobo", title: "Excepteur sint occaecat cupidatat non proident sunt in culpa" },
-    { project: "bros-moving", title: "Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit" },
+    { project: "disrptve", title: "A site that holds attention, for an agency that sells it." },
+    { project: "salman-khan-films", title: "An official home that feels like the films." },
+    { project: "nahara", title: "Fine jewellery, shown with the care it's made with." },
+    { project: "label-nobo", title: "Collections that launch with their own story." },
+    { project: "bros-moving", title: "A price in seconds, not a callback." },
   ],
 };
 
@@ -130,7 +115,7 @@ export const deckWork = {
 export const deckContact = {
   id: "contact",
   label: "Contact",
-  title: "Sed ut perspiciatis",
+  title: "Got an idea? Start from zero.",
 };
 
 /**

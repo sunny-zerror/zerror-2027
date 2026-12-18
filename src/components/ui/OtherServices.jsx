@@ -8,7 +8,6 @@ import DecodeSwap from "@/components/ui/DecodeSwap";
 import ParticleVolume from "@/components/ui/ParticleVolume";
 import { siteConfig, siteRoutes } from "@/config/site";
 import { otherServices } from "@/data/otherServices";
-import { siteSound } from "@/lib/audio/site-sound";
 import { cn } from "@/utils/cn";
 
 /**
@@ -25,19 +24,17 @@ const STAGGER = 300;
 /**
  * A service: its particle shape over the night haze, then its name and line — a link once its page
  * exists, and then, pointed at, the card turns brand blue, its words white (the user, 2026-12-14; paper with ink words before).
- * Its picture stays night: on a page with a backdrop the shape is drawn behind the card, through the
- * picture, so the paper is no background of the card's — which would cover it — but floods out of
- * the picture's box (shadow-flood), clipped to the card.
+ * Its picture stays night: the blue is no background of the card's — which would cover the picture's
+ * canvas — but floods out of the picture's box (shadow-flood), clipped to the card.
  */
 function ServiceCard({ service, live }) {
   const cardRef = useRef(null);
   const linked = siteRoutes.some((route) => route.path === service.path);
   const Card = linked ? Link : "div";
-  // Hovered or focused, its name and line decode in again, with the manifesto cue (as More work's cards)
+  // Hovered or focused, its name and line decode in again — silently: the text sound is for main headings only
   const [replay, setReplay] = useState(0);
   const decode = () => {
     setReplay((count) => count + 1);
-    siteSound.play("manifesto");
   };
 
   return (
@@ -52,16 +49,8 @@ function ServiceCard({ service, live }) {
           linked && "group hover:border-brand focus-visible:border-brand",
         )}
       >
-        {/*
-         * Over a page's particle backdrop (ParticleStage), see-through: the backdrop's shape splits
-         * into this one here and gives it its haze. Otherwise, or with reduced motion, the card draws
-         * its own — its haze standing in till then, or for good without WebGL 2.
-         */}
-        <div
-          data-split-target={service.shape}
-          data-split-scale={(VIEWS[service.shape] ?? VIEW).scale}
-          className="relative aspect-video overflow-hidden rounded-lg bg-night-haze shadow-flood shadow-transparent transition-shadow duration-300 group-hover:shadow-brand group-focus-visible:shadow-brand md:on-backdrop:bg-transparent md:on-backdrop:bg-none"
-        >
+        {/* Its own shape, its particles forming it — its haze standing in till then, or for good without WebGL 2 */}
+        <div className="relative aspect-video overflow-hidden rounded-lg bg-night-haze shadow-flood shadow-transparent transition-shadow duration-300 group-hover:shadow-brand group-focus-visible:shadow-brand">
           {live && (
             <ParticleVolume
               shape={service.shape}
@@ -94,17 +83,14 @@ function ServiceCard({ service, live }) {
 }
 
 /**
- * Other services, an expertise page's last section: on night, the eyebrow and "Book a call" up
- * top, then a card per service (src/data/otherServices.js) but the one at `current`, the page it's
- * on. Each card's shape — a browser, a cart, a gear, a megaphone — is made of the hero's particles:
- * on a page with a particle backdrop (ParticleStage) the section is see-through and the hero's own
- * shape splits into the cards' as it scrolls in (data-shape="split"), each card's picture a target
- * (data-split-target); the backdrop goes black around the pictures under it, so the section is
- * black all the same (the user, 2026-12-14); on phones, with no split, it's black itself (bg-void). Without one, or with reduced motion, each card draws
- * its own (ParticleVolume):
- * its particles gather onto it the first time the card is on screen, and the pointer stirs them.
- * Each is its own WebGL canvas then, so they only start once the section is a screen away, one
- * after another, and rest while off screen.
+ * Other services, an expertise page's last section: black (the user, 2026-12-14), the eyebrow and
+ * "Book a call" up top, then a card per service (src/data/otherServices.js) but the one at `current`,
+ * the page it's on. Each card's shape — a browser, a cart, a gear, a megaphone — forms from its own
+ * particles (ParticleVolume) the first time the card is on screen, and the pointer stirs them: on
+ * every screen, as on phones (the manager, 2026-12-18 — the hero's shape no longer splits into
+ * them). The section covers the page's backdrop, which rests meanwhile (ParticleStage). Each card is
+ * its own WebGL canvas, so they only start once the section is a screen away, one after another, and
+ * rest while off screen.
  */
 export default function OtherServices({ current }) {
   const { bookCall } = siteConfig.menuActions;
@@ -114,13 +100,6 @@ export default function OtherServices({ current }) {
   const count = services.length;
 
   useEffect(() => {
-    // The backdrop's shape is splitting into the cards: they draw none of their own (phones: no
-    // split, every card draws its own from the start)
-    const split =
-      document.querySelector("[data-stage]") &&
-      !window.matchMedia("(prefers-reduced-motion: reduce), (max-width: 47.99rem)").matches;
-    if (split) return;
-
     const timers = [];
     const observer = new IntersectionObserver(
       // Several changes can come at once (a busy moment): in range in any of them is enough
@@ -141,8 +120,8 @@ export default function OtherServices({ current }) {
   }, [count]);
 
   return (
-    // Phones: no split and the backdrop is off past the hero, so the section brings its own black
-    <section data-shape="split" className="bg-void py-section text-paper md:bg-transparent md:pt-stack">
+    // Black of its own, covering the page's backdrop (no data-shape: ParticleStage rests behind it)
+    <section className="bg-void py-section text-paper md:pt-stack">
       <div className="container">
         <div className="flex items-start justify-between gap-grid">
           <h2 className="flex items-center gap-3 secondary-font text-caption text-mist" data-reveal="fade">

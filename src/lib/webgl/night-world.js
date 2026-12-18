@@ -12,13 +12,13 @@ import {
 } from "three";
 import { siteSound } from "@/lib/audio/site-sound";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
-import { IGLOO_LAND_FILES } from "@/lib/igloo-land";
+import { LAND_FILES } from "@/lib/land-files";
 import { backdropDrawing, curtainDown, quietHeld } from "@/lib/webgl/cover";
 import { lookSky, SKY_CLIMB } from "@/lib/page-sky";
 import { readHex } from "@/lib/webgl/night-gradient";
 import { createCrystals } from "@/lib/webgl/planet/crystals";
-import { createIglooLand } from "@/lib/webgl/planet/igloo-land";
-import { CRYSTALS } from "@/lib/webgl/planet/night";
+import { createLand, LAND_SCALE } from "@/lib/webgl/planet/land";
+import { CRYSTALS, createNightLights, createWindNoise } from "@/lib/webgl/planet/night";
 import { createPost } from "@/lib/webgl/planet/post";
 import { createUniverse } from "@/lib/webgl/planet/universe";
 
@@ -26,18 +26,18 @@ import { createUniverse } from "@/lib/webgl/planet/universe";
  * The planet at night, with no gate on it: Home's hero's world (brick-world.js) without its bricks,
  * the backdrop of the pages' calls — Home's closing call, About's Join us — and the contact page (the
  * user, 2026-12-11: "use the same background that my homepage hero has… the mountains… don't use the
- * bricks gate… make the background common"). The IGLOO clone's snow and its mountains in their haze,
- * the clone's wind blowing streaks of snow over the ground (planet/igloo-land.js); the hero's black
+ * bricks gate… make the background common"). The designer's regolith — the hero's land — under the
+ * planet's night, dust drifting over it on the wind (planet/land.js, `WIND`); the hero's black
  * sky of twinkling stars wheeling slowly, shooting stars streaking past (planet/universe.js); the
- * hero's finish (planet/post.js). On the snow, clusters of the brand's blue crystals — solid, cut and
+ * hero's finish (planet/post.js). On the land, clusters of the brand's blue crystals — solid, cut and
  * polished (the user: "not translucent… solid, hard and shiny": crystals.js `solid`) — the middle
  * left open for the page's words. Nothing moves but what lives there and the view, turning a few
  * degrees after the mouse.
  *
  * Quick to come in (the user: "make it load very fast… don't show the image"): its section stays
- * black till it's ready, then it fades in. It loads the land's model first of all (a page that
+ * black till it's ready, then it fades in. It loads the land's file first of all (a page that
  * opens on it has had it fetched with its HTML: NightWorld.jsx), makes the rest meanwhile — nothing
- * to bake, no environment for the crystals' reflections, no lights — and compiles its shaders side by
+ * to bake, no environment for the crystals' reflections — and compiles its shaders side by
  * side, off the page's thread where the browser can. The dearer steps (the renderer, the sky, the
  * shaders, the first frames) wait for a moment where nothing moves (BUILD): behind Home's loading
  * curtain that's every moment (cover.js), so it's live long before anyone scrolls to it; with its
@@ -53,7 +53,7 @@ import { createUniverse } from "@/lib/webgl/planet/universe";
 
 /**
  * The view: the hero's rest view (brick-world.js VIEW) — from a little above, looking down across
- * the snow, the mountains behind and the starry sky over them
+ * the land, the ranges behind and the starry sky over them
  */
 export const VIEW = { position: new Vector3(0.35, 2.5, 12), target: new Vector3(0, 1.6, 0), fov: 31 };
 
@@ -76,30 +76,38 @@ export const LOOK = { yaw: 4, pitch: 1.5, follow: 0.03 };
 export const RISE = { tilt: SKY_CLIMB.tilt, lift: 1.2, start: "top bottom", end: "top top" };
 
 /**
- * The crystals: where (x, z on the land), how big, how many — four clusters over the snow, a fifth
- * bigger than they were (the user, 2026-12-14: "reduce the count… max to max 4… increase their size
- * by 20%"), each where the view sees its foot over the land's mounds: a large one near on the left
- * and one on the right, one further back on the left and one on the mound on the right. A portrait
- * screen's narrow view sees few of those: it gets four of its own, nearer the middle (`narrow`)
+ * The crystals: where (x, z on the land), how big, how many — four clusters (the user, 2026-12-14:
+ * "reduce the count… max to max 4… increase their size by 20%"): two on the plaza in front, left
+ * and right, as the hero has them, two further back on the crown's far side. A portrait screen's
+ * narrow view sees few of those: it gets four of its own, nearer the middle (`narrow`)
  */
 const GROW = 1.2;
 export const CLUSTERS = {
   wide: [
-    { x: -3.4, z: 3.0, size: 1.4 * GROW, count: 6 },
-    { x: 3.5, z: 1.8, size: 1.15 * GROW, count: 5 },
-    { x: -4.5, z: -2.5, size: 0.9 * GROW, count: 4 },
-    { x: 5, z: -3.5, size: 1.0 * GROW, count: 4 },
+    { x: -4.1, z: 1.4, size: 1.4 * GROW, count: 6 },
+    { x: 4.3, z: 0.9, size: 1.15 * GROW, count: 5 },
+    { x: -2.6, z: -3.0, size: 0.9 * GROW, count: 4 },
+    { x: 3.2, z: -3.6, size: 1.0 * GROW, count: 4 },
   ],
   narrow: [
-    { x: -0.9, z: 3.5, size: 0.9 * GROW, count: 5 },
-    { x: 1.3, z: 5.2, size: 0.8 * GROW, count: 4 },
-    { x: 0.6, z: -3, size: 0.9 * GROW, count: 4 },
-    { x: -2.8, z: -5.5, size: 0.9 * GROW, count: 3 },
+    { x: -1.3, z: 3.0, size: 0.9 * GROW, count: 5 },
+    { x: 1.5, z: 2.2, size: 0.8 * GROW, count: 4 },
+    { x: 0.8, z: -2.4, size: 0.9 * GROW, count: 4 },
+    { x: -1.8, z: -3.2, size: 0.9 * GROW, count: 3 },
   ],
 };
 
-/** Their bases a touch into the snow */
+/** The night's light on the land, this much of the hero's: a backdrop under the page's words */
+export const LIGHT = 0.6;
+
+/** Their bases a touch into the ground */
 export const SUNK = 0.03;
+
+/**
+ * The wind over the land (the user, 2026-12-11: "add that wind movement"): this much of the planet's
+ * dust drifting (planet/terrain.js WIND) — About's call has it too
+ */
+export const WIND = 0.5;
 
 /**
  * Its making: the dearer steps wait for a moment where nothing moves — the page behind its curtain;
@@ -149,7 +157,7 @@ class NightWorld {
     this.rises = rise;
     this.sharesSky = sky;
     // The model the page's preload asked for (NightWorld.jsx): the same screens get the lighter one
-    this.small = !window.matchMedia(IGLOO_LAND_FILES.wide).matches;
+    this.small = !window.matchMedia(LAND_FILES.wide).matches;
     this.abort = new AbortController();
     // Settles once it shows (true) — made, warmed up and faded in — or once it's given up or been
     // taken down (false): what a page waits on behind its curtain, and how it knows to stand in for it
@@ -172,9 +180,12 @@ class NightWorld {
    */
   async build() {
     // No gate stands on it: no glow under one either
-    const land = createIglooLand({ small: this.small, glow: false, signal: this.abort.signal }).catch((error) => ({
-      error,
-    }));
+    const land = createLand({
+      small: this.small,
+      wind: { texture: createWindNoise(), strength: WIND },
+      scale: LAND_SCALE,
+      signal: this.abort.signal,
+    }).catch((error) => ({ error }));
 
     if (!(await this.calm())) return;
     this.createRenderer();
@@ -221,8 +232,9 @@ class NightWorld {
 
     this.camera = new PerspectiveCamera(VIEW.fov, 1, 0.1, 600);
     this.scene = new Scene();
-    // The hero's finish as it is: the land's colours are worked out for it (igloo-land.js) — over the
-    // page's sky, where it has one
+    // The planet's night on the land (planet/night.js) — no gate stands on it, so no shadows
+    this.lights = createNightLights(this.scene, { strength: LIGHT });
+    // The hero's finish as it is — over the page's sky, where it has one
     this.post = createPost(this.renderer, { small: this.small, host: this.host, skyBehind: this.sharesSky });
     this.resize();
   }
@@ -428,7 +440,7 @@ class NightWorld {
     this.redraw = false;
 
     this.placeCamera(frames);
-    this.land.update({ time: this.time, width: this.buffer.x, height: this.buffer.y });
+    this.land.update({ time: this.time });
     this.crystals.uniforms.uTime.value = this.time;
     this.crystals.uniforms.uShine.value = this.still ? 0 : 1;
     this.universe?.update({

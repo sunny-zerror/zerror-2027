@@ -22,9 +22,11 @@ const SHOW = { start: "top 80%", scale: 1, outScale: 0.6 };
 /**
  * A heading's words, scrambling in as they come on screen — the IGLOO clone's reveal in place of a
  * clip (the user, 2026-12-14: About's headings scramble, never rise out of masks). Goes inside the
- * heading: `<h2><ScrambleReveal lines={[…]} /></h2>`; `lines` and `accent` as ScrambleText's
+ * heading: `<h2><ScrambleReveal lines={[…]} /></h2>`; `lines` and `accent` as ScrambleText's. The
+ * manifesto cue plays only for a section's heading — `sound={false}` on a card's, a step's or a list
+ * item's title, a tagline (the user, 2026-12-18: the text sound on main headings only)
  */
-export default function ScrambleReveal({ lines, accent, accentClassName, className }) {
+export default function ScrambleReveal({ lines, accent, accentClassName, className, sound = true }) {
   const ref = useRef(null);
   const calm = usePrefersReducedMotion();
 
@@ -32,7 +34,9 @@ export default function ScrambleReveal({ lines, accent, accentClassName, classNa
     () => {
       const scramble = createScramble(ref.current);
       const show = () =>
-        calm ? scramble.set(true) : scramble.show({ scale: SHOW.scale, onStart: () => siteSound.play("manifesto") });
+        calm
+          ? scramble.set(true)
+          : scramble.show({ scale: SHOW.scale, onStart: sound ? () => siteSound.play("manifesto") : undefined });
       const hide = () => (calm ? scramble.set(false) : scramble.hide({ scale: SHOW.outScale }));
       // Not behind the loading screen: on a fresh load it waits till the visitor has entered and
       // the screen has faded, and for the cue (that press is what starts the sound loading) — no
@@ -55,7 +59,7 @@ export default function ScrambleReveal({ lines, accent, accentClassName, classNa
         scramble.set(false);
       };
     },
-    { scope: ref, dependencies: [calm], revertOnUpdate: true },
+    { scope: ref, dependencies: [calm, sound], revertOnUpdate: true },
   );
 
   return (

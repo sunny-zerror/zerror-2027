@@ -3,7 +3,7 @@ import { ICE_CUT } from "@/lib/ice-cut";
 import { glslFalloff } from "@/lib/webgl/glsl";
 
 /*
- * The IGLOO clone's ice cut (src/lib/ice-cut.js) for a WebGL canvas to cut its own side of: where
+ * The ice cut (src/lib/ice-cut.js) for a WebGL canvas to cut its own side of: where
  * the crack is at a point on the screen (iceCut), how far the aberration reaches there
  * (iceDistortion), the blue noise that hides its steps (iceNoise) and the clone's chromatic
  * aberration itself, line for line. Its textures are the clone's, as data — repeating, filtered,

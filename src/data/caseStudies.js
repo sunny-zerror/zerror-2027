@@ -1,8 +1,20 @@
+/** The line under the name of these four titles, designed under Rohit's lead (the website copy, 2026-12-18) */
+const CREDIT = "Design led by Rohit Tiwari. Built by the team behind Zerror.";
+
 /**
- * Selected work on the software-and-tools page: the publishing platforms built for RPSG
- * Lifestyle Media and Manifest. Covers in public/images/software-and-tools/case-studies/
+ * Selected work on the software-and-tools page: our own platform first (Zcom — no stats; the website
+ * copy, 2026-12-18), then the publishing platforms built for RPSG Lifestyle Media and Manifest.
+ * Covers in public/images/software-and-tools/case-studies/. `credit` is a small line under the name;
+ * the stats stay as they are.
  */
 export const caseStudies = [
+  {
+    title: "Zcom",
+    summary:
+      "Our own commerce platform: storefronts, a merchant dashboard and AI that answers questions about sales. Live with real brands today.",
+    image: "/images/software-and-tools/case-studies/zcom.jpg",
+    alt: "Zcom's merchant dashboard: a store's sales over the last 30 days, its top products and the Ask Zcom AI bar",
+  },
   {
     title: "The Hollywood Reporter India",
     summary:
@@ -14,6 +26,7 @@ export const caseStudies = [
     ],
     image: "/images/software-and-tools/case-studies/thr.jpg",
     alt: "The Hollywood Reporter India magazine cover",
+    credit: CREDIT,
   },
   {
     title: "Manifest Life",
@@ -25,6 +38,7 @@ export const caseStudies = [
     ],
     image: "/images/software-and-tools/case-studies/manifest.jpg",
     alt: "Manifest Life magazine cover",
+    credit: CREDIT,
   },
   {
     title: "Robb Report India",
@@ -37,6 +51,7 @@ export const caseStudies = [
     ],
     image: "/images/software-and-tools/case-studies/robbreport.jpg",
     alt: "Robb Report India digital cover",
+    credit: CREDIT,
   },
   {
     title: "Esquire India",
@@ -48,5 +63,6 @@ export const caseStudies = [
     ],
     image: "/images/software-and-tools/case-studies/esquire.jpg",
     alt: "Esquire India magazine cover",
+    credit: CREDIT,
   },
 ];

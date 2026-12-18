@@ -10,6 +10,11 @@
  * pointer's speed before drifting on. A click brings a card round, and the arrow keys step — the
  * drift holds while it's dragged or has keyboard focus. With reduced motion it doesn't drift, and
  * every move is a jump.
+ *
+ * Phones (under md, the designer's phone frame 2026-12-18): the same ring zoomed, the card in focus
+ * the screen less 90px (the tokens size it), at rest — no drift. A swipe turns it by one card (it
+ * follows the finger, then glides on in 500 ms, easing out), a tap on a neighbour brings it round
+ * the same way; with reduced motion the ring doesn't turn, the cards change with a crossfade.
  */
 import {
   DoubleSide,
@@ -68,6 +73,15 @@ const THROW = { time: 0.22, cards: 3 };
  * `boost` px/s, as the client logos' marquee does
  */
 const DRIFT = { speed: 0.35, boost: 200 };
+
+/** Phones: a swipe's glide onto the next card (s), and how far a finger travels (px) before letting go turns it */
+const GLIDE = { duration: 0.5, swipe: 30 };
+
+/** Reduced motion on phones: the crossfade between one card and the next (s) */
+const CROSSFADE = 0.3;
+
+/** The desktop card's width in rem: the sizes above are set against it, so the ring zooms with the card on phones */
+const DESIGN_CARD = 21;
 
 /** Its place from the front, the short way round the loop of `count`: −count/2 … count/2 */
 const around = (offset, count) => ((((offset + count / 2) % count) + count) % count) - count / 2;
@@ -161,10 +175,14 @@ function readHex(element, property) {
   return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 }
 
-/** A CSS length in px: rem or px */
-function toPx(value, rem) {
-  const number = parseFloat(value);
-  return value.trim().endsWith("rem") ? number * rem : number;
+/** A length token's size in px, calc() and all, as the page resolves it: measured on a probe in `host` */
+function measure(host, property) {
+  const probe = document.createElement("div");
+  probe.style.cssText = `position:absolute;visibility:hidden;height:0;width:var(${property})`;
+  host.append(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  return width;
 }
 
 const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -206,6 +224,8 @@ class WorkCarousel {
   drift = { scale: 1 };
   visible = false;
   focused = false;
+  /** Phones: gliding onto a card (a tween drives `position`) */
+  gliding = false;
   drag = null;
   dirty = true;
   disposed = false;
@@ -219,6 +239,7 @@ class WorkCarousel {
     this.onFront = onFront;
     this.count = covers.length;
     this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    this.wide = window.matchMedia("(min-width: 48rem)");
 
     // Throws without WebGL 2 — createWorkCarousel() catches it
     this.renderer = new WebGLRenderer({ alpha: true, antialias: false, powerPreference: "high-performance" });
@@ -292,6 +313,12 @@ class WorkCarousel {
     const { track } = this;
     this.onDown = (event) => {
       if (event.button !== 0 || this.drag) return;
+      // Caught mid-glide: held where it is
+      if (this.gliding) {
+        gsap.killTweensOf(this);
+        this.gliding = false;
+        this.target = this.position;
+      }
       this.drag = { id: event.pointerId, x: event.clientX, target: this.target, moved: false, samples: [] };
     };
     this.onMove = (event) => {
@@ -303,6 +330,14 @@ class WorkCarousel {
         drag.moved = true;
         track.setPointerCapture(drag.id);
       }
+      if (this.phone) {
+        // Follows the finger, at most a card either way; with reduced motion it holds still till let go
+        const base = Math.round(drag.target);
+        if (!this.reducedMotion.matches) {
+          this.target = MathUtils.clamp(drag.target - dx / this.spacing, base - 1, base + 1);
+        }
+        return;
+      }
       this.target = drag.target - dx / this.spacing;
       // The last tenth of a second of it, for its speed when let go
       drag.samples.push([event.timeStamp, event.clientX]);
@@ -312,6 +347,21 @@ class WorkCarousel {
       const { drag } = this;
       if (!drag || event.pointerId !== drag.id) return;
       this.drag = null;
+      if (this.phone) {
+        const base = Math.round(drag.target);
+        if (drag.moved) {
+          // A swipe turns it a card on, the way the finger went
+          const dx = event.clientX - drag.x;
+          const swiped = event.type === "pointerup" && Math.abs(dx) >= GLIDE.swipe;
+          this.glide(swiped ? base - Math.sign(dx) : base);
+          return;
+        }
+        // A tap on a neighbour brings it round (the card in focus has no case study to open yet)
+        const index = event.type === "pointerup" ? this.cardAt(event.clientX, event.clientY) : null;
+        if (index !== null && index !== this.front) this.glide(base + around(index - base, this.count));
+        else if (base !== this.position) this.glide(base);
+        return;
+      }
       if (drag.moved) {
         // Carries on with the pointer's speed (none if it rested before letting go), onto a card
         const first = drag.samples[0];
@@ -330,7 +380,9 @@ class WorkCarousel {
     this.onKey = (event) => {
       if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
       event.preventDefault();
-      this.goBy(event.key === "ArrowRight" ? 1 : -1);
+      const steps = event.key === "ArrowRight" ? 1 : -1;
+      if (this.phone) this.glide(Math.round(this.target) + steps);
+      else this.goBy(steps);
     };
     // Focused from the keyboard, it holds still for the arrow keys
     this.onFocus = () => {
@@ -409,14 +461,18 @@ class WorkCarousel {
     const y = trackBox.top + trackBox.height / 2 - box.top;
 
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const styles = getComputedStyle(this.host);
-    this.radius = toPx(styles.getPropertyValue("--perspective-work"), rem) || 75 * rem;
-    const cardWidth = toPx(styles.getPropertyValue("--spacing-work-card"), rem) || 16 * rem;
+    this.phone = !this.wide.matches;
+    // Phones rest on a card: one caught between two by the drift (turned down from desktop) settles on the nearer
+    if (this.phone && !this.drag && !this.gliding) this.target = Math.round(this.target);
+    this.radius = measure(this.host, "--perspective-work") || 75 * rem;
+    const cardWidth = measure(this.host, "--spacing-work-card") || DESIGN_CARD * rem;
     this.size = { width: cardWidth, height: cardWidth * CARD_RATIO };
+    // The rem the ring's sizes are set in: the page's on desktop, zoomed with the card on phones
+    const unit = cardWidth / DESIGN_CARD;
     // Neighbours a card's width and a gap apart along the curve
-    this.spacing = cardWidth + GAP * rem;
+    this.spacing = cardWidth + GAP * unit;
     this.step = Math.atan(this.spacing / this.radius);
-    this.floorY = -(this.size.height + FLOOR.gap * rem);
+    this.floorY = -(this.size.height + FLOOR.gap * unit);
 
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height, false);
@@ -433,7 +489,7 @@ class WorkCarousel {
     camera.updateProjectionMatrix();
 
     // Each card's quad reaches past it, room for its glow
-    const room = GLOW.blur * 1.25 * rem;
+    const room = GLOW.blur * 1.25 * unit;
     this.geometry?.dispose();
     this.geometry = new PlaneGeometry(this.size.width + 2 * room, this.size.height + 2 * room);
     this.cards.forEach(({ card, floor }) => {
@@ -441,8 +497,8 @@ class WorkCarousel {
       floor.geometry = this.geometry;
     });
     this.uniforms.uSize.value.set(this.size.width, this.size.height);
-    this.uniforms.uRadius.value = RADIUS * rem;
-    this.uniforms.uGlowShape.value.set((GLOW.blur * rem) / 2, GLOW.inset * rem, GLOW.strength);
+    this.uniforms.uRadius.value = RADIUS * unit;
+    this.uniforms.uGlowShape.value.set((GLOW.blur * unit) / 2, GLOW.inset * unit, GLOW.strength);
 
     this.dirty = true;
     if (this.visible) this.tick(0, 0);
@@ -524,8 +580,51 @@ class WorkCarousel {
     this.target = Math.round(this.target) + steps;
   }
 
+  /** Phones: onto a card in GLIDE.duration, easing out — or, with reduced motion, a crossfade to it */
+  glide(to) {
+    this.target = to;
+    this.velocity = 0;
+    if (this.reducedMotion.matches) {
+      this.crossfade();
+      return;
+    }
+    if (this.position === to) return;
+    this.gliding = true;
+    gsap.to(this, {
+      position: to,
+      duration: GLIDE.duration,
+      ease: "power2.out",
+      overwrite: true,
+      onComplete: () => {
+        this.gliding = false;
+      },
+    });
+  }
+
+  /** What shows now, copied onto a canvas over the cards and faded off it as the ring jumps to the target under it */
+  crossfade() {
+    if (this.position === this.target) return;
+    const source = this.renderer.domElement;
+    if (!this.fade) {
+      this.fade = document.createElement("canvas");
+      this.fade.style.cssText = "position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none";
+      this.host.append(this.fade);
+    }
+    // Drawn this moment, so the copy is of a whole frame
+    this.layout();
+    this.renderer.render(this.scene, this.camera);
+    this.fade.width = source.width;
+    this.fade.height = source.height;
+    this.fade.getContext("2d").drawImage(source, 0, 0);
+    gsap.fromTo(this.fade, { opacity: 1 }, { opacity: 0, duration: CROSSFADE, ease: "power1.inOut", overwrite: true });
+    this.position = this.target;
+    this.dirty = true;
+  }
+
   /** Moves along the spring for `seconds`; whether it moved */
   advance(seconds) {
+    // Gliding: its tween moves it
+    if (this.gliding) return true;
     if (this.reducedMotion.matches) {
       if (this.position === this.target) return false;
       this.position = this.target;
@@ -586,8 +685,8 @@ class WorkCarousel {
     const seconds = Math.min(deltaTime / 1000, 0.1);
     this.upload();
 
-    // Drifts on while nobody's driving it — not dragged, nor stepped from the keyboard
-    if (!this.drag && !this.focused && !this.reducedMotion.matches) {
+    // Drifts on while nobody's driving it — not dragged, nor stepped from the keyboard; never on phones
+    if (!this.drag && !this.focused && !this.phone && !this.reducedMotion.matches) {
       this.target += DRIFT.speed * this.drift.scale * seconds;
     }
 
@@ -617,6 +716,8 @@ class WorkCarousel {
     this.scroll.kill();
     window.clearTimeout(this.settle);
     gsap.killTweensOf(this.drift);
+    gsap.killTweensOf(this);
+    if (this.fade) gsap.killTweensOf(this.fade);
     this.resizeObserver.disconnect();
     this.visibility.disconnect();
     this.nearby.disconnect();

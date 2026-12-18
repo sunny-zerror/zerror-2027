@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useRef, useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import EcommerceProblemsArt, { ART, problemBuilds } from "@/components/sections/ecommerce/EcommerceProblemsArt";
 import { storeProblems } from "@/data/zcom";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { useActiveStep } from "@/lib/useActiveStep";
 import { cn } from "@/utils/cn";
+import Eyebrow from "@/components/ui/Eyebrow";
 import ScrambleReveal from "@/components/ui/ScrambleReveal";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -25,51 +26,131 @@ const subscribeWide = (onChange) => {
  */
 const SWAP = { rise: 0.08, out: 0.5, in: 0.8, build: 1.8 };
 
+/** …and on phones, where the held screen moves on a step at a time: the next picture built in ~700 ms */
+const SWAP_PHONE = { rise: 0.06, out: 0.3, in: 0.5, build: 0.7 };
+
 /** The assistant opens its eyes once this much of its picture is built */
 const AWAKE = 0.55;
+
+/**
+ * A problem told as a short receipt in place of its line (the second: five bills before the first
+ * order): each bill and how often it's paid, dotted across like a till's, then under a dashed rule
+ * the one line that matters, in bold — in the problem's own tones (`tone` the bills', `totalTone`
+ * the total's)
+ */
+function Receipt({ receipt: { bills, total }, tone, totalTone }) {
+  const [label, value] = total;
+  return (
+    <dl className="mt-3 max-w-xs text-caption">
+      {bills.map(([bill, when]) => (
+        <div key={bill} className={cn("flex items-baseline gap-2 py-0.5 transition-colors duration-500", tone)}>
+          <dt>{bill}</dt>
+          <span aria-hidden="true" className="flex-1 border-b border-dotted border-paper/20" />
+          <dd>{when}</dd>
+        </div>
+      ))}
+      <div
+        className={cn(
+          "mt-2 flex items-baseline justify-between border-t border-dashed border-paper/25 pt-2 text-body font-semibold transition-colors duration-500",
+          totalTone,
+        )}
+      >
+        <dt>{label}</dt>
+        <dd className="tabular-nums">{value}</dd>
+      </div>
+    </dl>
+  );
+}
 
 /** How far (px) the nearest layers lean to the pointer; the others by their depth */
 const LEAN = { x: 16, y: 10 };
 
 /**
- * The three problems (storeProblems, src/data/zcom.js), half and half (the user, 2026-12-14, after
- * How a month runs): the pictures held still on the left half (on phones, in a band under the
- * header), the heading (`children`) and the problems on the right — each its number, its title and
- * its line, read one at a time. From md up they're held in one screen, each rising in from below
- * and stacking under the last as the scroll comes to it (the user, 2026-12-16), till all three show;
- * at full strength, none fading (the user, 2026-12-16); on phones they scroll past, and the open one —
- * the one crossing the middle — has its number turn
- * blue, its words full white, and its picture comes up on
- * the left, built layer by layer (the boxes land, the bill feeds out, the assistant settles and
- * speaks), the last one rising away. Only the shown picture lives (data-live: the store floats, the
- * card taps, the assistant blinks and looks at the pointer), and under a pointer its layers lean to
- * it. With reduced motion the pictures are whole and simply change.
+ * On phones a problem's words in one short block under its picture: its title, and its line — for
+ * the receipt (the second), the bills it lists in one line and the total after them (the picture
+ * above prints the receipt itself)
  */
-export default function EcommerceProblemsScene({ children }) {
+function lineOf({ text, receipt }) {
+  if (text) return text;
+  const bills = receipt.bills.map(([bill], index) => (index ? bill.toLowerCase() : bill)).join(", ");
+  return `${bills}. ${receipt.total.join(": ")}.`;
+}
+
+function ProblemWords({ problem }) {
+  return (
+    <>
+      <h3 className="text-title text-paper">{problem.title}</h3>
+      <p className="mt-3 text-body text-mist">
+        <span className="sr-only">{problem.alt}. </span>
+        {lineOf(problem)}
+      </p>
+    </>
+  );
+}
+
+/**
+ * Phones, with reduced motion: nothing held — the heading, then the three pictures stacked, each
+ * whole and still with its words under it
+ */
+function ProblemsStacked({ label, className }) {
+  const orbRef = useRef(null);
+  return (
+    <div className={cn("py-section", className)}>
+      <Eyebrow as="h2" className="secondary-font">
+        {label}
+      </Eyebrow>
+      <ol className="mt-stack grid gap-section">
+        {storeProblems.map((problem) => (
+          <li key={problem.key}>
+            <div
+              aria-hidden="true"
+              style={{ aspectRatio: `${ART.width} / ${ART.height}` }}
+              className="relative left-1/2 w-problems-stage -translate-x-1/2 mask-radial-from-60% mask-radial-to-100%"
+            >
+              <EcommerceProblemsArt problem={problem} orbRef={orbRef} />
+            </div>
+            <div className="mt-problems-gap">
+              <ProblemWords problem={problem} />
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/**
+ * The three problems (storeProblems, src/data/zcom.js). From md up half and half (the user,
+ * 2026-12-14, after How a month runs): the pictures held still on the left half, the heading
+ * (`children`) and the problems on the right — each its number, its title and its line (the second,
+ * a short receipt: Receipt) — held in one screen, each rising in from below and stacking under the
+ * last as the scroll comes to it (the user, 2026-12-16), till all three show, at full strength, none
+ * fading. As each comes, its picture comes up on the left, built layer by layer (the boxes land,
+ * the bill feeds out, the assistant settles and speaks), the last one rising away.
+ *
+ * On phones (the designer's frame, 2026-12-18) one screen is held while the scroll moves it on a
+ * problem at a time: story bars and the heading as a small label (`label`) at the top, the picture
+ * and the open problem's words in the middle. Only the shown picture lives (data-live: the store
+ * floats, the card taps, the assistant blinks and looks at the pointer), and under a pointer its
+ * layers lean to it. With reduced motion the pictures are whole and simply change — and on phones
+ * nothing is held: the three stack (ProblemsStacked).
+ */
+export default function EcommerceProblemsScene({ label, children }) {
   const rootRef = useRef(null);
-  const bandRef = useRef(null);
-  const listRef = useRef(null);
   const orbRef = useRef(null);
 
-  // Where a problem opens: crossing the middle of the screen — on phones, the middle of what the
-  // pictures' band leaves free below it, or the open one would be behind the band
-  const line = useCallback(() => {
-    if (window.matchMedia("(min-width: 48rem)").matches) return "center";
-    const band = bandRef.current;
-    const bottom = parseFloat(getComputedStyle(band).top) + band.offsetHeight;
-    return `${Math.round((bottom + window.innerHeight) / 2)}px`;
-  }, []);
-  // From md up the problems are held in one screen and the scroll is read off empty steps beside
-  // them (stepsRef); on phones off the problems themselves
+  // The scroll is read off empty steps: from md up beside the held problems (stepsRef), crossing the
+  // middle of the screen; on phones under the held screen (phoneStepsRef), a step of scroll each
   const wide = useSyncExternalStore(
     subscribeWide,
     () => window.matchMedia(WIDE).matches,
     () => false,
   );
   const stepsRef = useRef(null);
-  const listStep = useActiveStep(listRef, line);
+  const phoneStepsRef = useRef(null);
   const heldStep = useActiveStep(stepsRef);
-  const { active } = wide ? heldStep : listStep;
+  const phoneStep = useActiveStep(phoneStepsRef, "bottom");
+  const { active } = wide ? heldStep : phoneStep;
 
   // Each picture's build (a paused timeline over its layers) and what the shown one does
   const stageRef = useRef(null);
@@ -120,24 +201,25 @@ export default function EcommerceProblemsScene({ children }) {
               live();
               return;
             }
+            const swap = window.matchMedia(WIDE).matches ? SWAP : SWAP_PHONE;
             const down = previous < 0 || index > previous ? 1 : -1;
             if (previous >= 0)
               gsap.to(scenes[previous], {
                 autoAlpha: 0,
-                yPercent: -100 * SWAP.rise * down,
-                duration: SWAP.out,
+                yPercent: -100 * swap.rise * down,
+                duration: swap.out,
                 ease: "power2.in",
                 overwrite: true,
               });
             gsap.fromTo(
               scenes[index],
-              { autoAlpha: 0, yPercent: 100 * SWAP.rise * down },
-              { autoAlpha: 1, yPercent: 0, duration: SWAP.in, ease: "power3.out", overwrite: true },
+              { autoAlpha: 0, yPercent: 100 * swap.rise * down },
+              { autoAlpha: 1, yPercent: 0, duration: swap.in, ease: "power3.out", overwrite: true },
             );
             gsap.fromTo(
               builds[index],
               { progress: 0 },
-              { progress: 1, duration: SWAP.build, ease: "power1.out", overwrite: true, onUpdate: live },
+              { progress: 1, duration: swap.build, ease: "power1.out", overwrite: true, onUpdate: live },
             );
             live();
           };
@@ -199,84 +281,141 @@ export default function EcommerceProblemsScene({ children }) {
   );
 
   return (
-    <div ref={rootRef} className="container grid md:grid-cols-2 md:gap-x-stack">
-      {/* The pictures: held under the header on phones, edge to edge on the night, fading out at its
-          foot as the problems scroll up under it; a whole screen on the left from md up */}
-      <div
-        ref={bandRef}
-        aria-hidden="true"
-        className="sticky top-header z-10 -mx-gutter mt-stack h-problems-band self-start bg-night px-gutter py-grid after:absolute after:inset-x-0 after:top-full after:h-stack after:bg-linear-to-b after:from-night after:to-transparent max-md:order-2 md:top-0 md:col-start-1 md:row-start-1 md:mx-0 md:mt-0 md:h-screen md:bg-transparent md:px-0 md:pt-header md:pb-grid md:after:hidden"
-      >
-        {/* The pictures' canvas, as large as fits — each picture over the others, the shown one in view */}
-        <div className="[container-type:size] center size-full">
+    <div ref={rootRef} className="container md:grid md:grid-cols-2 md:gap-x-stack">
+      {/*
+       * Phones (the designer's 04 · Three problems · Mobile): one screen held while the scroll moves
+       * it on a problem at a time — a bar for each at the top (the open one blue, those read dimmer),
+       * the heading as a small label under them, then the picture and the problem's words together,
+       * centred in what's left above the foot. Each step the picture changes as from md up, built in
+       * quicker (SWAP_PHONE); the words follow it. With reduced motion nothing is held
+       * (ProblemsStacked). From md up this box steps aside (contents): the pictures take the left half.
+       */}
+      <div className="sticky top-0 flex h-screen flex-col pt-header pb-12 max-md:motion-reduce:hidden md:contents">
+        <ol aria-hidden="true" className="mt-3 flex gap-1.5 md:hidden">
+          {storeProblems.map((problem, index) => (
+            <li
+              key={problem.key}
+              className={cn(
+                "h-0.5 flex-1 transition-colors duration-500",
+                index === active ? "bg-brand" : index < active ? "bg-brand/60" : "bg-paper/15",
+              )}
+            />
+          ))}
+        </ol>
+        <Eyebrow as="h2" className="mt-5 secondary-font md:hidden">
+          {label}
+        </Eyebrow>
+
+        <div className="flex flex-1 flex-col items-center justify-center gap-problems-gap md:contents">
+          {/* The pictures, each over the others, the shown one in view: on phones the whole canvas at
+              one size for all three (the widest across the screen less 10px a side), its edges
+              fading; from md up as large as fits a screen on the left */}
           <div
-            style={{
-              width: `min(100cqw, ${(ART.width / ART.height) * 100}cqh)`,
-              aspectRatio: `${ART.width} / ${ART.height}`,
-            }}
-            className="relative"
+            aria-hidden="true"
+            style={{ "--problems-aspect": `${ART.width} / ${ART.height}` }}
+            className="relative aspect-(--problems-aspect) w-problems-stage shrink-0 mask-radial-from-60% mask-radial-to-100% md:sticky md:top-0 md:z-10 md:col-start-1 md:row-start-1 md:aspect-auto md:h-screen md:w-auto md:self-start md:mask-none md:pt-header md:pb-grid"
           >
-            {storeProblems.map((problem) => (
-              <div key={problem.key} data-scene className="group/scene invisible absolute inset-0">
-                <EcommerceProblemsArt problem={problem} orbRef={orbRef} />
+            <div className="[container-type:size] center size-full">
+              <div
+                style={{
+                  width: `min(100cqw, ${(ART.width / ART.height) * 100}cqh)`,
+                  aspectRatio: `${ART.width} / ${ART.height}`,
+                }}
+                className="relative"
+              >
+                {storeProblems.map((problem) => (
+                  <div key={problem.key} data-scene className="group/scene invisible absolute inset-0">
+                    <EcommerceProblemsArt problem={problem} orbRef={orbRef} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Phones: the open problem's words, each over the others — they change once the picture has */}
+          <div className="grid w-full md:hidden">
+            {storeProblems.map((problem, index) => (
+              <div
+                key={problem.key}
+                className={cn(
+                  "col-start-1 row-start-1 transition-[opacity,translate] duration-300 ease-out",
+                  index === active
+                    ? "translate-y-0 opacity-100 delay-300"
+                    : cn("opacity-0", index < active ? "-translate-y-4" : "translate-y-4"),
+                )}
+              >
+                <ProblemWords problem={problem} />
               </div>
             ))}
           </div>
         </div>
       </div>
 
+      {/* Phones: the steps the held screen is read off, a step of scroll each */}
+      <div ref={phoneStepsRef} aria-hidden="true" className="max-md:motion-reduce:hidden md:hidden">
+        {storeProblems.map((problem) => (
+          <div key={problem.key} className="h-pin-step" />
+        ))}
+      </div>
+
+      <ProblemsStacked label={label} className="hidden max-md:motion-reduce:block" />
+
       {/*
-       * The heading and a problem each. On phones: the heading first, the problems after the band,
-       * each read as it crosses the middle (room below the last, so it can reach it). From md up the
-       * heading and the problems are held in one screen on the right while empty steps scroll past
-       * beside them: each problem rises in from below as its step comes and stacks under the last,
-       * till all three stand there together.
+       * From md up: the heading and a problem each, held in one screen on the right while empty steps
+       * scroll past beside them: each problem rises in from below as its step comes and stacks under
+       * the last, till all three stand there together.
        */}
-      <div className="max-md:contents md:col-start-2 md:row-start-1">
-        <div className="max-md:contents md:sticky md:top-0 md:flex md:h-screen md:flex-col md:justify-center md:pt-header">
-          <div className="pt-stack max-md:order-1 md:pt-0">{children}</div>
-          <ol ref={listRef} className="pb-step max-md:order-3 md:mt-stack md:pb-0">
+      <div className="col-start-2 row-start-1 max-md:hidden">
+        <div className="sticky top-0 flex h-screen flex-col justify-center pt-header">
+          <div>{children}</div>
+          <ol className="mt-stack">
             {storeProblems.map((problem, index) => {
-              const open = index === active;
               const held = index <= active;
               return (
                 <li
                   key={problem.key}
                   className={cn(
-                    "flex gap-6 py-8 md:py-4 md:transition-[opacity,translate] md:duration-700 md:ease-out-expo",
-                    !held && "md:translate-y-24 md:opacity-0",
+                    "flex gap-6 py-4 transition-[opacity,translate] duration-700 ease-out-expo",
+                    !held && "translate-y-24 opacity-0",
                   )}
                 >
                   <div className="self-center">
                     <span
                       className={cn(
                         "inline-block rounded-full px-2.5 py-0.5 text-label transition-colors duration-500",
-                        open
-                          ? "bg-brand text-paper"
-                          : held
-                            ? "text-paper/35 ring-1 ring-paper/20 ring-inset md:bg-brand md:text-paper md:ring-0"
-                            : "text-paper/35 ring-1 ring-paper/20 ring-inset",
+                        held ? "bg-brand text-paper" : "text-paper/35 ring-1 ring-paper/20 ring-inset",
                       )}
                     >
                       {pad(index + 1)}
                     </span>
                     <h3
                       className={cn(
-                        "text-subtitle mt-3 transition-colors duration-500",
-                        open ? "text-paper" : held ? "text-paper/25 md:text-paper" : "text-paper/25",
+                        "mt-3 text-subtitle transition-colors duration-500",
+                        held ? "text-paper" : "text-paper/25",
                       )}
                     >
-                      <ScrambleReveal lines={[problem.title]} />
+                      <ScrambleReveal lines={[problem.title]} sound={false} />
                     </h3>
-                    <p
-                      className={cn(
-                        "mt-2 max-w-md text-body transition-colors duration-500",
-                        open ? "text-mist" : held ? "text-paper/25 md:text-mist" : "text-paper/25",
-                      )}
-                    >
-                      <span className="sr-only">{problem.alt}. </span>
-                      {problem.text}
-                    </p>
+                    {problem.receipt ? (
+                      <>
+                        <p className="sr-only">{problem.alt}.</p>
+                        <Receipt
+                          receipt={problem.receipt}
+                          tone={held ? "text-mist" : "text-paper/25"}
+                          totalTone={held ? "text-paper" : "text-paper/25"}
+                        />
+                      </>
+                    ) : (
+                      <p
+                        className={cn(
+                          "mt-2 max-w-md text-body transition-colors duration-500",
+                          held ? "text-mist" : "text-paper/25",
+                        )}
+                      >
+                        <span className="sr-only">{problem.alt}. </span>
+                        {problem.text}
+                      </p>
+                    )}
                   </div>
                 </li>
               );
@@ -284,7 +423,7 @@ export default function EcommerceProblemsScene({ children }) {
           </ol>
         </div>
         {/* The steps the held problems are read off, a half screen each, then the three held together a while */}
-        <div ref={stepsRef} aria-hidden="true" className="pb-half-screen max-md:hidden">
+        <div ref={stepsRef} aria-hidden="true" className="pb-half-screen">
           {storeProblems.map((problem) => (
             <div key={problem.key} className="h-half-screen" />
           ))}

@@ -3,16 +3,29 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import Eyebrow from "@/components/ui/Eyebrow";
-import { homeClients } from "@/data/homeClients";
+import { clients, widestClient } from "@/data/clients";
 import { ScrollTrigger, useGSAP } from "@/lib/gsap";
-import { warmUp } from "@/lib/webgl/cover";
+import { curtainDown, quietHeld, warmUp } from "@/lib/webgl/cover";
 import { cn } from "@/utils/cn";
+import { whenEntered } from "@/utils/entry";
 import { blink } from "@/utils/motion";
 
-/** A logo's box: its size at 1x (rem, the 1440 design's px / 16), never wider than most of its cell */
-const logoBox = ({ width }) => ({ width: `min(${width / 16}rem, 80%)` });
+/**
+ * A logo's box where the page draws it (no WebGL): its size on the design (rem, the 1440 design's
+ * px / 16), all of them scaled alike where the widest wouldn't fit 80% of its cell — as the engine does
+ */
+const logoBox = ({ width }) => ({
+  width: `calc(min(${widestClient / 16}rem, 80%) * ${width / widestClient})`,
+});
 
-/** Its logos come once the section is this near (an IntersectionObserver rootMargin): in long before it's on screen */
+/**
+ * Its logos come once the Home hero's intro is over — nothing has held the page quiet (cover.js) for
+ * `calm` ms, checked every `every` ms — and the browser has a moment (`idle`, ms at most): long before
+ * anyone scrolls down to them, and never while the intro plays
+ */
+const AFTER_INTRO = { calm: 800, every: 250, idle: 2000 };
+
+/** …or, should the section come this near first (an IntersectionObserver rootMargin), then */
 const AHEAD = "300% 0px";
 
 /** As the site's staggered reveals start (GlobalAnimations): the grid's top this far down the screen */
@@ -22,15 +35,36 @@ const REVEAL_START = "top 88%";
 const loadEngine = () => import("@/lib/webgl/clients-grid");
 if (typeof window !== "undefined") loadEngine().catch(() => {});
 
+/** Resolves once the visitor's in and the Home hero's intro is over (AFTER_INTRO), unless `signal` aborts */
+function afterIntro(signal) {
+  return new Promise((resolve) => {
+    let calmSince = null;
+    const check = () => {
+      if (signal.aborted) return;
+      const now = performance.now();
+      if (curtainDown() || quietHeld()) calmSince = null;
+      else calmSince ??= now;
+      if (calmSince !== null && now - calmSince >= AFTER_INTRO.calm) {
+        if (window.requestIdleCallback) window.requestIdleCallback(() => resolve(), { timeout: AFTER_INTRO.idle });
+        else resolve();
+        return;
+      }
+      window.setTimeout(check, AFTER_INTRO.every);
+    };
+    whenEntered().then(check);
+  });
+}
+
 /**
  * Clients (Home chapter 05), drawn by WebGL like every other Home section (the user, 2026-12-15:
  * src/lib/webgl/clients-grid.js) over the page's one sky — the stars behind the hero, What we do and
  * the closing call (src/lib/page-sky.js) — with no background of its own. The page lays it out — the
- * label, a grid of cells, each client's name — and the canvas draws it there as it
- * scrolls: the grid's hairlines with a plus on every crossing, and each logo in particles blinking on
- * its own beat (as the footer's pieces do). As the grid comes into view the logos come in one by one, row by row. Hovered, a cell fills
- * with the brand blue, its particles give way to the real logo and the client's name shows bottom
- * left (a tap, on a phone). The logos are the proof — no heading, the label only.
+ * label, a grid of cells, each client's name (src/data/clients.js) — and the canvas draws it there
+ * as it scrolls: the grid's hairlines with a plus on every crossing, and each logo in particles
+ * blinking on its own beat (as the footer's pieces do). As the grid comes into view the logos come in
+ * one by one, row by row. Hovered, a cell fills with the brand blue, its particles give way to the
+ * real logo and the client's name shows bottom left (a tap, on a phone). The logos are the proof — no
+ * heading, the label only.
  *
  * It comes in right after What we do as the page scrolls — no transition between them (the user,
  * 2026-12-16: "remove that transition between them"): no ice crack, no parallax, no zoom; the
@@ -39,7 +73,8 @@ if (typeof window !== "undefined") loadEngine().catch(() => {});
  *
  * Its WebGL and shaders — what would stall a frame of What we do above it — are made as the page
  * loads, behind Home's loading curtain (cover.js; or straight away if that's up); its logos once the
- * section's near.
+ * hero's intro is over (AFTER_INTRO: the design team found them "a little late" when they came only
+ * once the section was near), made off the page's thread, so they're there when the section is.
  */
 export default function HomeClients() {
   const sectionRef = useRef(null);
@@ -53,12 +88,22 @@ export default function HomeClients() {
   const [hovered, setHovered] = useState(null);
   // "live" once it's drawn, "none" where it can't be
   const [state, setState] = useState(null);
+  // The logos are wanted: the intro's over, or the section's near — kept aside, and only made a state
+  // (a render) where the pictures stand in for the engine, to load them then
+  const wantedRef = useRef(false);
+  const [wanted, setWanted] = useState(false);
   const fallback = state === "none";
 
   useEffect(() => {
     const section = sectionRef.current;
     let engine = null;
     let cancelled = false;
+    // No engine after all: the pictures stand in — asked for at once if they're already wanted
+    const giveUp = () => {
+      if (cancelled) return;
+      setState("none");
+      if (wantedRef.current) setWanted(true);
+    };
     // The engine and its shaders: resolves once they're made (or have failed)
     let made = null;
     const make = () =>
@@ -68,32 +113,44 @@ export default function HomeClients() {
           engine = createClientsGrid(hostRef.current, {
             section,
             cells: [...gridRef.current.children],
-            clients: homeClients,
+            clients,
             ...startRef.current,
           });
           engineRef.current = engine;
-          if (!engine) setState("none");
-          else engine.ready.then((live) => !cancelled && setState(live ? "live" : "none"));
+          if (!engine) giveUp();
+          else engine.ready.then((live) => (live ? !cancelled && setState("live") : giveUp()));
           return engine?.prepared;
         })
         .catch((error) => {
           console.warn("Clients could not be drawn:", error);
-          if (!cancelled) setState("none");
+          giveUp();
         }));
     // Behind the loading curtain if it's down — else now
     if (!warmUp(make)) make();
-    // Its logos, once the section's near
+
+    // Its logos: once the hero's intro is over, or once the section's near — whichever comes first
+    const want = () => {
+      if (wantedRef.current) return;
+      wantedRef.current = true;
+      make().then(() => {
+        if (engine && !engine.disposed) engine.load();
+        else if (!cancelled) setWanted(true);
+      });
+    };
+    const abort = new AbortController();
+    afterIntro(abort.signal).then(want);
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return;
         observer.disconnect();
-        make().then(() => engine?.load());
+        want();
       },
       { rootMargin: AHEAD },
     );
     observer.observe(section);
     return () => {
       cancelled = true;
+      abort.abort();
       observer.disconnect();
       engine?.dispose();
       engineRef.current = null;
@@ -137,6 +194,7 @@ export default function HomeClients() {
     <section
       aria-labelledby="clients-title"
       ref={sectionRef}
+      data-state={state ?? undefined}
       className="section relative isolate overflow-clip text-paper"
     >
       {/* The canvas, one screen tall, held on screen while the section scrolls past */}
@@ -156,7 +214,7 @@ export default function HomeClients() {
             fallback && "border-t border-l border-paper/10",
           )}
         >
-          {homeClients.map((client, index) => (
+          {clients.map((client, index) => (
             <li
               key={client.key}
               data-hovered={hovered === index || undefined}
@@ -170,17 +228,31 @@ export default function HomeClients() {
               )}
             >
               {fallback && (
-                <span className="block" style={logoBox(client)}>
-                  <span style={blink(index)} className="block animate-flicker group-data-hovered:animate-none">
+                // The pictures: lazy, but asked for as early as the engine's logos are (`wanted`)
+                <span className="relative block" style={logoBox(client)}>
+                  <span
+                    style={blink(index)}
+                    className="block animate-flicker transition-opacity duration-300 ease-out group-data-hovered:animate-none group-data-hovered:opacity-0"
+                  >
                     <Image
-                      src={`/images/home/clients/${client.key}-particles.png`}
+                      src={client.particles}
                       alt=""
                       width={client.width * 2}
                       height={client.height * 2}
-                      sizes="(min-width: 48rem) 17rem, 40vw"
+                      unoptimized
+                      loading={wanted ? "eager" : "lazy"}
                       className="h-auto w-full"
                     />
                   </span>
+                  <Image
+                    src={client.logo}
+                    alt=""
+                    width={client.width * 2}
+                    height={client.height * 2}
+                    unoptimized
+                    loading={wanted ? "eager" : "lazy"}
+                    className="absolute inset-0 h-auto w-full opacity-0 transition-opacity duration-300 ease-out group-data-hovered:opacity-100"
+                  />
                 </span>
               )}
               {/* The client's name: what the cell says to a screen reader, and shown on hover */}

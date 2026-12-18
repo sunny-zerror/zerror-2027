@@ -3,8 +3,8 @@ import SocialLinks from "@/components/ui/SocialLinks";
 import { siteConfig } from "@/config/site";
 import { deckContact } from "@/data/pitchDeck";
 
-/** The site's address as people type it: no protocol */
-const siteHost = siteConfig.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+/** The site's address as people type it: no protocol, no www */
+const siteHost = siteConfig.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
 /** A link that fades under the pointer */
 const LINK = "block w-fit transition-opacity duration-300 hover:opacity-30";
