@@ -10,40 +10,38 @@ import { cn } from "@/utils/cn";
 import { ENTER_FADE, enterSite } from "@/utils/entry";
 
 /**
- * The name's definition (the copy deck, 2026-12-18), one line at a time in the same place: the
- * headword with its part of speech, then the four lines of it
+ * The name's definition (the copy deck, 2026-12-18), set as a dictionary entry: the headword, its
+ * part of speech, what it's made of, then what it means
  */
-const LINES = [
-  "zerror",
-  "zero + error.",
+const HEADWORD = "zerror";
+const SENSE = "(n)"; // a noun, set superscript after the headword
+const ETYMOLOGY = "zero + error.";
+const MEANING = [
   "A studio that starts every project at zero.",
   "No themes. No kits. Nothing borrowed.",
   "The only error you'll find is in our name.",
 ];
 
-/** The button under the lines (the copy deck: "Start from zero") */
+/** The button under the entry (the copy deck: "Start from zero") */
 const LABEL = "Start from zero";
 
 /**
- * One line at a time (the user, 2026-12-18: "only one single line… its words scrambled into the
- * next"): the first `start` (s) in, each next `step` after the one before — the line on screen
- * scrambles out (× `outScale`) and the next scrambles in over it `after` s later (× `scale`,
- * text-scramble.js: its glyphs settle in 0.75 s × scale); the last one stays, and the button comes
+ * The whole entry scrambles in in one go (the user, 2026-12-19: "all the things will come in a single
+ * shot… and be there"): `start` (s) in, every line at once, over the scramble's timings × `scale`
+ * (text-scramble.js), and then it stays
  */
-const TYPE = { start: 0.35, step: 1.6, scale: 1.2, outScale: 0.6, after: 0.15 };
-
-/** How long the last line takes to settle once it starts (s) */
-const SETTLE = TYPE.after + 0.75 * TYPE.scale;
+const TYPE = { start: 0.35, scale: 1.2 };
 
 /**
  * The loading screen, and the site's first words (the copy deck, 2026-12-18): on black, everything
- * centred, the name's definition in one big line, each phrase scrambling into the next in the same
- * place — "zerror (n.)", then "zero + error." and the three lines after it — and under it the site's button, "Start from zero" (the user,
- * 2026-12-18), once the last line is in and the window has loaded (every image, font and script of
- * the first page). Pressing it opens the site — the screen fades and the page plays what it opens
- * with (src/utils/entry.js) — and turns the music on (the press is the gesture a browser needs before
- * sound may start; Sound: On / Off, bottom right, turns it off). A tap, click or key press while the
- * lines change skips to the last. Every load plays it from the first line.
+ * centred, the name's definition as a dictionary entry — "zerror", noun; "zero + error."; the three
+ * lines of what it means — scrambling in all at once and staying, and under it the site's button,
+ * "Start from zero", there from the first paint (the user, 2026-12-19). Pressing it turns the music
+ * on (the press is the gesture a browser needs before sound may start; Sound: On / Off, bottom right,
+ * turns it off) and opens the site — the screen fades and the page plays what it opens with
+ * (src/utils/entry.js) — as soon as the window has loaded (every image, font and script of the first
+ * page): straight away, or the moment it has. A tap, click or key press while the entry scrambles in
+ * shows it whole. Every load plays it again.
  *
  * Server-rendered, so it covers the page from the first paint. Till it goes, the page behind it is
  * out of reach (inert) and Lenis is held still.
@@ -52,32 +50,28 @@ export default function Loader() {
   const rootRef = useRef(null);
   const linesRef = useRef([]);
   const skipRef = useRef(null);
-  const [read, setRead] = useState(false); // every line in
+  const [read, setRead] = useState(false); // the entry in
   const [loaded, setLoaded] = useState(false);
+  const [pressed, setPressed] = useState(false);
   const [state, setState] = useState("open"); // open → leaving → gone
   const closed = state === "open";
 
-  // The lines: typed in one by one — or there at once (seen this visit, reduced motion)
+  // The entry: scrambling in all at once — or there at once (reduced motion)
   useGSAP(
     () => {
       const scrambles = linesRef.current.map((line) => createScramble(line));
-      const last = scrambles.length - 1;
       const all = () => {
-        scrambles.forEach((scramble, i) => scramble.set(i === last));
+        scrambles.forEach((scramble) => scramble.set(true));
         setRead(true);
       };
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        // Each line in, the one before it going as it comes — the same place, one line on screen
-        const typing = scrambles.map((scramble, i) =>
-          gsap.delayedCall(TYPE.start + i * TYPE.step, () => {
-            scrambles[i - 1]?.hide({ scale: TYPE.outScale });
-            scramble.show({ delay: i ? TYPE.after : 0, scale: TYPE.scale });
-          }),
+        const typing = gsap.delayedCall(TYPE.start, () =>
+          scrambles.forEach((scramble) => scramble.show({ scale: TYPE.scale })),
         );
-        const done = gsap.delayedCall(TYPE.start + last * TYPE.step + SETTLE, () => setRead(true));
+        const done = gsap.delayedCall(TYPE.start + 0.75 * TYPE.scale, () => setRead(true));
         skipRef.current = () => {
-          typing.forEach((call) => call.kill());
+          typing.kill();
           done.kill();
           all();
         };
@@ -89,7 +83,7 @@ export default function Loader() {
     { scope: rootRef },
   );
 
-  // A tap, a click or a key skips to the last line
+  // A tap, a click or a key shows the entry whole
   useEffect(() => {
     if (read) return undefined;
     const skip = () => skipRef.current?.();
@@ -127,14 +121,18 @@ export default function Loader() {
     return () => window.removeEventListener("load", ready);
   }, []);
 
-  // Pressed: the music on (in the press itself — a browser only lets sound start from one), the
-  // screen fades — the site opens — then goes
-  function enter() {
+  // Pressed: the music on, in the press itself (a browser only lets sound start from one); the screen
+  // fades — the site opens — then goes, now or once the window has loaded
+  function press() {
     siteSound.setOn(true);
-    enterSite();
-    setState("leaving");
+    setPressed(true);
+    const open = () => {
+      enterSite();
+      setState("leaving");
+    };
+    if (document.readyState === "complete") open();
+    else window.addEventListener("load", open, { once: true });
   }
-  const ready = read && loaded;
 
   useEffect(() => {
     if (state !== "leaving") return undefined;
@@ -156,21 +154,25 @@ export default function Loader() {
       <p role="status" className="sr-only">
         {loaded ? "" : "Loading"}
       </p>
-      {/* Every line in the same place (one grid cell), one shown at a time */}
-      <p className="grid max-w-4xl text-title text-paper md:text-h3">
-        {LINES.map((line, i) => (
-          <span key={line} ref={(element) => (linesRef.current[i] = element)} className="[grid-area:1/1]">
-            <ScrambleText lines={[line]} />
+      {/* The entry: headword and part of speech, what it's made of, what it means */}
+      <div className="flex max-w-3xl flex-col items-center text-paper">
+        <p className="flex items-start gap-1.5 md:gap-2">
+          <span ref={(element) => (linesRef.current[0] = element)} className="primary-font text-display">
+            <ScrambleText lines={[HEADWORD]} />
           </span>
-        ))}
-      </p>
-      <div
-        className={cn(
-          "mt-10 transition duration-700 ease-out-expo md:mt-12",
-          !ready && "invisible translate-y-3 opacity-0",
-        )}
-      >
-        <Button onClick={enter} disabled={!ready}>
+          <span ref={(element) => (linesRef.current[1] = element)} className="mt-1 font-mono text-caption text-mist md:mt-3 md:text-body-lg">
+            <ScrambleText lines={[SENSE]} />
+          </span>
+        </p>
+        <p ref={(element) => (linesRef.current[2] = element)} className="mt-4 font-mono text-body-lg md:mt-5">
+          <ScrambleText lines={[ETYMOLOGY]} />
+        </p>
+        <p ref={(element) => (linesRef.current[3] = element)} className="mt-6 text-body-lg text-mist md:mt-8">
+          <ScrambleText lines={MEANING} />
+        </p>
+      </div>
+      <div className="mt-10 md:mt-12">
+        <Button onClick={press} disabled={pressed}>
           {LABEL}
         </Button>
       </div>

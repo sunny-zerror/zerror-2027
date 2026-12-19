@@ -1,26 +1,15 @@
 /*
- * The site's sound — its own original audio (public/audio/site/, composed and rendered for Zerror
- * Studios, no third-party recordings), played at the levels the IGLOO clone's SiteAudio and
- * AudioController used: the music under every page at 0.2; on Home's hero the wind at 0.4 while the
- * planet is there, the gate's hum at 0.5 while the pointer pushes its bricks, and the short tick at
- * 0.3 as each idea comes up beside the halves — and the scramble's chatter at 0.3 as the hero's words
- * scramble in, the short tick as they go; in What we do's links room the particles' shimmer, low
- * while the room's in view and swelling as the pointer moves over them or the service changes, and
- * its cues at 0.3: the long glide as the service changes, the two-note blip on an arrow; everything
- * fading in and out over 0.35 s.
- *
- * The files, each an .ogg (Opus) with an .m4a (AAC) beside it for browsers that can't decode Ogg Opus:
- *   music      3:12 loop — C# Dorian / E Lydian: breathing saw pads round a held D#, a soft sub,
- *              glass-bell motifs and plucks, one slow swell up and back down
- *   wind       58.24 s loop — night wind over the land, gusting, no whistle
- *   hum        28.8 s loop — a warm C# drone, its partials beating slowly, a faint electric shimmer
- *   particles  14.4 s loop — a fine granular shimmer with sparkles on top
- *   ui-short   a soft tactile tick                ui-long  a glide into a glass fifth
- *   manifesto  digital chatter settling on a tone  logo     two glass notes, up a fourth
- * Each is as loud as the file it replaced, so the volumes here hold. The loops decode to exactly
- * their length and run on seamlessly: lengths of whole AAC and Opus frames that stay whole when a
- * browser resamples them to 44.1 kHz, encoded with a pre-roll the containers trim (Ogg pre-skip and
- * end trim, the MP4 edit list) — keep that in mind if they're ever re-encoded.
+ * The site's sound (public/audio/site/: music, wind, hum, particles, and the cues ui-short, ui-long,
+ * manifesto, logo) — the reference site's recordings, back since 2026-12-19 at the user's call
+ * under neutral file names; they're a third party's, so their use needs clearing before launch.
+ * Played at the reference's levels: the music under every page at 0.2; on Home's hero the wind at
+ * 0.4 while the planet is there, the gate's hum at 0.5 while the pointer pushes its bricks, and the
+ * short tick at 0.3 as each idea comes up beside the halves — and the scramble's cue at 0.3 as the
+ * hero's words scramble in, the short tick as they go; in What we do's links room the particles'
+ * sound, low while the room's in view and swelling as the pointer moves over them or the service
+ * changes, and its cues at 0.3: the long one as the service changes, the logo tick on an arrow;
+ * everything fading in and out over 0.35 s. Each file is an .ogg (Opus) with an .m4a (AAC) beside
+ * it for browsers that can't decode Ogg Opus.
  *
  * Off till the visitor turns it on with SoundToggle (Sound: Off / On, bottom right; the design team,
  * 2026-12-18) — browsers only let sound start from a click or a key, and nothing is downloaded till
